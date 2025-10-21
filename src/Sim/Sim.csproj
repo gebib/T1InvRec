@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.Sim</RootNamespace>
+        <AssemblyName>T1InvRec.Sim</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Data\Data.csproj"/>
+    </ItemGroup>
+</Project>

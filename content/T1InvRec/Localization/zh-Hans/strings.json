@@ -1,0 +1,16 @@
+{
+  "locale": "zh-Hans",
+  "strings": {
+    "ui.menu.title": "Type 1 入侵侦察",
+    "ui.menu.welcome": "欢迎！\n已检测到 T1InvRec！",
+    "ui.menu.current_locale": "当前语言：{0}",
+    "ui.menu.play": "开始游戏",
+    "ui.menu.settings": "设置",
+    "ui.menu.exit": "退出",
+    "ui.settings.title": "设置",
+    "ui.settings.language": "语言",
+    "ui.common.back": "返回",
+    "ui.common.confirm": "确认",
+    "ui.common.cancel": "取消"
+  }
+}

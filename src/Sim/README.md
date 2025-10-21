@@ -1,0 +1,34 @@
+# `Sim` — deterministic simulation
+
+⚙️ **Authoritative game brain.** Units, buildings, combat, economy, pathfinding, fog, AI, replay. Runs in **fixed ticks**. Same inputs + same data hash ⇒ same checksum (required for lockstep and
+replays).
+
+|                          |                                            |
+|--------------------------|--------------------------------------------|
+| **Namespace / assembly** | `T1InvRec.Sim`                             |
+| **Depends on**           | `Data` **only**                            |
+| **Used by**              | Client, Net, tests, `Cli` replay (`patch`) |
+
+```text
+Sim/
+├── Core/         tick loop, RNG, entity IDs, checksum, spatial grid
+├── Commands/     GameCommand queue + validation
+├── Stores/       UnitStore, BuildingStore
+├── Combat/       damage, veterancy
+├── Economy/      resources, power (stub)
+├── Production/   build / train queues
+├── Pathfinding/  grid + path requests
+├── FogOfWar/     fog grid
+├── AI/           skirmish AI
+├── Logistics/    faction logistics stubs
+├── Missions/     mission script stub
+├── Tech/         tech tree stub
+├── Snapshots/    read-only view for Render / Audio / HUD
+└── Replay/       command log + playback
+```
+
+**🚫 Forbidden references:** MonoGame, `UI`, ImGui, Steam, sockets, file pickers.
+
+**How others use it:** Client feeds validated commands each tick → Sim.Step → SnapshotBuilder → Render/Audio/HUD. Net replicates the **same commands** to every peer’s Sim.
+
+**Does not belong here:** drawing, sound, menus, Steam APIs.

@@ -1,0 +1,24 @@
+# `Data` — definitions & loading
+
+📋 **Static truth** the Sim (and UI) read: unit/building/weapon/faction defs, maps, missions, localization tables, content hashes.
+
+|                          |                                                |
+|--------------------------|------------------------------------------------|
+| **Namespace / assembly** | `T1InvRec.Data`                                |
+| **Depends on**           | (none in `src/`)                               |
+| **Used by**              | almost every module + `Cli` validate (`patch`) |
+
+```text
+Data/
+├── Definitions/    UnitDef, BuildingDef, WeaponDef, MapDef, …
+├── Enums/          FactionId, …
+├── Loading/        DataLoader, DefinitionRegistry, LocalizationLoader
+├── Localization/   ILocalizationService, LocaleCatalog, SpriteFontPolicy
+├── Hashing/        data pack + sim hash helpers
+├── Validation/     DefinitionValidator
+└── Schemas/        JSON schema notes (see README there)
+```
+
+**On disk:** shipped JSON/maps/locales live under `content/T1InvRec/`. This project is the **C# shape + loaders**, not the files themselves.
+
+**Why separate from Sim?** So tools can validate a data pack without spinning a full match, and so UI can look up strings without referencing Sim internals.

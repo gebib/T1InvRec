@@ -1,0 +1,103 @@
+# Build outputs
+build/
+**/bin/
+**/obj/
+**/out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET
+project.lock.json
+project.fragment.lock.json
+artifacts/
+*.nupkg
+*.snupkg
+
+# MonoGame / MGCB
+**/Content/bin/
+**/Content/obj/
+*.mgstats
+
+# IDE — Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.rsuser
+*.sln.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.cursor/
+
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+*~
+
+# Logs and diagnostics
+*.user.setj
+**/*.user.setj
+*.log
+logs/
+crashdumps/
+desync-reports/
+
+# Secrets — never commit
+config/platform/platform.secrets.json
+config/platform/backend.json
+**/appsettings.Development.json
+*.pfx
+
+# Raw source assets (large; use LFS or external storage)
+source_assets/**/*
+!source_assets/**/.gitkeep
+!source_assets/**/README.md
+
+# Processed/build artifacts (regenerate via pipeline)
+content/processed/**/*
+!content/processed/.gitkeep
+!content/processed/**/README.md
+content/raw/audio_dl/
+
+# NuGet
+packages/
+
+# Test results
+TestResults/
+*.trx
+coverage/
+*.coverage
+
+# Python (T1_Infrastructure and any future tools under tools_and_docs)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# T1_Infrastructure — simulated studio DB + panel logs (never commit)
+tools_and_docs/T1_Infrastructure/data/*.db
+tools_and_docs/T1_Infrastructure/data/*.db-journal
+tools_and_docs/T1_Infrastructure/data/*.sqlite
+tools_and_docs/T1_Infrastructure/data/*.sqlite3
+tools_and_docs/T1_Infrastructure/logs/*.log
+
+# Scratch under tools_and_docs/tmp (keep the folder README)
+tools_and_docs/tmp/**
+!tools_and_docs/tmp/README.md
+
+# Pt1_guide (Vite / React) — local install & build output
+tools_and_docs/Pt1_guide/node_modules/
+tools_and_docs/Pt1_guide/dist/
+tools_and_docs/Pt1_guide/.vite/
+tools_and_docs/Pt1_guide/*.local
+
+tools_and_docs/docs/
+AGENTS.md

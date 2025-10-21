@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.Backend</RootNamespace>
+        <AssemblyName>T1InvRec.Backend</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Platform\Platform.csproj"/>
+    </ItemGroup>
+</Project>

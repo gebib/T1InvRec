@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.Render</RootNamespace>
+        <AssemblyName>T1InvRec.Render</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*"/>
+        <ProjectReference Include="..\Data\Data.csproj"/>
+        <ProjectReference Include="..\Sim\Sim.csproj"/>
+    </ItemGroup>
+</Project>

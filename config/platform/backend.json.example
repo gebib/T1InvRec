@@ -1,0 +1,5 @@
+{
+  "BaseUrl": "http://127.0.0.1:5055",
+  "TimeoutSeconds": 3,
+  "Note": "Dev: T1_Infrastructure (python -m t1infra). Ship: production studio URL. Copy this file to backend.json to override. Env T1INVREC_BACKEND_URL also works."
+}

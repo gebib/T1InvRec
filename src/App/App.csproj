@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>T1InvRec.App</RootNamespace>
+        <AssemblyName>T1InvRec.App</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Client\Client.csproj"/>
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="..\..\content\T1InvRec\**\*.*">
+            <Link>content\T1InvRec\%(RecursiveDir)%(Filename)%(Extension)</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Include="..\..\config\**\*.*">
+            <Link>config\%(RecursiveDir)%(Filename)%(Extension)</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+    <Target Name="CopyClientMonoGameContent" AfterTargets="Build">
+        <ItemGroup>
+            <_MgContent Include="$(MSBuildThisFileDirectory)..\Client\bin\$(Configuration)\$(TargetFramework)\Content\**\*.*"/>
+        </ItemGroup>
+        <Copy SourceFiles="@(_MgContent)" DestinationFiles="@(_MgContent->'$(OutputPath)Content\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(_MgContent)' != ''"/>
+    </Target>
+</Project>

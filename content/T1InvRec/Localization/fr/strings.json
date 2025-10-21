@@ -1,0 +1,16 @@
+{
+  "locale": "fr",
+  "strings": {
+    "ui.menu.title": "Reconnaissance d'invasion Type 1",
+    "ui.menu.welcome": "Bienvenue !\nT1InvRec détecté !",
+    "ui.menu.current_locale": "Langue actuelle : {0}",
+    "ui.menu.play": "Jouer",
+    "ui.menu.settings": "Paramètres",
+    "ui.menu.exit": "Quitter",
+    "ui.settings.title": "Paramètres",
+    "ui.settings.language": "Langue",
+    "ui.common.back": "Retour",
+    "ui.common.confirm": "Confirmer",
+    "ui.common.cancel": "Annuler"
+  }
+}

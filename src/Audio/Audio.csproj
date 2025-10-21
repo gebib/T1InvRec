@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.Audio</RootNamespace>
+        <AssemblyName>T1InvRec.Audio</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*"/>
+    </ItemGroup>
+</Project>

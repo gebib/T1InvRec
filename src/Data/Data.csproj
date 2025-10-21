@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.Data</RootNamespace>
+        <AssemblyName>T1InvRec.Data</AssemblyName>
+    </PropertyGroup>
+</Project>

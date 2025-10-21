@@ -1,0 +1,16 @@
+{
+  "locale": "en",
+  "strings": {
+    "ui.menu.title": "T1InvRec",
+    "ui.menu.welcome": "Welcome!\nT1InvRec Detected!",
+    "ui.menu.current_locale": "Current language: {0}",
+    "ui.menu.play": "Play",
+    "ui.menu.settings": "Settings",
+    "ui.menu.exit": "Exit",
+    "ui.settings.title": "Settings",
+    "ui.settings.language": "Language",
+    "ui.common.back": "Back",
+    "ui.common.confirm": "Confirm",
+    "ui.common.cancel": "Cancel"
+  }
+}

@@ -1,0 +1,32 @@
+# Local ignores for Rider File → Open on this folder.
+# Do not git init here — version control is T1InvRec at the repo root.
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local service data (simulated DB + logs)
+data/*.db
+data/*.db-journal
+data/*.sqlite
+data/*.sqlite3
+logs/*.log
+
+# IDE / OS
+.idea/
+.vscode/
+.vs/
+.cursor/
+Thumbs.db
+Desktop.ini
+.DS_Store
+*~

@@ -1,0 +1,16 @@
+{
+  "locale": "ru",
+  "strings": {
+    "ui.menu.title": "Разведка вторжения Type 1",
+    "ui.menu.welcome": "Добро пожаловать!\nT1InvRec обнаружен!",
+    "ui.menu.current_locale": "Текущий язык: {0}",
+    "ui.menu.play": "Играть",
+    "ui.menu.settings": "Настройки",
+    "ui.menu.exit": "Выход",
+    "ui.settings.title": "Настройки",
+    "ui.settings.language": "Язык",
+    "ui.common.back": "Назад",
+    "ui.common.confirm": "Подтвердить",
+    "ui.common.cancel": "Отмена"
+  }
+}

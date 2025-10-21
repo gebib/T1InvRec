@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.Platform</RootNamespace>
+        <AssemblyName>T1InvRec.Platform</AssemblyName>
+    </PropertyGroup>
+</Project>

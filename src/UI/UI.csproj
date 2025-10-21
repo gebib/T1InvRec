@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.UI</RootNamespace>
+        <AssemblyName>T1InvRec.UI</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="FontStashSharp.MonoGame" Version="1.5.6"/>
+        <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*"/>
+        <ProjectReference Include="..\Data\Data.csproj"/>
+    </ItemGroup>
+</Project>

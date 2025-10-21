@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>T1InvRec.Pipeline</RootNamespace>
+        <AssemblyName>T1InvRec.Pipeline</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Data\Data.csproj"/>
+    </ItemGroup>
+</Project>

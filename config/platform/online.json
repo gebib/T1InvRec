@@ -1,0 +1,4 @@
+{
+  "SteamAppId": 0,
+  "Note": "Replace AppId when platform SDK partner app is registered. Do not commit secrets."
+}
