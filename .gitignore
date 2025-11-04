@@ -87,6 +87,9 @@ tools_and_docs/T1_Infrastructure/data/*.db
 tools_and_docs/T1_Infrastructure/data/*.db-journal
 tools_and_docs/T1_Infrastructure/data/*.sqlite
 tools_and_docs/T1_Infrastructure/data/*.sqlite3
+tools_and_docs/T1_Infrastructure/data/*.sqlite3-wal
+tools_and_docs/T1_Infrastructure/data/*.sqlite3-shm
+tools_and_docs/T1_Infrastructure/data/*.pid
 tools_and_docs/T1_Infrastructure/logs/*.log
 
 # Scratch under tools_and_docs/tmp (keep the folder README)

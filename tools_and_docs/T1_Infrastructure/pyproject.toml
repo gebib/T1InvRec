@@ -1,7 +1,7 @@
 [project]
 name = "t1-infrastructure"
-version = "0.1.0"
-description = "Simulated studio services for T1InvRec (dev stand-in for the production backend)."
+version = "0.2.0"
+description = "Studio HTTP + SQLite for T1InvRec (dev stand-in for the production backend)."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",

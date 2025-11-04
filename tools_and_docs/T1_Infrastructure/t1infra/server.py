@@ -1,74 +1,74 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
-import threading
-from collections.abc import Callable
-from t1infra import DEFAULT_HOST, DEFAULT_PORT
-from t1infra.paths import ROOT
+from urllib.error import URLError
+from urllib.request import urlopen
 
-LogFn = Callable[[str], None]
+from t1infra.paths import DB_PATH, PID_PATH, ensure_dirs
 
 
-class ApiProcess:
-    def __init__(self) -> None:
-        self.proc: subprocess.Popen[str] | None = None
-        self._reader: threading.Thread | None = None
+def write_pid() -> None:
+    ensure_dirs()
+    PID_PATH.write_text(str(os.getpid()), encoding="utf-8")
 
-    @property
-    def running(self) -> bool:
-        return self.proc is not None and self.proc.poll() is None
 
-    def start(self, host: str, port: int, log: LogFn, extra_console: bool = False) -> None:
-        if self.running:
-            log("Already running.")
-            return
-        cmd = [sys.executable, "-m", "uvicorn", "t1infra.api:app", "--host", host, "--port", str(port)]
-        flags = 0
-        if sys.platform == "win32":
-            flags |= subprocess.CREATE_NEW_PROCESS_GROUP
-            if extra_console:
-                flags |= subprocess.CREATE_NEW_CONSOLE
-        self.proc = subprocess.Popen(
-            cmd,
-            cwd=str(ROOT),
-            stdout=None if extra_console else subprocess.PIPE,
-            stderr=None if extra_console else subprocess.STDOUT,
+def read_pid() -> int | None:
+    if not PID_PATH.is_file():
+        return None
+    text = PID_PATH.read_text(encoding="utf-8").strip()
+    if not text.isdigit():
+        return None
+    return int(text)
+
+
+def pid_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        result = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}"],
+            capture_output=True,
             text=True,
-            bufsize=1,
-            creationflags=flags,
+            check=False,
         )
-        log(f"Starting API  http://{host}:{port}  (pid {self.proc.pid})")
-        if not extra_console and self.proc.stdout is not None:
-            self._reader = threading.Thread(target=self._pump, args=(self.proc.stdout, log), daemon=True)
-            self._reader.start()
+        return str(pid) in result.stdout
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
 
-    def stop(self, log: LogFn) -> None:
-        if not self.proc:
-            log("Not running.")
-            return
-        pid = self.proc.pid
-        if sys.platform == "win32":
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
-        else:
-            self.proc.terminate()
-            try:
-                self.proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-        self.proc = None
-        log(f"Stopped API (pid {pid}).")
 
-    @staticmethod
-    def _pump(stream, log: LogFn) -> None:
+def health_ok(port: int, timeout: float = 0.6) -> bool:
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/v1/health", timeout=timeout) as resp:
+            return resp.status == 200
+    except (URLError, OSError, TimeoutError):
+        return False
+
+
+def kill_pid(pid: int) -> None:
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
+    else:
         try:
-            for line in stream:
-                log(line.rstrip("\n"))
-        except Exception:
+            os.kill(pid, 15)
+        except OSError:
             return
+    PID_PATH.unlink(missing_ok=True)
 
 
-def run_headless(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> None:
+def run_server(host: str, port: int) -> None:
     import uvicorn
 
-    uvicorn.run("t1infra.api:app", host=host, port=port, reload=False)
+    from t1infra.api import app, store
+
+    ensure_dirs()
+    write_pid()
+    print(f"T1_Infrastructure  http://{host}:{port}")
+    print(f"SQLite  {DB_PATH}  ({store.account_count()} accounts, persisted until python run.py reset)")
+    print("Ctrl+C to stop. From another terminal: python run.py stop")
+    try:
+        uvicorn.run(app, host=host, port=port, reload=False, log_level="info")
+    finally:
+        PID_PATH.unlink(missing_ok=True)

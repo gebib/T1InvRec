@@ -11,6 +11,6 @@
 
 **🚫 Never commit:** `steam.secrets.json`, `backend.json` (machine URL), `appsettings.Development.json`, `*.pfx` (see `.gitignore`).
 
-While developing, start **`tools_and_docs/T1_Infrastructure`**  so `http://127.0.0.1:5055` answers. The shipped game will use the real studio URL in the same file.
+While developing, start **`tools_and_docs/T1_Infrastructure`** (`python run.py`) so `http://127.0.0.1:5055` answers. The shipped game will use the real studio URL in the same file.
 
 Client / Data loaders should honor `Paths.ContentRoot` (`content/T1InvRec`) so tests and the exe agree on where files live.

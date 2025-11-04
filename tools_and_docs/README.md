@@ -24,7 +24,7 @@ Open **`T1InvRec.sln`** for the game (`App`). Shared run configurations (`.run/`
 | Run config | What it starts |
 |------------|----------------|
 | **App** | The game (Rider creates this from `src/App`) |
-| **T1_Infrastructure** | Python control panel  |
+| **T1_Infrastructure** | Python studio HTTP (`python run.py` — no UI) |
 | **Pt1_guide** | Vite dev server  |
 | **Pipeline** | `dotnet build` of the pipeline |
 
@@ -32,7 +32,7 @@ To work on a tool **alone** (File → Open that folder / its `.sln`):
 
 | Tool | Open in Rider | Run |
 |------|----------------|-----|
-| **T1_Infrastructure** | this folder (`pyproject.toml`) |  |
+| **T1_Infrastructure** | this folder (`pyproject.toml`) | `python run.py` |
 | **Pipeline** | `Pipeline.sln` |  or build the project |
 | **Pt1_guide** | this folder (`package.json`) |  or `npm run dev` |
 
