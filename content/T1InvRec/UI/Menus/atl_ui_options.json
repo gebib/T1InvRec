@@ -1,0 +1,11 @@
+{
+  "image": "atl_ui_options.png",
+  "frames": {
+    "bg_00": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    }
+  }
+}

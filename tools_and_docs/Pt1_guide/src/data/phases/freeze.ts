@@ -265,7 +265,7 @@ export const PHASE_PT00: Phase = {
         ),
         todo(
           "pt00-s4",
-          "Start T1_Infrastructure (run.cmd or Rider config), click Start, then run App.",
+          "Start T1_Infrastructure with python run.py (or the Rider config). It boots the API immediately.",
           H,
           "Python 3.11+. Default listen 0.0.0.0:5055. Main menu should show Studio services: connected. If Infrastructure is off, unreachable is OK.",
         ),
@@ -331,9 +331,9 @@ export const PHASE_PT01: Phase = {
         ),
         todo(
           "pt01-h4",
-          "Once: run.cmd, Start, confirm menu shows Studio services: connected.",
+          "Once: python run.py, confirm menu shows Studio services: connected.",
           H,
-          "tools_and_docs/T1_Infrastructure/run.cmd. platform SDK is not this process — identity/friends/P2P stay in src/Platform.",
+          "tools_and_docs/T1_Infrastructure/run.py. platform SDK is not this process — identity/friends/P2P stay in src/Platform.",
         ),
       ],
       {

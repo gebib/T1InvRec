@@ -1,0 +1,17 @@
+{
+  "image": "atl_ui_sw_slot.png",
+  "frames": {
+    "charging": {
+      "x": 0,
+      "y": 0,
+      "w": 96,
+      "h": 96
+    },
+    "ready": {
+      "x": 96,
+      "y": 0,
+      "w": 96,
+      "h": 96
+    }
+  }
+}

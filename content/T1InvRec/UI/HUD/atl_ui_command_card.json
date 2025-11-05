@@ -1,0 +1,11 @@
+{
+  "image": "atl_ui_command_card.png",
+  "frames": {
+    "sidebar": {
+      "x": 0,
+      "y": 0,
+        "w": 259,
+        "h": 1080
+    }
+  }
+}

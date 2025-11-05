@@ -1,0 +1,28 @@
+{
+  "id": "acf_m02_the_watchers",
+  "width": 128,
+  "height": 128,
+  "biome": "ocean_fog",
+  "tileset": "atl_terrain_prototype",
+  "paintPng": "acf_m02_the_watchers_paint.png",
+  "spawns": [
+    {
+      "slot": 0,
+      "x": 12,
+      "y": 12
+    },
+    {
+      "slot": 1,
+      "x": 114,
+      "y": 114
+    }
+  ],
+  "resources": [
+    {
+      "type": "ore",
+      "x": 64,
+      "y": 64
+    }
+  ],
+  "note": "Prototype stub. Replace with real tile grid in PT-02/PT-09."
+}
