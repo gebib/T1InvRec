@@ -1,0 +1,9 @@
+{
+  "tickRateHz": 10,
+  "maxPlayers": 8,
+  "startingCredits": 5000,
+  "startingOre": 400,
+  "startingWater": 0,
+  "startingSpecimens": 0,
+  "ufoUplinkGeoMinimum": 260
+}

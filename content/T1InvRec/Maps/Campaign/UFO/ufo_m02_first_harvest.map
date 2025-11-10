@@ -1,28 +1,23 @@
 {
   "id": "ufo_m02_first_harvest",
+  "displayNameKey": "map.ufo_m02.name",
   "width": 128,
   "height": 128,
   "biome": "suburban",
   "tileset": "atl_terrain_prototype",
   "paintPng": "ufo_m02_first_harvest_paint.png",
   "spawns": [
-    {
-      "slot": 0,
-      "x": 12,
-      "y": 12
-    },
-    {
-      "slot": 1,
-      "x": 114,
-      "y": 114
-    }
+    { "slot": 0, "x": 16, "y": 16 },
+    { "slot": 1, "x": 108, "y": 108 }
   ],
   "resources": [
-    {
-      "type": "ore",
-      "x": 64,
-      "y": 64
-    }
+    { "type": "ore", "x": 36, "y": 48 },
+    { "type": "ore", "x": 92, "y": 80 },
+    { "type": "water", "x": 64, "y": 112 }
   ],
-  "note": "Prototype stub. Replace with real tile grid in PT-02/PT-09."
+  "waterRects": [
+    { "x": 40, "y": 108, "w": 48, "h": 16 }
+  ],
+  "blockedTiles": [],
+  "note": "Medium suburban abduction. Tile paint PT-09."
 }

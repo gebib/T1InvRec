@@ -154,6 +154,10 @@ class Store:
             "INSERT OR IGNORE INTO meta(key, value) VALUES ('expected_data_hash', ?)",
             (EXPECTED_DATA_HASH,),
         )
+        self._q(
+            "UPDATE meta SET value = ? WHERE key = 'expected_data_hash'",
+            (EXPECTED_DATA_HASH,),
+        )
         self._q("INSERT OR IGNORE INTO meta(key, value) VALUES ('season', 'dev-season-1')")
 
     def _ensure_column(self, table: str, name: str, decl: str) -> None:

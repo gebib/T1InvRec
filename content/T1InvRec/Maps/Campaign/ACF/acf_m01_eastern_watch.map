@@ -1,28 +1,23 @@
 {
   "id": "acf_m01_eastern_watch",
+  "displayNameKey": "map.acf_m01.name",
   "width": 96,
   "height": 96,
   "biome": "naval_docks",
   "tileset": "atl_terrain_prototype",
   "paintPng": "acf_m01_eastern_watch_paint.png",
   "spawns": [
-    {
-      "slot": 0,
-      "x": 12,
-      "y": 12
-    },
-    {
-      "slot": 1,
-      "x": 82,
-      "y": 82
-    }
+    { "slot": 0, "x": 12, "y": 12 },
+    { "slot": 1, "x": 80, "y": 80 }
   ],
   "resources": [
-    {
-      "type": "ore",
-      "x": 48,
-      "y": 48
-    }
+    { "type": "ore", "x": 28, "y": 30 },
+    { "type": "ore", "x": 70, "y": 64 },
+    { "type": "oil", "x": 48, "y": 20 }
   ],
-  "note": "Prototype stub. Replace with real tile grid in PT-02/PT-09."
+  "waterRects": [
+    { "x": 0, "y": 56, "w": 96, "h": 40 }
+  ],
+  "blockedTiles": [],
+  "note": "Small naval / Vladivostok docks. Tile paint PT-09."
 }

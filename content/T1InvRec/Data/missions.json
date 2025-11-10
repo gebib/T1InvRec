@@ -1,0 +1,96 @@
+{
+  "missions": [
+    {
+      "id": "naaf_m01_first_contact",
+      "faction": "NAAF",
+      "missionIndex": 1,
+      "titleKey": "mission.naaf.m01.title",
+      "briefingKey": "mission.naaf.m01.briefing",
+      "mapId": "naaf_m01_first_contact",
+      "nextMissionId": "naaf_m02_silence_breaks",
+      "completesCampaign": false,
+      "objectives": [
+        { "id": "establish_base", "textKey": "mission.naaf.m01.obj.base", "type": "buildHq" },
+        { "id": "scout_volcano", "textKey": "mission.naaf.m01.obj.scout", "type": "explore" }
+      ],
+      "win": { "type": "destroyHq", "textKey": "mission.naaf.m01.win" }
+    },
+    {
+      "id": "naaf_m02_silence_breaks",
+      "faction": "NAAF",
+      "missionIndex": 2,
+      "titleKey": "mission.naaf.m02.title",
+      "briefingKey": "mission.naaf.m02.briefing",
+      "mapId": "naaf_m02_silence_breaks",
+      "nextMissionId": "",
+      "completesCampaign": true,
+      "objectives": [
+        { "id": "hold_hilo", "textKey": "mission.naaf.m02.obj.hold", "type": "survive" },
+        { "id": "clear_beach", "textKey": "mission.naaf.m02.obj.beach", "type": "destroyHq" }
+      ],
+      "win": { "type": "destroyHq", "textKey": "mission.naaf.m02.win" }
+    },
+    {
+      "id": "acf_m01_eastern_watch",
+      "faction": "ACF",
+      "missionIndex": 1,
+      "titleKey": "mission.acf.m01.title",
+      "briefingKey": "mission.acf.m01.briefing",
+      "mapId": "acf_m01_eastern_watch",
+      "nextMissionId": "acf_m02_the_watchers",
+      "completesCampaign": false,
+      "objectives": [
+        { "id": "secure_docks", "textKey": "mission.acf.m01.obj.docks", "type": "capture" },
+        { "id": "naval_screen", "textKey": "mission.acf.m01.obj.naval", "type": "survive" }
+      ],
+      "win": { "type": "destroyHq", "textKey": "mission.acf.m01.win" }
+    },
+    {
+      "id": "acf_m02_the_watchers",
+      "faction": "ACF",
+      "missionIndex": 2,
+      "titleKey": "mission.acf.m02.title",
+      "briefingKey": "mission.acf.m02.briefing",
+      "mapId": "acf_m02_the_watchers",
+      "nextMissionId": "",
+      "completesCampaign": true,
+      "objectives": [
+        { "id": "push_fog", "textKey": "mission.acf.m02.obj.fog", "type": "explore" },
+        { "id": "sink_fleet", "textKey": "mission.acf.m02.obj.fleet", "type": "destroyHq" }
+      ],
+      "win": { "type": "destroyHq", "textKey": "mission.acf.m02.win" }
+    },
+    {
+      "id": "ufo_m01_planetfall",
+      "faction": "UFO_Kethrani",
+      "missionIndex": 1,
+      "titleKey": "mission.ufo.m01.title",
+      "briefingKey": "mission.ufo.m01.briefing",
+      "mapId": "ufo_m01_planetfall",
+      "nextMissionId": "ufo_m02_first_harvest",
+      "completesCampaign": false,
+      "objectives": [
+        { "id": "drill_core", "textKey": "mission.ufo.m01.obj.drill", "type": "buildHq" },
+        { "id": "meet_voran", "textKey": "mission.ufo.m01.obj.voran", "type": "script" }
+      ],
+      "win": { "type": "destroyHq", "textKey": "mission.ufo.m01.win" },
+      "scriptBeats": ["keth_voran"]
+    },
+    {
+      "id": "ufo_m02_first_harvest",
+      "faction": "UFO_Kethrani",
+      "missionIndex": 2,
+      "titleKey": "mission.ufo.m02.title",
+      "briefingKey": "mission.ufo.m02.briefing",
+      "mapId": "ufo_m02_first_harvest",
+      "nextMissionId": "",
+      "completesCampaign": true,
+      "objectives": [
+        { "id": "abduct", "textKey": "mission.ufo.m02.obj.abduct", "type": "harvest" },
+        { "id": "hold_suburb", "textKey": "mission.ufo.m02.obj.suburb", "type": "survive" }
+      ],
+      "win": { "type": "destroyHq", "textKey": "mission.ufo.m02.win" },
+      "scriptBeats": ["keth_voran"]
+    }
+  ]
+}

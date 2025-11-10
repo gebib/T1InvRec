@@ -1,0 +1,79 @@
+{
+  "techTrees": [
+    {
+      "id": "naaf_tech",
+      "faction": "NAAF",
+      "nodes": [
+        { "entityId": "naaf_hq", "tier": 1, "prerequisites": [] },
+        { "entityId": "naaf_power_plant", "tier": 1, "prerequisites": ["naaf_hq"] },
+        { "entityId": "naaf_refinery", "tier": 1, "prerequisites": ["naaf_hq"] },
+        { "entityId": "naaf_extractor", "tier": 1, "prerequisites": ["naaf_refinery"] },
+        { "entityId": "naaf_training_facility", "tier": 1, "prerequisites": ["naaf_hq"] },
+        { "entityId": "naaf_ranger_squad", "tier": 1, "prerequisites": ["naaf_training_facility"] },
+        { "entityId": "naaf_armor_forge", "tier": 1, "prerequisites": ["naaf_training_facility"] },
+        { "entityId": "naaf_sentinel_tank", "tier": 1, "prerequisites": ["naaf_armor_forge"] },
+        { "entityId": "naaf_radar", "tier": 1, "prerequisites": ["naaf_armor_forge"] },
+        { "entityId": "naaf_airfield", "tier": 1, "prerequisites": ["naaf_armor_forge"] },
+        { "entityId": "naaf_strike_viper", "tier": 1, "prerequisites": ["naaf_airfield"] },
+        { "entityId": "naaf_naval_yard", "tier": 1, "prerequisites": ["naaf_armor_forge"] },
+        { "entityId": "naaf_patrol_boat", "tier": 1, "prerequisites": ["naaf_naval_yard"] },
+        { "entityId": "naaf_tech_lab", "tier": 2, "prerequisites": ["naaf_armor_forge"] },
+        { "entityId": "naaf_repair_row", "tier": 2, "prerequisites": ["naaf_tech_lab"] },
+        { "entityId": "naaf_particle_accelerator", "tier": 2, "prerequisites": ["naaf_tech_lab"] },
+        { "entityId": "naaf_railgun_tank", "tier": 2, "prerequisites": ["naaf_tech_lab", "naaf_armor_forge"] },
+        { "entityId": "naaf_antimatter", "tier": 2, "prerequisites": ["naaf_particle_accelerator"] },
+        { "entityId": "naaf_tempest", "tier": 2, "prerequisites": ["naaf_tech_lab"] }
+      ]
+    },
+    {
+      "id": "acf_tech",
+      "faction": "ACF",
+      "nodes": [
+        { "entityId": "acf_ccc", "tier": 1, "prerequisites": [] },
+        { "entityId": "acf_generator", "tier": 1, "prerequisites": ["acf_ccc"] },
+        { "entityId": "acf_ore_collector", "tier": 1, "prerequisites": ["acf_ccc"] },
+        { "entityId": "acf_ore_truck", "tier": 1, "prerequisites": ["acf_ore_collector"] },
+        { "entityId": "acf_boot_camp", "tier": 1, "prerequisites": ["acf_ccc"] },
+        { "entityId": "acf_red_guard", "tier": 1, "prerequisites": ["acf_boot_camp"] },
+        { "entityId": "acf_arms_factory", "tier": 1, "prerequisites": ["acf_boot_camp"] },
+        { "entityId": "acf_iron_tank", "tier": 1, "prerequisites": ["acf_arms_factory"] },
+        { "entityId": "acf_radar", "tier": 1, "prerequisites": ["acf_arms_factory"] },
+        { "entityId": "acf_airbase", "tier": 1, "prerequisites": ["acf_arms_factory"] },
+        { "entityId": "acf_swift_interceptor", "tier": 1, "prerequisites": ["acf_airbase"] },
+        { "entityId": "acf_sub_pen", "tier": 1, "prerequisites": ["acf_arms_factory"] },
+        { "entityId": "acf_attack_speedboat", "tier": 1, "prerequisites": ["acf_sub_pen"] },
+        { "entityId": "acf_tech_lab", "tier": 2, "prerequisites": ["acf_arms_factory"] },
+        { "entityId": "acf_repair_bay", "tier": 2, "prerequisites": ["acf_tech_lab"] },
+        { "entityId": "acf_type99_dominator", "tier": 2, "prerequisites": ["acf_tech_lab", "acf_arms_factory"] },
+        { "entityId": "acf_tsar", "tier": 2, "prerequisites": ["acf_tech_lab"] },
+        { "entityId": "acf_swarm", "tier": 2, "prerequisites": ["acf_tech_lab"] }
+      ]
+    },
+    {
+      "id": "ufo_tech",
+      "faction": "UFO_Kethrani",
+      "nodes": [
+        { "entityId": "ufo_driller", "tier": 1, "prerequisites": [] },
+        { "entityId": "ufo_geo_core", "tier": 1, "prerequisites": [] },
+        { "entityId": "ufo_geo_rig", "tier": 1, "prerequisites": ["ufo_geo_core"] },
+        { "entityId": "ufo_ore_harmonizer", "tier": 1, "prerequisites": ["ufo_geo_core"] },
+        { "entityId": "ufo_pulse_harvester", "tier": 1, "prerequisites": ["ufo_ore_harmonizer"] },
+        { "entityId": "ufo_water_processor", "tier": 1, "prerequisites": ["ufo_geo_core"] },
+        { "entityId": "ufo_hydro_hauler", "tier": 1, "prerequisites": ["ufo_water_processor"] },
+        { "entityId": "ufo_hydro_skimmer", "tier": 1, "prerequisites": ["ufo_water_processor"] },
+        { "entityId": "ufo_replication_lab", "tier": 1, "prerequisites": ["ufo_water_processor"] },
+        { "entityId": "ufo_warrior", "tier": 1, "prerequisites": ["ufo_replication_lab"] },
+        { "entityId": "ufo_assembly_plant", "tier": 1, "prerequisites": ["ufo_ore_harmonizer"] },
+        { "entityId": "ufo_hunter_killer", "tier": 1, "prerequisites": ["ufo_assembly_plant"] },
+        { "entityId": "ufo_recon_saucer", "tier": 1, "prerequisites": ["ufo_assembly_plant"] },
+        { "entityId": "ufo_radar", "tier": 1, "prerequisites": ["ufo_assembly_plant"] },
+        { "entityId": "ufo_nanite_foundry", "tier": 1, "prerequisites": ["ufo_assembly_plant"] },
+        { "entityId": "ufo_psionic_amp", "tier": 2, "prerequisites": ["ufo_assembly_plant"] },
+        { "entityId": "ufo_acquisition_skimmer", "tier": 2, "prerequisites": ["ufo_psionic_amp", "ufo_assembly_plant"] },
+        { "entityId": "ufo_keth_voran", "tier": 2, "prerequisites": ["ufo_psionic_amp"] },
+        { "entityId": "ufo_gravity_invertor", "tier": 2, "prerequisites": ["ufo_psionic_amp"] },
+        { "entityId": "ufo_event_horizon", "tier": 2, "prerequisites": ["ufo_psionic_amp"] }
+      ]
+    }
+  ]
+}

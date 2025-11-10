@@ -1,28 +1,24 @@
 {
   "id": "ufo_m01_planetfall",
+  "displayNameKey": "map.ufo_m01.name",
   "width": 128,
   "height": 128,
   "biome": "volcanic_summit",
   "tileset": "atl_terrain_prototype",
   "paintPng": "ufo_m01_planetfall_paint.png",
   "spawns": [
-    {
-      "slot": 0,
-      "x": 12,
-      "y": 12
-    },
-    {
-      "slot": 1,
-      "x": 114,
-      "y": 114
-    }
+    { "slot": 0, "x": 20, "y": 96 },
+    { "slot": 1, "x": 100, "y": 24 }
   ],
   "resources": [
-    {
-      "type": "ore",
-      "x": 64,
-      "y": 64
-    }
+    { "type": "ore", "x": 40, "y": 80 },
+    { "type": "ore", "x": 88, "y": 48 },
+    { "type": "geo", "x": 64, "y": 64 },
+    { "type": "water", "x": 16, "y": 110 }
   ],
-  "note": "Prototype stub. Replace with real tile grid in PT-02/PT-09."
+  "waterRects": [
+    { "x": 0, "y": 116, "w": 48, "h": 12 }
+  ],
+  "blockedTiles": [],
+  "note": "Medium volcanic summit. Tile paint PT-09."
 }

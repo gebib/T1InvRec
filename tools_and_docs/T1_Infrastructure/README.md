@@ -75,7 +75,7 @@ No Docker/VM. This process **is** the studio host. Production later swaps the sa
 | POST | `/v1/moderation/report` | Accepts a report, 200 |
 | GET/POST | `/v1/replays/metadata` | Replay hash index |
 
-Hash gate: client `dataHash` must equal `pt1-dev` until PT-02 freezes the real pack hash. Mismatch → HTTP 409.
+Hash gate: client `dataHash` must equal the PT-02 frozen pack hash (`EXPECTED_DATA_HASH` in `t1infra/paths.py`). Mismatch → HTTP 409. Changing Data JSON or Maps changes the hash; update that constant after you recompute it.
 
 ## Dummy accounts (seeded)
 

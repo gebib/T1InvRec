@@ -1,8 +1,10 @@
 namespace T1InvRec.Data.Definitions.Mods;
 
 /// <summary>
-///     Mod pack metadata for multiplayer compatibility gate.
+///     Mod pack metadata. Mods are out of Prototype 1; the type exists for the MP hash gate later.
 /// </summary>
 public sealed class ModDef {
-    // TODO: Implement per GDD a0-a5 and a3_GameArchitecture.md.
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public bool Enabled { get; set; }
 }

@@ -1,28 +1,23 @@
 {
   "id": "naaf_m01_first_contact",
+  "displayNameKey": "map.naaf_m01.name",
   "width": 128,
   "height": 128,
   "biome": "jungle_volcanic",
   "tileset": "atl_terrain_prototype",
   "paintPng": "naaf_m01_first_contact_paint.png",
   "spawns": [
-    {
-      "slot": 0,
-      "x": 12,
-      "y": 12
-    },
-    {
-      "slot": 1,
-      "x": 114,
-      "y": 114
-    }
+    { "slot": 0, "x": 16, "y": 16 },
+    { "slot": 1, "x": 108, "y": 108 }
   ],
   "resources": [
-    {
-      "type": "ore",
-      "x": 64,
-      "y": 64
-    }
+    { "type": "ore", "x": 36, "y": 40 },
+    { "type": "ore", "x": 90, "y": 88 },
+    { "type": "geo", "x": 110, "y": 20 }
   ],
-  "note": "Prototype stub. Replace with real tile grid in PT-02/PT-09."
+  "waterRects": [
+    { "x": 0, "y": 118, "w": 40, "h": 10 }
+  ],
+  "blockedTiles": [],
+  "note": "128 jungle + volcanic edge. Tile paint PT-09."
 }

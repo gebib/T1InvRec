@@ -21,4 +21,6 @@ Data/
 
 **On disk:** shipped JSON/maps/locales live under `content/T1InvRec/`. This project is the **C# shape + loaders**, not the files themselves.
 
+Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`.
+
 **Why separate from Sim?** So tools can validate a data pack without spinning a full match, and so UI can look up strings without referencing Sim internals.

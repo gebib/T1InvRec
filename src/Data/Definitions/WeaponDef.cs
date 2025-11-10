@@ -1,8 +1,14 @@
 namespace T1InvRec.Data.Definitions;
 
 /// <summary>
-///     Weapon and projectile definition.
+///     Weapon and projectile family. VFX ids are strings (smallarms / cannon / missile / beam).
 /// </summary>
 public sealed class WeaponDef {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    public string Id { get; set; } = "";
+    public string DisplayNameKey { get; set; } = "";
+    public string ProjectileFamily { get; set; } = "smallarms";
+    public int Damage { get; set; }
+    public int RangeTiles { get; set; }
+    public int CooldownTicks { get; set; }
+    public string VfxAtlas { get; set; } = "";
 }

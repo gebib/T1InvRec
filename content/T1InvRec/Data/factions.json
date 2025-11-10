@@ -1,0 +1,31 @@
+{
+  "factions": [
+    {
+      "id": "NAAF",
+      "folder": "NAAF",
+      "displayNameKey": "faction.naaf.name",
+      "resourceModel": "Credits",
+      "emblem": "UI/Menus/T_Emblem_NAAF",
+      "startingBuildingId": "naaf_hq",
+      "startingUnitId": "naaf_mcv"
+    },
+    {
+      "id": "ACF",
+      "folder": "ACF",
+      "displayNameKey": "faction.acf.name",
+      "resourceModel": "Credits",
+      "emblem": "UI/Menus/T_Emblem_ACF",
+      "startingBuildingId": "acf_ccc",
+      "startingUnitId": "acf_ore_truck"
+    },
+    {
+      "id": "UFO_Kethrani",
+      "folder": "UFO_Kethrani",
+      "displayNameKey": "faction.ufo.name",
+      "resourceModel": "OreWaterSpecimensGeo",
+      "emblem": "UI/Menus/T_Emblem_UFO",
+      "startingBuildingId": "ufo_geo_core",
+      "startingUnitId": "ufo_driller"
+    }
+  ]
+}

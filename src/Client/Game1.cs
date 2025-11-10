@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Backend.Api;
 using T1InvRec.Client.Services;
+using T1InvRec.Data.Loading;
 using T1InvRec.UI.ImGui;
 using T1InvRec.UI.Infrastructure;
 using T1InvRec.UI.Localization;
@@ -33,6 +34,7 @@ public class Game1 : Game {
     protected override void Initialize() {
         LocalizationBootstrap.Initialize("content/T1InvRec/Localization");
         UiLocalizationBridge.Initialize(LocalizationBootstrap.Service);
+        PrintDataHashes();
         _backend = BackendApiClient.FromConfig();
         _ui.StatusLine = () => _backend?.StatusLine ?? "";
         _ = ProbeBackendAsync();
@@ -101,6 +103,16 @@ public class Game1 : Game {
 
     private void OnEditorRequested() {
         _viewMode = ClientViewMode.Editor;
+    }
+
+    private static void PrintDataHashes() {
+        try {
+            var pack = new DataLoader().Load();
+            Trace.WriteLine($"T1InvRec data_hash={pack.DataHash}");
+            Trace.WriteLine($"T1InvRec simulation_hash={pack.SimulationHash}");
+        } catch (Exception ex) {
+            Trace.WriteLine("T1InvRec data pack failed: " + ex.Message);
+        }
     }
 
     private async Task ProbeBackendAsync() {

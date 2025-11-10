@@ -1,0 +1,121 @@
+{
+  "weapons": [
+    {
+      "id": "weapon_rifle",
+      "displayNameKey": "weapon.rifle.name",
+      "projectileFamily": "smallarms",
+      "damage": 8,
+      "rangeTiles": 5,
+      "cooldownTicks": 8,
+      "vfxAtlas": "VFX/atl_fx_projectile_smallarms"
+    },
+    {
+      "id": "weapon_cannon",
+      "displayNameKey": "weapon.cannon.name",
+      "projectileFamily": "cannon",
+      "damage": 40,
+      "rangeTiles": 7,
+      "cooldownTicks": 18,
+      "vfxAtlas": "VFX/atl_fx_projectile_cannon"
+    },
+    {
+      "id": "weapon_railgun",
+      "displayNameKey": "weapon.railgun.name",
+      "projectileFamily": "beam",
+      "damage": 90,
+      "rangeTiles": 10,
+      "cooldownTicks": 28,
+      "vfxAtlas": "VFX/atl_fx_projectile_beam"
+    },
+    {
+      "id": "weapon_missile",
+      "displayNameKey": "weapon.missile.name",
+      "projectileFamily": "missile",
+      "damage": 35,
+      "rangeTiles": 8,
+      "cooldownTicks": 16,
+      "vfxAtlas": "VFX/atl_fx_projectile_missile"
+    },
+    {
+      "id": "weapon_naval",
+      "displayNameKey": "weapon.naval.name",
+      "projectileFamily": "cannon",
+      "damage": 22,
+      "rangeTiles": 6,
+      "cooldownTicks": 12,
+      "vfxAtlas": "VFX/atl_fx_projectile_cannon"
+    },
+    {
+      "id": "weapon_plasma",
+      "displayNameKey": "weapon.plasma.name",
+      "projectileFamily": "beam",
+      "damage": 28,
+      "rangeTiles": 6,
+      "cooldownTicks": 10,
+      "vfxAtlas": "VFX/atl_fx_projectile_beam"
+    },
+    {
+      "id": "weapon_grinder",
+      "displayNameKey": "weapon.grinder.name",
+      "projectileFamily": "cannon",
+      "damage": 70,
+      "rangeTiles": 5,
+      "cooldownTicks": 22,
+      "vfxAtlas": "VFX/atl_fx_projectile_cannon"
+    },
+    {
+      "id": "weapon_sw_antimatter",
+      "displayNameKey": "weapon.sw.antimatter.name",
+      "projectileFamily": "beam",
+      "damage": 500,
+      "rangeTiles": 20,
+      "cooldownTicks": 600,
+      "vfxAtlas": "VFX/atl_fx_sw_antimatter"
+    },
+    {
+      "id": "weapon_sw_tempest",
+      "displayNameKey": "weapon.sw.tempest.name",
+      "projectileFamily": "missile",
+      "damage": 350,
+      "rangeTiles": 18,
+      "cooldownTicks": 600,
+      "vfxAtlas": "VFX/atl_fx_sw_tempest"
+    },
+    {
+      "id": "weapon_sw_tsar",
+      "displayNameKey": "weapon.sw.tsar.name",
+      "projectileFamily": "missile",
+      "damage": 480,
+      "rangeTiles": 20,
+      "cooldownTicks": 600,
+      "vfxAtlas": "VFX/atl_fx_sw_tsar"
+    },
+    {
+      "id": "weapon_sw_swarm",
+      "displayNameKey": "weapon.sw.swarm.name",
+      "projectileFamily": "missile",
+      "damage": 300,
+      "rangeTiles": 16,
+      "cooldownTicks": 600,
+      "vfxAtlas": "VFX/atl_fx_sw_swarm"
+    },
+    {
+      "id": "weapon_sw_gravity",
+      "displayNameKey": "weapon.sw.gravity.name",
+      "projectileFamily": "beam",
+      "damage": 320,
+      "rangeTiles": 16,
+      "cooldownTicks": 600,
+      "vfxAtlas": "VFX/atl_fx_sw_gravity"
+    },
+    {
+      "id": "weapon_sw_event_horizon",
+      "displayNameKey": "weapon.sw.event_horizon.name",
+      "projectileFamily": "beam",
+      "damage": 520,
+      "rangeTiles": 20,
+      "cooldownTicks": 600,
+      "vfxAtlas": "VFX/atl_fx_sw_event_horizon"
+    }
+  ]
+}

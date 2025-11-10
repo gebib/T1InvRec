@@ -1,8 +1,16 @@
+using T1InvRec.Data.Enums;
+
 namespace T1InvRec.Data.Definitions;
 
 /// <summary>
-///     Faction metadata for NAAF, ACF, and UFO (Kethrani) per a1/a2.
+///     Faction metadata. Folder must be NAAF, ACF, or UFO_Kethrani.
 /// </summary>
 public sealed class FactionDef {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    public FactionId Id { get; set; }
+    public string Folder { get; set; } = "";
+    public string DisplayNameKey { get; set; } = "";
+    public ResourceModel ResourceModel { get; set; }
+    public string Emblem { get; set; } = "";
+    public string StartingBuildingId { get; set; } = "";
+    public string StartingUnitId { get; set; } = "";
 }

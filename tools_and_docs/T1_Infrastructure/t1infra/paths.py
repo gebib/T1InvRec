@@ -6,8 +6,8 @@ LOG_DIR = ROOT / "logs"
 DB_PATH = DATA_DIR / "t1infra.sqlite3"
 PID_PATH = DATA_DIR / "t1infra.pid"
 
-# Prototype data_hash until PT-02 freezes the real pack hash.
-EXPECTED_DATA_HASH = "pt1-dev"
+# Frozen by PT-02 DataHashService over content/T1InvRec/Data + Maps.
+EXPECTED_DATA_HASH = "8b30ef9bea1dad5d1942ec8f708c3089e14e5de8605434d75ce9ec6fdfbeff9e"
 
 
 def ensure_dirs() -> None:

@@ -1,28 +1,30 @@
 {
   "id": "hilo_bay",
+  "displayNameKey": "map.hilo_bay.name",
   "width": 128,
   "height": 128,
   "biome": "hilo_urban_beach",
   "tileset": "atl_terrain_prototype",
   "paintPng": "hilo_bay_paint.png",
   "spawns": [
-    {
-      "slot": 0,
-      "x": 12,
-      "y": 12
-    },
-    {
-      "slot": 1,
-      "x": 114,
-      "y": 114
-    }
+    { "slot": 0, "x": 12, "y": 12 },
+    { "slot": 1, "x": 114, "y": 114 },
+    { "slot": 2, "x": 114, "y": 12 },
+    { "slot": 3, "x": 12, "y": 114 },
+    { "slot": 4, "x": 64, "y": 12 },
+    { "slot": 5, "x": 64, "y": 114 },
+    { "slot": 6, "x": 12, "y": 64 },
+    { "slot": 7, "x": 114, "y": 64 }
   ],
   "resources": [
-    {
-      "type": "ore",
-      "x": 64,
-      "y": 64
-    }
+    { "type": "ore", "x": 40, "y": 40 },
+    { "type": "ore", "x": 88, "y": 88 },
+    { "type": "oil", "x": 40, "y": 88 },
+    { "type": "water", "x": 96, "y": 110 }
   ],
-  "note": "Prototype stub. Replace with real tile grid in PT-02/PT-09."
+  "waterRects": [
+    { "x": 0, "y": 112, "w": 128, "h": 16 }
+  ],
+  "blockedTiles": [],
+  "note": "Same layout as Maps/Skirmish/Medium/hilo_bay.map. Loader keeps the first id."
 }

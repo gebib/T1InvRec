@@ -1,28 +1,24 @@
 {
   "id": "naaf_m02_silence_breaks",
+  "displayNameKey": "map.naaf_m02.name",
   "width": 192,
   "height": 192,
   "biome": "urban_beach",
   "tileset": "atl_terrain_prototype",
   "paintPng": "naaf_m02_silence_breaks_paint.png",
   "spawns": [
-    {
-      "slot": 0,
-      "x": 12,
-      "y": 12
-    },
-    {
-      "slot": 1,
-      "x": 178,
-      "y": 178
-    }
+    { "slot": 0, "x": 20, "y": 20 },
+    { "slot": 1, "x": 168, "y": 168 }
   ],
   "resources": [
-    {
-      "type": "ore",
-      "x": 96,
-      "y": 96
-    }
+    { "type": "ore", "x": 48, "y": 60 },
+    { "type": "ore", "x": 140, "y": 130 },
+    { "type": "oil", "x": 96, "y": 96 },
+    { "type": "water", "x": 160, "y": 180 }
   ],
-  "note": "Prototype stub. Replace with real tile grid in PT-02/PT-09."
+  "waterRects": [
+    { "x": 0, "y": 168, "w": 192, "h": 24 }
+  ],
+  "blockedTiles": [],
+  "note": "192 urban Hilo + beach. Tile paint PT-09."
 }
