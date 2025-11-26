@@ -14,7 +14,7 @@ Client/
 ├── DisplayPolicy.cs         1920×1080 windowed launch; back buffer = client size
 ├── ClientViewMode.cs        menu vs in-match vs editor
 ├── Core/                    ClientGameLoop, CommandBus, SimSnapshotBridge
-├── Input/                   RTS cursor + box-select / orders
+├── Input/                   GDD action map (InputMap) + RTS cursor stub
 ├── Saving/                  prefs, campaign progress stubs, save service
 ├── Services/                LocalizationBootstrap
 ├── Configuration/           GameConfig

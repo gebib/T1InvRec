@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using T1InvRec.Backend.Api;
+using T1InvRec.Client.Input;
 using T1InvRec.Client.Services;
+using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.UI.ImGui;
 using T1InvRec.UI.Infrastructure;
@@ -16,8 +17,8 @@ public class Game1 : Game {
     private readonly GraphicsDeviceManager _graphics;
     private readonly UiRuntimeBootstrap _ui = new();
     private BackendApiClient? _backend;
+    private InputMap _input = null!;
     private Texture2D _pixel = null!;
-    private KeyboardState _previousKeyboard;
     private SpriteBatch _spriteBatch = null!;
     private SpriteFont _uiFont = null!;
     private ClientViewMode _viewMode = ClientViewMode.MainMenu;
@@ -35,6 +36,8 @@ public class Game1 : Game {
         LocalizationBootstrap.Initialize("content/T1InvRec/Localization");
         UiLocalizationBridge.Initialize(LocalizationBootstrap.Service);
         PrintDataHashes();
+        _input = new InputMap(InputLayoutStore.LoadOrCreate());
+        _input.Stack.SetBase(InputContext.Menu);
         _backend = BackendApiClient.FromConfig();
         _ui.StatusLine = () => _backend?.StatusLine ?? "";
         _ = ProbeBackendAsync();
@@ -62,20 +65,22 @@ public class Game1 : Game {
     }
 
     protected override void Update(GameTime gameTime) {
-        var keyboard = Keyboard.GetState();
-        var escapePressed = keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape);
+        foreach (var evt in _input.Update(gameTime)) {
+            if (evt.Kind != InputEventKind.Pressed) {
+                continue;
+            }
 
-        if (escapePressed) {
-            if (_viewMode == ClientViewMode.Editor) {
-                _viewMode = ClientViewMode.MainMenu;
-            } else {
-                Exit();
+            if (evt.Action == InputAction.ToggleTerminal) {
+                InputRouter.ToggleTerminal(_input.Stack);
+                continue;
+            }
+
+            if (evt.Action == InputAction.PauseOrBack) {
+                HandlePauseOrBack();
             }
         }
 
-        _previousKeyboard = keyboard;
-
-        if (_viewMode == ClientViewMode.MainMenu) {
+        if (_viewMode == ClientViewMode.MainMenu && !_input.Stack.TerminalOpen) {
             _ui.Update(gameTime);
         }
 
@@ -98,7 +103,26 @@ public class Game1 : Game {
             _spriteBatch.End();
         }
 
+        if (_input.Stack.TerminalOpen) {
+            DrawTerminalStub();
+        }
+
         base.Draw(gameTime);
+    }
+
+    private void HandlePauseOrBack() {
+        var result = InputRouter.ResolvePauseOrBack(_input.Stack);
+        if (result == PauseOrBackResult.MenuBack && _viewMode == ClientViewMode.Editor && !_input.Stack.TerminalOpen) {
+            _viewMode = ClientViewMode.MainMenu;
+        }
+    }
+
+    private void DrawTerminalStub() {
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        var bar = new Rectangle(40, 40, 720, 72);
+        _spriteBatch.Draw(_pixel, bar, new Color(12, 16, 28, 220));
+        _spriteBatch.DrawString(_uiFont, "Debug terminal  (PT-04)   Esc closes   never quits", new Vector2(56, 58), Color.White);
+        _spriteBatch.End();
     }
 
     private void OnEditorRequested() {

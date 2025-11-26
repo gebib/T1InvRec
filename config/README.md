@@ -7,6 +7,7 @@
 | `appsettings.json`              | Content paths, FPS target, max players, ImGui debug flag       |
 | `platform/steam.json`           | Steam app placeholders (public)                                |
 | `platform/backend.json.example` | Copy → `backend.json` with T1_Infrastructure or production URL |
+| `platform/input_layout.json`    | GDD §9 default action map (remap UI is later; missing file is rewritten) |
 | `platform/.gitkeep`             | Keep the folder in git                                         |
 
 **🚫 Never commit:** `steam.secrets.json`, `backend.json` (machine URL), `appsettings.Development.json`, `*.pfx` (see `.gitignore`).

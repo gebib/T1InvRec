@@ -1,0 +1,60 @@
+namespace T1InvRec.Data.Input;
+
+/// <summary>
+///     Top context wins. ToggleTerminal / Always bindings are evaluated regardless of top.
+/// </summary>
+public sealed class InputContextStack {
+    private readonly List<InputContext> _stack = [InputContext.Menu];
+
+    public InputContext Base {
+        get => _stack[0];
+        set {
+            _stack[0] = value;
+            if (_stack.Count == 0) {
+                _stack.Add(value);
+            }
+        }
+    }
+
+    public InputContext Top => _stack[^1];
+
+    public bool TerminalOpen => _stack.Contains(InputContext.Terminal);
+
+    public bool PauseOpen => _stack.Contains(InputContext.Pause);
+
+    public IReadOnlyList<InputContext> Snapshot => _stack.ToArray();
+
+    public void SetBase(InputContext context) {
+        _stack.Clear();
+        _stack.Add(context);
+    }
+
+    public void Push(InputContext context) {
+        if (_stack[^1] == context) {
+            return;
+        }
+
+        _stack.Add(context);
+    }
+
+    public bool TryPop(InputContext context) {
+        if (_stack.Count <= 1) {
+            return false;
+        }
+
+        if (_stack[^1] != context) {
+            return false;
+        }
+
+        _stack.RemoveAt(_stack.Count - 1);
+        return true;
+    }
+
+    public bool Matches(InputBinding binding) {
+        if (binding.Contexts.Count == 0 || binding.Contexts.Contains(InputContext.Always)) {
+            return true;
+        }
+
+        return binding.Contexts.Contains(Top);
+    }
+}

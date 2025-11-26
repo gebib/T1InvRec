@@ -1,0 +1,1060 @@
+{
+  "version": 1,
+  "source": "gdd-section-9",
+  "bindings": [
+    {
+      "action": "PauseOrBack",
+      "key": "Escape",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Menu",
+        "Gameplay",
+        "Pause",
+        "Terminal"
+      ]
+    },
+    {
+      "action": "ToggleTerminal",
+      "key": "T",
+      "mouse": "",
+      "ctrl": true,
+      "shift": true,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Always"
+      ]
+    },
+    {
+      "action": "Select",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "BoxSelect",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Command",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "DeployConfirm",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Pan",
+      "key": "",
+      "mouse": "Right",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Zoom",
+      "key": "",
+      "mouse": "Wheel",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "AttackMove",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": true,
+      "shift": true,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ForceAttack",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Crush",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": false,
+      "shift": false,
+      "alt": true,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Defend",
+      "key": "",
+      "mouse": "Left",
+      "ctrl": true,
+      "shift": false,
+      "alt": true,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraPanUp",
+      "key": "Up",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraPanDown",
+      "key": "Down",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraPanLeft",
+      "key": "Left",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraPanRight",
+      "key": "Right",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraHomeBase",
+      "key": "H",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraFollow",
+      "key": "F",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraGoToAction",
+      "key": "Space",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F1",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 1,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F2",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 2,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F3",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 3,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F4",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 4,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F5",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 5,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F6",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 6,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F7",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 7,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F8",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 8,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F9",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 9,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F10",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 10,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F11",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 11,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "CameraBookmark",
+      "key": "F12",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 12,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectType",
+      "key": "T",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectTypeAll",
+      "key": "T",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 2,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectElite",
+      "key": "Y",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectVeteran",
+      "key": "Y",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 2,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectRegular",
+      "key": "Y",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 3,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectAllOnScreen",
+      "key": "P",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectAllMap",
+      "key": "P",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 2,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectNext",
+      "key": "N",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SelectPrevious",
+      "key": "M",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D1",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 1,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D1",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 1,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D2",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 2,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D2",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 2,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D3",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 3,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D3",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 3,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D4",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 4,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D4",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 4,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D5",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 5,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D5",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 5,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D6",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 6,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D6",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 6,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D7",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 7,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D7",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 7,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D8",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 8,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D8",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 8,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupSelect",
+      "key": "D9",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 9,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "ControlGroupAssign",
+      "key": "D9",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 9,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Stop",
+      "key": "S",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Guard",
+      "key": "G",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "WaypointMode",
+      "key": "Z",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Scatter",
+      "key": "X",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Deploy",
+      "key": "D",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "RepairMode",
+      "key": "K",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "SellMode",
+      "key": "L",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Cheer",
+      "key": "C",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Ally",
+      "key": "A",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Beacon",
+      "key": "B",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "TabStructure",
+      "key": "Q",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "TabArmory",
+      "key": "W",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "TabInfantry",
+      "key": "E",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "TabUnits",
+      "key": "R",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "Diplomacy",
+      "key": "Tab",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay",
+        "Pause"
+      ]
+    },
+    {
+      "action": "Chat",
+      "key": "Enter",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
+      "action": "TeamChat",
+      "key": "Back",
+      "mouse": "",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    }
+  ]
+}

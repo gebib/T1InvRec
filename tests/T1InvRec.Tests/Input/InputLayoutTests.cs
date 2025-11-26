@@ -1,0 +1,69 @@
+using T1InvRec.Data.Input;
+
+namespace T1InvRec.Tests.Input;
+
+public sealed class InputLayoutTests {
+    [Fact]
+    public void Defaults_BindEveryAction() {
+        var layout = DefaultInputLayout.Create();
+        var bound = layout.BoundActions().ToHashSet();
+        foreach (var action in Enum.GetValues<InputAction>()) {
+            Assert.True(bound.Contains(action), $"Missing default binding for {action}");
+        }
+    }
+
+    [Fact]
+    public void Defaults_IncludeGddSection9Keys() {
+        var layout = DefaultInputLayout.Create();
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.Cheer && b.Key == "C");
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectType && b.Key == "T" && b.Taps == 1);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectTypeAll && b.Key == "T" && b.Taps == 2);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectAllMap && b.Key == "P" && b.Taps == 2);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.PauseOrBack && b.Key == "Escape");
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "T" && b.Ctrl && b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.Pan && b.Mouse == "Right" && b.Hold);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.AttackMove && b.Mouse == "Left" && b.Ctrl && b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ControlGroupAssign && b.Ctrl && b.Slot == 1);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.CameraBookmark && b.Ctrl && b.Slot == 12);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.Ally && b.Key == "A");
+    }
+
+    [Fact]
+    public void CommittedJson_LoadsAndCoversEveryAction() {
+        var root = FindRepoRoot();
+        var layout = InputLayoutStore.LoadOrCreate(root);
+        var bound = layout.BoundActions().ToHashSet();
+        foreach (var action in Enum.GetValues<InputAction>()) {
+            Assert.True(bound.Contains(action), $"Committed layout missing {action}");
+        }
+    }
+
+    [Fact]
+    public void MissingFile_WritesDefaults() {
+        var temp = Path.Combine(Path.GetTempPath(), "t1-input-" + Guid.NewGuid().ToString("N"));
+        try {
+            var layout = InputLayoutStore.LoadOrCreate(temp, searchAncestors: false);
+            var written = Path.Combine(temp, "config", "platform", "input_layout.json");
+            Assert.True(File.Exists(written));
+            Assert.Contains(layout.Bindings, b => b.Action == InputAction.Cheer);
+        } finally {
+            if (Directory.Exists(temp)) {
+                Directory.Delete(temp, true);
+            }
+        }
+    }
+
+    private static string FindRepoRoot() {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 12 && dir is not null; i++) {
+            if (File.Exists(Path.Combine(dir.FullName, "config", "platform", "input_layout.json"))
+                || File.Exists(Path.Combine(dir.FullName, "T1InvRec.sln"))) {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Repo root not found.");
+    }
+}

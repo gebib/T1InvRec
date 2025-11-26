@@ -15,6 +15,7 @@ Data/
 ├── Loading/        DataLoader, DefinitionRegistry, LocalizationLoader
 ├── Localization/   ILocalizationService, LocaleCatalog, SpriteFontPolicy
 ├── Hashing/        data pack + sim hash helpers
+├── Input/          GDD action map + context stack (no MonoGame)
 ├── Validation/     DefinitionValidator
 └── Schemas/        JSON schema notes (see README there)
 ```
