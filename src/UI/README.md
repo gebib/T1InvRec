@@ -10,9 +10,9 @@
 
 ```text
 UI/
-├── Core/            UiContext, screens, letterbox 1920×1080 canvas
+├── Core/            UiContext, CodeFont (terminal), screens, centered 1920×1080 canvas
 ├── Widgets/         button, label, panel, text, checkbox, dropdown, flags
-├── Screens/         MainMenu, Skirmish, Settings, Pause, …
+├── Screens/         MainMenu, Loading/Pause chrome (`ShellOverlays`), Skirmish, Settings, …
 ├── Menus/           controllers (navigation intents)
 ├── HUD/             in-match chrome + chat controller
 ├── Lobby/           lobby controller
@@ -31,9 +31,9 @@ UI/
 |--------------------------------------|-----------------------------------------------------|
 | Bind to **view models**              | Touch Sim stores                                    |
 | Emit **command intents** via Client  | Mutate units from a click handler                   |
-| Layout in **1920×1080** design space | Stretch widgets with the window (letterbox instead) |
+| Layout in a **centered 1920×1080** frame (never upscale) | Stretch widgets with the window |
 
 World overlays (minimap, selection, health bars) → `src/Render/`.  
-Editor / debug → `src/UI.ImGui/`.
+Editor / debug → `src/UI.ImGui/`. The always-on **debug terminal** is Client overlay + `T1InvRec.Data.Debug` registry.
 
 **Workflow:** edit `Screens/` + `Widgets/` → `dotnet build` (MGCB font) → `dotnet run`.

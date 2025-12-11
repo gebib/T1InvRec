@@ -5,7 +5,9 @@
 | Folder | Proves |
 |--------|--------|
 | `Sim/` | Determinism, replay checksum, combat/production/fog stubs |
-| `Data/` | Def validation, content hash, localization, font policy |
+| `Data/` | Def validation, content hash, localization, font policy, debug terminal registry, letterbox math |
+| `Debug/` | `help` / unknown / `quit` overlay-close |
+| `Layout/` | 1080p and 1440p letterbox + click mapping |
 | `Net/` | Serializer round-trip, two-session lockstep (in memory) |
 | `Platform/` | Fake online / LAN identity stubs |
 | Root | Bootstrap smoke (`test_arena` loads) |
@@ -15,7 +17,7 @@ tests/
 └── T1InvRec.Tests/
     ├── TestPaths.cs     repo content/T1InvRec
     ├── BootstrapSmokeTests.cs
-    ├── Sim/ Data/ Net/ Platform/
+    ├── Sim/ Data/ Debug/ Layout/ Net/ Platform/
     └── T1InvRec.Tests.csproj
 ```
 

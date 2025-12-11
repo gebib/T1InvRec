@@ -48,6 +48,7 @@ desync-reports/
 # Secrets — never commit
 config/platform/platform.secrets.json
 config/platform/backend.json
+config/platform/campaign_progress.json
 **/appsettings.Development.json
 *.pfx
 

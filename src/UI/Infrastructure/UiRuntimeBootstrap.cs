@@ -40,4 +40,14 @@ public sealed class UiRuntimeBootstrap {
 
         Screens.Draw(_context);
     }
+
+    public void DrawOverlay(Action<UiContext> draw, SamplerState? sampler = null) {
+        if (_context is null) {
+            return;
+        }
+
+        _context.BeginFrame(sampler);
+        draw(_context);
+        _context.EndFrame();
+    }
 }

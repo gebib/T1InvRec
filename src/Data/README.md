@@ -16,12 +16,14 @@ Data/
 ├── Localization/   ILocalizationService, LocaleCatalog, SpriteFontPolicy
 ├── Hashing/        data pack + sim hash helpers
 ├── Input/          GDD action map + context stack (no MonoGame)
+├── Debug/          command registry + terminal session (no MonoGame)
+├── Layout/         1920×1080 menu frame (centered, never upscale)
 ├── Validation/     DefinitionValidator
 └── Schemas/        JSON schema notes (see README there)
 ```
 
 **On disk:** shipped JSON/maps/locales live under `content/T1InvRec/`. This project is the **C# shape + loaders**, not the files themselves.
 
-Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`.
+Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`, `DebugTerminalTests`, `LetterboxMathTests`.
 
 **Why separate from Sim?** So tools can validate a data pack without spinning a full match, and so UI can look up strings without referencing Sim internals.

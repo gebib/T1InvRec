@@ -23,6 +23,9 @@ public sealed class MenuStringCoverageTests {
         "ui.hud.specimens",
         "ui.hud.geo",
         "ui.hud.power",
+        "ui.hud.pause",
+        "ui.loading.default",
+        "ui.terminal.title",
         "mission.naaf.m01.title",
         "mission.ufo.m02.briefing"
     ];

@@ -10,6 +10,7 @@ If it is missing or the hash changes, clients should refuse to lockstep together
 | `Maps/`         | Playable layouts (`test_arena`, skirmish, …)                   |
 | `Factions/`     | Per-faction sprites / VO / UI chrome                           |
 | `Localization/` | One folder per locale — see its README                         |
+| `Fonts/`        | UI glyphset JSON + Source Code Pro (debug terminal, SIL OFL)   |
 | `Audio/`        | OGG/WAV the Audio module plays                                 |
 | `UI/`           | Menu textures (not C# widgets — those are `src/UI/`)           |
 

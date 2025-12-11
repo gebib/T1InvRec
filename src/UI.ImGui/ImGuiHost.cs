@@ -22,9 +22,13 @@ public sealed class ImGuiHost : IDisposable {
             game.GraphicsDevice.PresentationParameters.BackBufferHeight);
     }
 
+    public void OnResolutionChanged(int width, int height) {
+        _renderer.OnResolutionChanged(width, height);
+    }
+
     /// <returns>True when the user chose to exit back to the main menu.</returns>
-    public bool Draw(GameTime gameTime, SpriteBatch spriteBatch) {
-        _renderer.BeginFrame(gameTime, true);
+    public bool Draw(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput = true) {
+        _renderer.BeginFrame(gameTime, updateInput);
         var exitRequested = DrawEditorWindow();
         _renderer.EndFrame(spriteBatch);
         return exitRequested;

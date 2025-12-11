@@ -1,0 +1,63 @@
+namespace T1InvRec.Data.Layout;
+
+/// <summary>
+///     Uniform scale of the 1920×1080 design canvas into a window, with letterbox offsets.
+///     Click hit-testing must use the same mapping as drawing.
+/// </summary>
+public readonly record struct LetterboxFit(
+    float Scale,
+    int OffsetX,
+    int OffsetY,
+    int ViewWidth,
+    int ViewHeight,
+    int DesignWidth,
+    int DesignHeight) {
+    public (int X, int Y) ScreenToDesign(int screenX, int screenY) {
+        if (Scale <= 0f) {
+            return (0, 0);
+        }
+
+        return (
+            (int)((screenX - OffsetX) / Scale),
+            (int)((screenY - OffsetY) / Scale));
+    }
+
+    public (int X, int Y) DesignToScreen(int designX, int designY) {
+        return (
+            OffsetX + (int)Math.Round(designX * Scale),
+            OffsetY + (int)Math.Round(designY * Scale));
+    }
+}
+
+/// <summary>
+///     Shared letterbox math for menus, pause, loading, and the debug terminal.
+///     The 1920×1080 frame never upscales: extra window space is empty margin around a centered canvas.
+///     Scale-down is only a fallback if the window is somehow below the 1920×1080 minimum.
+/// </summary>
+public static class LetterboxMath {
+    public const int DesignWidth = 1920;
+    public const int DesignHeight = 1080;
+
+    public static LetterboxFit Fit(int viewWidth, int viewHeight, int designWidth = DesignWidth, int designHeight = DesignHeight) {
+        viewWidth = Math.Max(1, viewWidth);
+        viewHeight = Math.Max(1, viewHeight);
+        designWidth = Math.Max(1, designWidth);
+        designHeight = Math.Max(1, designHeight);
+
+        var scale = Math.Min(viewWidth / (float)designWidth, viewHeight / (float)designHeight);
+        if (scale > 1f) {
+            scale = 1f;
+        }
+
+        var scaledW = (int)Math.Round(designWidth * scale);
+        var scaledH = (int)Math.Round(designHeight * scale);
+        return new LetterboxFit(
+            scale,
+            (viewWidth - scaledW) / 2,
+            (viewHeight - scaledH) / 2,
+            viewWidth,
+            viewHeight,
+            designWidth,
+            designHeight);
+    }
+}

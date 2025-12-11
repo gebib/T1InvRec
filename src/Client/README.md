@@ -10,12 +10,13 @@
 
 ```text
 Client/
-├── Game1.cs                 MonoGame Game subclass
-├── DisplayPolicy.cs         1920×1080 windowed launch; back buffer = client size
-├── ClientViewMode.cs        menu vs in-match vs editor
+├── Game1.cs                 MonoGame Game subclass (composition root)
+├── DisplayPolicy.cs         1920×1080 launch + minimum; window may grow / fullscreen
+├── ClientViewMode.cs        Menu, Loading, Gameplay, Pause, Editor
+├── Debug/                   typed overlay over DebugTerminalSession
 ├── Core/                    ClientGameLoop, CommandBus, SimSnapshotBridge
 ├── Input/                   GDD action map (InputMap) + RTS cursor stub
-├── Saving/                  prefs, campaign progress stubs, save service
+├── Saving/                  prefs, campaign progress, save service
 ├── Services/                LocalizationBootstrap
 ├── Configuration/           GameConfig
 └── Content/                 MGCB: UiMain.spritefont (+ Content.mgcb)
@@ -23,7 +24,8 @@ Client/
 
 **Why it exists:** MonoGame *must* live in one place. Keeping it here protects `Sim` from graphics APIs.
 
-**Display:** menus use a **fixed 1920×1080 design canvas** (letterboxed, centered). The OS window may resize/maximize; `DisplayPolicy` keeps the back buffer 1:1 with the client area so the GPU does
-not stretch the UI.
+**Display:** the OS window launches at **1920×1080** and may grow or go fullscreen, but cannot shrink below that (`DisplayPolicy` + SDL minimum). Menus, loading, pause, and the debug terminal live in a **centered 1920×1080 frame** that does not upscale — extra window space is empty margin. Click hit-testing uses the same `LetterboxMath` as drawing.
+
+**Debug terminal:** `Ctrl+Shift+T` opens a typed overlay (Source Code Pro 18px / line height 1) on the bottom-center of the 1920×1080 frame — 90% width, nearly full height, wheel / PgUp / PgDn to scroll. Commands are registered on `DebugCommandRegistry` — not a switch in `Game1`. `quit` closes the overlay, never the process. Esc still closes via PT-03 `PauseOrBack`.
 
 **Does not belong here:** simulation rules, JSON definitions, GDD docs.

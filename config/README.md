@@ -8,9 +8,10 @@
 | `platform/steam.json`           | Steam app placeholders (public)                                |
 | `platform/backend.json.example` | Copy → `backend.json` with T1_Infrastructure or production URL |
 | `platform/input_layout.json`    | GDD §9 default action map (remap UI is later; missing file is rewritten) |
+| `platform/campaign_progress.json` | Local campaign progress + `unlock-campaigns` debug flag (gitignored) |
 | `platform/.gitkeep`             | Keep the folder in git                                         |
 
-**🚫 Never commit:** `steam.secrets.json`, `backend.json` (machine URL), `appsettings.Development.json`, `*.pfx` (see `.gitignore`).
+**🚫 Never commit:** `steam.secrets.json`, `backend.json` (machine URL), `campaign_progress.json` (local progress), `appsettings.Development.json`, `*.pfx` (see `.gitignore`).
 
 While developing, start **`tools_and_docs/T1_Infrastructure`** (`python run.py`) so `http://127.0.0.1:5055` answers. The shipped game will use the real studio URL in the same file.
 
