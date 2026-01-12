@@ -49,4 +49,33 @@ public sealed class LetterboxMathTests {
         Assert.InRange(sx, 1279, 1281);
         Assert.InRange(sy, 719, 721);
     }
+
+    [Fact]
+    public void NativeCentered_DoesNotScale() {
+        var dest = LetterboxMath.NativeCentered(1920, 1080, 1692, 929);
+        Assert.Equal(1692, dest.Width);
+        Assert.Equal(929, dest.Height);
+        Assert.Equal((1920 - 1692) / 2, dest.X);
+        Assert.Equal((1080 - 929) / 2, dest.Y);
+    }
+
+    [Fact]
+    public void NativeStill_1692x929_StaysInside1080pMenuPlate() {
+        var plate = LetterboxMath.Fit(1920, 1080);
+        var still = LetterboxMath.NativeCentered(1920, 1080, 1692, 929);
+        Assert.True(still.X >= plate.OffsetX);
+        Assert.True(still.Y >= plate.OffsetY);
+        Assert.True(still.X + still.Width <= plate.OffsetX + LetterboxMath.DesignWidth);
+        Assert.True(still.Y + still.Height <= plate.OffsetY + LetterboxMath.DesignHeight);
+    }
+
+    [Fact]
+    public void NativeStill_4000x2194_PeeksAround1080pPlateOn1440pWindow() {
+        var plate = LetterboxMath.Fit(2560, 1440);
+        var still = LetterboxMath.NativeCentered(2560, 1440, 4000, 2194);
+        Assert.True(still.X < plate.OffsetX);
+        Assert.True(still.Y < plate.OffsetY);
+        Assert.True(still.X + still.Width > plate.OffsetX + LetterboxMath.DesignWidth);
+        Assert.True(still.Y + still.Height > plate.OffsetY + LetterboxMath.DesignHeight);
+    }
 }

@@ -16,33 +16,44 @@ public static class CoreDebugCommands {
             ctx.Print("data_hash=" + (string.IsNullOrEmpty(ctx.Runtime.DataHash) ? "(unavailable)" : ctx.Runtime.DataHash));
             ctx.Print("simulation_hash=" + (string.IsNullOrEmpty(ctx.Runtime.SimulationHash) ? "(unavailable)" : ctx.Runtime.SimulationHash));
         });
-        registry.Register("unlock-campaigns", "unlock-campaigns [on|off]", "Core", UnlockCampaigns);
+        registry.Register("unlock_cam", "unlock_cam [true|false]", "Core", UnlockCampaigns, "unlock_campaigns", "unlock-campaigns");
+        registry.Register("credits", "credits", "Core", Credits);
+        MenuDebugCommands.Register(registry);
     }
 
     private static void Help(DebugCommandContext ctx) {
-        ctx.Print("Registered commands:");
+        ctx.PrintBanner("Registered commands:");
         foreach (var group in ctx.Registry.Commands.GroupBy(c => c.Group).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)) {
-            ctx.Print("  [" + group.Key + "]");
+            ctx.PrintGroup("  [" + group.Key + "]");
             foreach (var command in group.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)) {
-                ctx.Print("    " + command.Name.PadRight(20) + command.Usage);
+                ctx.PrintCommand("    " + command.Name, command.Usage);
             }
         }
     }
 
     private static void UnlockCampaigns(DebugCommandContext ctx) {
         if (ctx.Args.Count == 0) {
-            ctx.Print("unlock-campaigns: " + (ctx.Runtime.UnlockCampaigns ? "on" : "off"));
+            ctx.Print("unlock_cam: " + Flag(ctx.Runtime.UnlockCampaigns));
             return;
         }
 
         var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
         if (parsed is null) {
-            ctx.PrintError("usage: unlock-campaigns [on|off]");
+            ctx.PrintError("usage: unlock_cam [true|false]");
             return;
         }
 
         ctx.Runtime.UnlockCampaigns = parsed.Value;
         ctx.Runtime.PersistUnlockCampaigns?.Invoke(parsed.Value);
-        ctx.Print("unlock-campaigns: " + (parsed.Value ? "on" : "off"));
+        ctx.Print("unlock_cam: " + Flag(parsed.Value));
+    }
+
+    private static void Credits(DebugCommandContext ctx) {
+        ctx.Runtime.OpenCreditsRequested = true;
+        ctx.Print("opening credits");
+    }
+
+    internal static string Flag(bool value) {
+        return value ? "true" : "false";
     }
 }

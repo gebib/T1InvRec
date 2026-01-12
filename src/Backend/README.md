@@ -8,7 +8,7 @@
 | **Depends on**           | Platform                          |
 | **Used by**              | Client (menus, post-match submit) |
 
-The **server** is not this project. While developing, run **`tools_and_docs/T1_Infrastructure`** (same git repo, independent Python project). At ship, the real studio deployment. This project is only
+The **server** is not this project. While developing, run **`tools_and_docs/T1_Infrastructure`** (same git repo, Java Spring Boot + JavaFX admin). At ship, the real studio deployment. This project is only
 the client.
 
 ```text

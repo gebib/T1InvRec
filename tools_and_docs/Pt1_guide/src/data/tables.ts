@@ -5,7 +5,7 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
   "Topic",
   "Decision",
 ], [
-  ["Lanes", "pt1_Patch daily. pt1_Minor = new playable capability. pt1_Major = Sim / API / protocol break."],
+  ["Lanes", "a3_patch_and_feature daily (game). Merge toward a2_minor / a1_major. a5/a6/a7 are separate tools."],
   ["Order", "This guide PT-00 → PT-18. Data before menus. Menus still use production technique."],
   ["Art", "Blender → isometric on the real pipeline (ugly OK). Missing a system is not OK."],
   ["Facings", "LOD 32 / 16 / 8. Author 32 dirs in Blender; derive 16 and 8."],

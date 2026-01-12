@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using T1InvRec.Data.Input;
 using T1InvRec.Data.Layout;
 
 namespace T1InvRec.UI.Core;
@@ -13,18 +14,40 @@ namespace T1InvRec.UI.Core;
 public sealed class UiContext {
     public const int DesignWidth = LetterboxMath.DesignWidth;
     public const int DesignHeight = LetterboxMath.DesignHeight;
+    private const float DoubleClickSeconds = 0.4f;
+    private const int DoubleClickPixels = 16;
 
-    public UiContext(GraphicsDevice graphicsDevice, SpriteBatch spriteBatch, SpriteFont font, Texture2D pixel) {
+    public UiContext(
+        GraphicsDevice graphicsDevice,
+        SpriteBatch spriteBatch,
+        SpriteFont font,
+        Texture2D pixel,
+        Effect? sdfEffect = null,
+        UiTypeface? typeface = null) {
+        Manager = new UiManager(graphicsDevice, spriteBatch, font, pixel, sdfEffect);
         GraphicsDevice = graphicsDevice;
         SpriteBatch = spriteBatch;
         Font = font;
         Pixel = pixel;
+        Typeface = typeface;
     }
 
+    public UiManager Manager { get; }
     public GraphicsDevice GraphicsDevice { get; }
     public SpriteBatch SpriteBatch { get; }
     public SpriteFont Font { get; }
+    public UiTypeface? Typeface { get; }
     public Texture2D Pixel { get; }
+    public UiContent? MenuContent { get; set; }
+    public MenuKeyLayout? MenuKeys { get; set; }
+    public bool Typing { get; set; }
+    public float MenuTime { get; set; }
+    public Point Pointer { get; private set; }
+    private int _wheelValue;
+    private bool _wheelPrimed;
+    private bool _primaryWasDown;
+    private float _lastClickTime = -1f;
+    private Point _lastClickPos;
 
     public float Scale { get; private set; } = 1f;
     public Point DesignOffset { get; private set; }
@@ -35,12 +58,17 @@ public sealed class UiContext {
         Scale = fit.Scale;
         DesignOffset = new Point(fit.OffsetX, fit.OffsetY);
 
+        var transform = Manager.DesignTransform(Scale, DesignOffset);
+        if (sampler is null || ReferenceEquals(sampler, UiBatch.Sampler)) {
+            UiBatch.Begin(SpriteBatch, transform);
+            return;
+        }
+
         SpriteBatch.Begin(
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
-            sampler ?? SamplerState.PointClamp,
-            transformMatrix: Matrix.CreateTranslation(DesignOffset.X, DesignOffset.Y, 0)
-                             * Matrix.CreateScale(Scale, Scale, 1f));
+            sampler,
+            transformMatrix: transform);
     }
 
     public void EndFrame() {
@@ -55,13 +83,217 @@ public sealed class UiContext {
         return new Rectangle(x, y, Math.Max(0, x2 - x), Math.Max(0, y2 - y));
     }
 
-    public UiInputSnapshot CaptureInput() {
+    public Point ReadDesignPointer() {
         var viewport = GraphicsDevice.Viewport;
         var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
         var mouse = Mouse.GetState();
         var (dx, dy) = fit.ScreenToDesign(mouse.X, mouse.Y);
-        return new UiInputSnapshot(new Point(dx, dy), mouse.LeftButton == ButtonState.Pressed);
+        return new Point(dx, dy);
+    }
+
+    public UiInputSnapshot CaptureInput() {
+        var viewport = GraphicsDevice.Viewport;
+        var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
+        var mouse = Mouse.GetState();
+        var keys = Keyboard.GetState();
+        var (dx, dy) = fit.ScreenToDesign(mouse.X, mouse.Y);
+        var pos = new Point(dx, dy);
+        var wheel = mouse.ScrollWheelValue;
+        var wheelDelta = 0;
+        if (!_wheelPrimed) {
+            _wheelValue = wheel;
+            _wheelPrimed = true;
+        } else {
+            wheelDelta = wheel - _wheelValue;
+            _wheelValue = wheel;
+        }
+
+        var primary = mouse.LeftButton == ButtonState.Pressed;
+        var pressed = primary && !_primaryWasDown;
+        var doubleClick = false;
+        if (pressed) {
+            var dt = MenuTime - _lastClickTime;
+            var dist = Math.Abs(pos.X - _lastClickPos.X) + Math.Abs(pos.Y - _lastClickPos.Y);
+            doubleClick = _lastClickTime >= 0 && dt <= DoubleClickSeconds && dist <= DoubleClickPixels;
+            _lastClickTime = MenuTime;
+            _lastClickPos = pos;
+        }
+
+        _primaryWasDown = primary;
+        Pointer = pos;
+        var pressedNames = keys.GetPressedKeys().Select(k => k.ToString()).ToArray();
+        var ctrl = keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl);
+        var shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
+        var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
+        var nav = MenuMatcher.Read(MenuKeys ?? DefaultMenuLayout.Create(), pressedNames, ctrl, shift, alt);
+        if (Typing) {
+            nav = new MenuNavHeld(nav.Confirm, nav.FocusNext, nav.FocusPrev);
+        }
+
+        return new UiInputSnapshot(
+            pos,
+            primary,
+            nav.Confirm,
+            nav.Up,
+            nav.Down,
+            nav.Left,
+            nav.Right,
+            wheelDelta,
+            mouse.RightButton == ButtonState.Pressed,
+            mouse.MiddleButton == ButtonState.Pressed,
+            nav.FocusNext,
+            nav.FocusPrev,
+            nav.CloseTab,
+            nav.ReopenTab,
+            nav.NextTab,
+            nav.PrevTab,
+            nav.Refresh,
+            nav.NewItem,
+            nav.Delete,
+            nav.Home,
+            nav.End,
+            doubleClick,
+            nav.EditCell,
+            nav.OpenList,
+            nav.SelectRow,
+            nav.PageUp,
+            nav.PageDown,
+            nav.JumpStart,
+            nav.JumpEnd);
     }
 }
 
-public readonly record struct UiInputSnapshot(Point DesignPosition, bool PrimaryDown);
+public readonly record struct UiInputSnapshot(
+    Point DesignPosition,
+    bool PrimaryDown,
+    bool ConfirmDown = false,
+    bool UpDown = false,
+    bool DownDown = false,
+    bool LeftDown = false,
+    bool RightDown = false,
+    int WheelDelta = 0,
+    bool SecondaryDown = false,
+    bool MiddleDown = false,
+    bool TabDown = false,
+    bool FocusPrevDown = false,
+    bool CloseTabDown = false,
+    bool ReopenTabDown = false,
+    bool NextTabDown = false,
+    bool PrevTabDown = false,
+    bool RefreshDown = false,
+    bool NewDown = false,
+    bool DeleteDown = false,
+    bool HomeDown = false,
+    bool EndDown = false,
+    bool DoubleClick = false,
+    bool EditCellDown = false,
+    bool OpenListDown = false,
+    bool SelectRowDown = false,
+    bool PageUpDown = false,
+    bool PageDownDown = false,
+    bool JumpStartDown = false,
+    bool JumpEndDown = false) {
+    public bool PrimaryPressed(UiInputSnapshot previous) {
+        return PrimaryDown && !previous.PrimaryDown;
+    }
+
+    public bool SecondaryPressed(UiInputSnapshot previous) {
+        return SecondaryDown && !previous.SecondaryDown;
+    }
+
+    public bool MiddlePressed(UiInputSnapshot previous) {
+        return MiddleDown && !previous.MiddleDown;
+    }
+
+    public bool ConfirmPressed(UiInputSnapshot previous) {
+        return ConfirmDown && !previous.ConfirmDown;
+    }
+
+    public bool UpPressed(UiInputSnapshot previous) {
+        return UpDown && !previous.UpDown;
+    }
+
+    public bool DownPressed(UiInputSnapshot previous) {
+        return DownDown && !previous.DownDown;
+    }
+
+    public bool LeftPressed(UiInputSnapshot previous) {
+        return LeftDown && !previous.LeftDown;
+    }
+
+    public bool RightPressed(UiInputSnapshot previous) {
+        return RightDown && !previous.RightDown;
+    }
+
+    public bool TabPressed(UiInputSnapshot previous) {
+        return TabDown && !previous.TabDown;
+    }
+
+    public bool FocusPrevPressed(UiInputSnapshot previous) {
+        return FocusPrevDown && !previous.FocusPrevDown;
+    }
+
+    public bool CloseTabPressed(UiInputSnapshot previous) {
+        return CloseTabDown && !previous.CloseTabDown;
+    }
+
+    public bool ReopenTabPressed(UiInputSnapshot previous) {
+        return ReopenTabDown && !previous.ReopenTabDown;
+    }
+
+    public bool NextTabPressed(UiInputSnapshot previous) {
+        return NextTabDown && !previous.NextTabDown;
+    }
+
+    public bool PrevTabPressed(UiInputSnapshot previous) {
+        return PrevTabDown && !previous.PrevTabDown;
+    }
+
+    public bool RefreshPressed(UiInputSnapshot previous) {
+        return RefreshDown && !previous.RefreshDown;
+    }
+
+    public bool NewPressed(UiInputSnapshot previous) {
+        return NewDown && !previous.NewDown;
+    }
+
+    public bool DeletePressed(UiInputSnapshot previous) {
+        return DeleteDown && !previous.DeleteDown;
+    }
+
+    public bool HomePressed(UiInputSnapshot previous) {
+        return HomeDown && !previous.HomeDown;
+    }
+
+    public bool EndPressed(UiInputSnapshot previous) {
+        return EndDown && !previous.EndDown;
+    }
+
+    public bool EditCellPressed(UiInputSnapshot previous) {
+        return EditCellDown && !previous.EditCellDown;
+    }
+
+    public bool OpenListPressed(UiInputSnapshot previous) {
+        return OpenListDown && !previous.OpenListDown;
+    }
+
+    public bool SelectRowPressed(UiInputSnapshot previous) {
+        return SelectRowDown && !previous.SelectRowDown;
+    }
+
+    public bool PageUpPressed(UiInputSnapshot previous) {
+        return PageUpDown && !previous.PageUpDown;
+    }
+
+    public bool PageDownPressed(UiInputSnapshot previous) {
+        return PageDownDown && !previous.PageDownDown;
+    }
+
+    public bool JumpStartPressed(UiInputSnapshot previous) {
+        return JumpStartDown && !previous.JumpStartDown;
+    }
+
+    public bool JumpEndPressed(UiInputSnapshot previous) {
+        return JumpEndDown && !previous.JumpEndDown;
+    }
+}

@@ -11,5 +11,7 @@
         <ProjectReference Include="..\..\src\Net\Net.csproj"/>
         <ProjectReference Include="..\..\src\Platform\Platform.csproj"/>
         <ProjectReference Include="..\..\src\Backend\Backend.csproj"/>
+        <ProjectReference Include="..\..\src\UI\UI.csproj"/>
+        <ProjectReference Include="..\..\src\Render\Render.csproj"/>
     </ItemGroup>
 </Project>

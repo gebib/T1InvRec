@@ -1,0 +1,25 @@
+using Microsoft.Xna.Framework;
+using T1InvRec.UI.Core;
+
+namespace T1InvRec.UI.Widgets;
+
+/// <summary>
+///     Focus/Enter target for controls that are not a full widget (map panel, list rows).
+/// </summary>
+public sealed class UiHotspot : IUiFocusTarget {
+    public Rectangle Bounds { get; set; }
+    public bool Visible { get; set; } = true;
+    public bool Disabled { get; set; }
+    public bool Focused { get; set; }
+    public event Action? Clicked;
+
+    public Rectangle FocusBounds => Bounds;
+    public bool CanFocus => Visible && !Disabled;
+    public bool CaptureHorizontalArrows => false;
+
+    public void Confirm() {
+        if (CanFocus) {
+            Clicked?.Invoke();
+        }
+    }
+}

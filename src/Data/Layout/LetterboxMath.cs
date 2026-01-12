@@ -60,4 +60,15 @@ public static class LetterboxMath {
             designWidth,
             designHeight);
     }
+
+    /// <summary>
+    ///     Place a texture at 1:1 pixels, centered. Never scale. Odd remainders become extra black on the +X/+Y side.
+    /// </summary>
+    public static (int X, int Y, int Width, int Height) NativeCentered(int viewWidth, int viewHeight, int textureWidth, int textureHeight) {
+        return (
+            (viewWidth - textureWidth) / 2,
+            (viewHeight - textureHeight) / 2,
+            textureWidth,
+            textureHeight);
+    }
 }

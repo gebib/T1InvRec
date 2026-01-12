@@ -1,0 +1,7 @@
+{
+  "steamId": "76561198000000007",
+  "personaName": "WS_L5_Host",
+  "deviceId": "dev-pc-wsl5",
+  "avatarPath": "",
+  "note": "Mimics a Steam account. Empty avatarPath uses the Steam default avatar PNG. Set avatarPath to a local PNG to mimic a user-set Steam avatar. Ticket sent to studio HTTP: dev:<steamId>:<personaName>."
+}

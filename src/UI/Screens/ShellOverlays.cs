@@ -1,5 +1,4 @@
 using Microsoft.Xna.Framework;
-using T1InvRec.Data.Layout;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Localization;
 
@@ -10,36 +9,25 @@ namespace T1InvRec.UI.Screens;
 /// </summary>
 public static class ShellOverlays {
     public static void DrawLoading(UiContext context, string message) {
-        context.SpriteBatch.Draw(
-            context.Pixel,
-            new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight),
-            Color.Black);
-
+        UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight), Color.Black);
         var text = string.IsNullOrWhiteSpace(message)
             ? UiLocalizationBridge.Get("ui.loading.default")
             : message;
-        DrawCentered(context, text, UiContext.DesignHeight * 0.5f, Color.White, 1.2f);
+        UiDraw.TextCentered(context, text, new Rectangle(0, UiContext.DesignHeight / 2 - 20, UiContext.DesignWidth, 40), Color.White, UiType.Display);
     }
 
     public static void DrawPause(UiContext context) {
-        context.SpriteBatch.Draw(
-            context.Pixel,
-            new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight),
-            new Color(0, 0, 0, 140));
-        DrawCentered(context, UiLocalizationBridge.Get("ui.hud.pause"), 500f, Color.White, 1.4f);
+        UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight), new Color(0, 0, 0, 140));
+        UiDraw.TextCentered(
+            context,
+            UiLocalizationBridge.Get("ui.hud.pause"),
+            new Rectangle(0, 500, UiContext.DesignWidth, 40),
+            Color.White,
+            UiType.Display);
     }
 
     public static void DrawGameplayPlaceholder(UiContext context) {
-        context.SpriteBatch.Draw(
-            context.Pixel,
-            new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight),
-            new Color(18, 22, 28));
-        DrawCentered(context, "Gameplay", 480f, new Color(154, 165, 206), 1.1f);
-    }
-
-    private static void DrawCentered(UiContext context, string text, float y, Color color, float scale) {
-        var size = SpriteFontText.Measure(context.Font, text, scale);
-        var position = new Vector2((LetterboxMath.DesignWidth - size.X) * 0.5f, y);
-        SpriteFontText.Draw(context.SpriteBatch, context.Font, text, position, color, scale);
+        UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight), new Color(18, 22, 28));
+        UiDraw.TextCentered(context, "Gameplay", new Rectangle(0, 480, UiContext.DesignWidth, 40), new Color(154, 165, 206), UiType.Title);
     }
 }

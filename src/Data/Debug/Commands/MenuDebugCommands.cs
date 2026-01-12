@@ -1,0 +1,102 @@
+namespace T1InvRec.Data.Debug.Commands;
+
+/// <summary>
+///     Menu / campaign helpers used while Prototype 1 screens are wired.
+/// </summary>
+public static class MenuDebugCommands {
+    public static void Register(DebugCommandRegistry registry) {
+        registry.Register("unlock_sr", "unlock_sr [true|false]", "Menu", UnlockSpeedrun, "unlock_speedrun", "unlock-speedrun");
+        registry.Register("complete_m", "complete_m <id>", "Menu", CompleteMission, "complete_mission", "complete-mission");
+        registry.Register("reset_prog", "reset_prog", "Menu", ResetProgress, "reset_progress", "reset-progress");
+        registry.Register("mp_first", "mp_first [true|false]", "Menu", MpFirstTime, "mp_first_time", "mp-first-time");
+        registry.Register("set_rank", "set_rank <name|0-11>", "Menu", SetRank, "set-rank");
+        registry.Register("hide_svc", "hide_svc [true|false]", "Menu", HideServiceStatus, "hide_service_status");
+        registry.Register("goto", "goto <screen>", "Menu", Goto);
+    }
+
+    private static void UnlockSpeedrun(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print("unlock_sr: " + CoreDebugCommands.Flag(ctx.Runtime.UnlockSpeedrun));
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: unlock_sr [true|false]");
+            return;
+        }
+
+        ctx.Runtime.UnlockSpeedrun = parsed.Value;
+        ctx.Runtime.PersistUnlockSpeedrun?.Invoke(parsed.Value);
+        ctx.Print("unlock_sr: " + CoreDebugCommands.Flag(parsed.Value));
+    }
+
+    private static void CompleteMission(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.PrintError("usage: complete_m <id>");
+            return;
+        }
+
+        var id = ctx.Args[0];
+        ctx.Runtime.CompleteMission?.Invoke(id);
+        ctx.Print("complete_m: " + id);
+    }
+
+    private static void ResetProgress(DebugCommandContext ctx) {
+        ctx.Runtime.ResetProgress?.Invoke();
+        ctx.Print("progress reset");
+    }
+
+    private static void MpFirstTime(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.PrintError("usage: mp_first [true|false]");
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: mp_first [true|false]");
+            return;
+        }
+
+        ctx.Runtime.PersistMpFirstTime?.Invoke(parsed.Value);
+        ctx.Print("mp_first: " + CoreDebugCommands.Flag(parsed.Value));
+    }
+
+    private static void SetRank(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.PrintError("usage: set_rank <name|0-11>");
+            return;
+        }
+
+        var name = string.Join(' ', ctx.Args);
+        ctx.Runtime.SetRank?.Invoke(name);
+        ctx.Print("set_rank: " + name);
+    }
+
+    private static void HideServiceStatus(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.PrintError("usage: hide_svc [true|false]");
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: hide_svc [true|false]");
+            return;
+        }
+
+        ctx.Runtime.PersistHideServiceStatus?.Invoke(parsed.Value);
+        ctx.Print("hide_svc: " + CoreDebugCommands.Flag(parsed.Value));
+    }
+
+    private static void Goto(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.PrintError("usage: goto <screen>");
+            return;
+        }
+
+        ctx.Runtime.GotoScreenRequested = ctx.Args[0];
+        ctx.Print("goto: " + ctx.Args[0]);
+    }
+}

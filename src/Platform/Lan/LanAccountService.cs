@@ -13,4 +13,20 @@ public sealed class LanAccountService : IAccountService {
     public ulong GetPlatformUserId() {
         return 0;
     }
+
+    public string GetSteamId64() {
+        return "0";
+    }
+
+    public string GetDeviceId() {
+        return "lan-" + Environment.MachineName;
+    }
+
+    public string GetSessionTicket() {
+        return "dev:0:" + GetDisplayName();
+    }
+
+    public byte[] GetAvatarPng() {
+        return [];
+    }
 }

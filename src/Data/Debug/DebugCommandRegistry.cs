@@ -17,8 +17,20 @@ public sealed class DebugCommandContext {
     public string Name => Tokens.Count > 0 ? Tokens[0] : "";
     public IReadOnlyList<string> Args => Tokens.Count <= 1 ? [] : Tokens.Skip(1).ToArray();
 
-    public void Print(string line) {
-        Session.WriteLine(line);
+    public void Print(string line, DebugLogKind kind = DebugLogKind.Output) {
+        Session.WriteLine(line, kind);
+    }
+
+    public void PrintBanner(string line) {
+        Print(line, DebugLogKind.Banner);
+    }
+
+    public void PrintGroup(string line) {
+        Print(line, DebugLogKind.Group);
+    }
+
+    public void PrintCommand(string name, string usage) {
+        Print(name + "\t" + usage, DebugLogKind.Command);
     }
 
     public void PrintError(string line) {
@@ -46,19 +58,37 @@ public sealed class DebugCommandContext {
 public sealed class DebugCommandRegistry {
     private readonly Dictionary<string, DebugCommandDefinition> _commands = new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyCollection<DebugCommandDefinition> Commands => _commands.Values;
+    public IReadOnlyCollection<DebugCommandDefinition> Commands {
+        get {
+            var seen = new HashSet<DebugCommandDefinition>();
+            var list = new List<DebugCommandDefinition>();
+            foreach (var command in _commands.Values) {
+                if (seen.Add(command)) {
+                    list.Add(command);
+                }
+            }
 
-    public void Register(string name, string usage, string group, Action<DebugCommandContext> execute) {
+            return list;
+        }
+    }
+
+    public void Register(string name, string usage, string group, Action<DebugCommandContext> execute, params string[] aliases) {
         if (string.IsNullOrWhiteSpace(name)) {
             throw new ArgumentException("Command name is required.", nameof(name));
         }
 
-        _commands[name.Trim()] = new DebugCommandDefinition {
+        var def = new DebugCommandDefinition {
             Name = name.Trim(),
             Usage = usage,
             Group = group,
             Execute = execute
         };
+        _commands[name.Trim()] = def;
+        foreach (var alias in aliases) {
+            if (!string.IsNullOrWhiteSpace(alias)) {
+                _commands[alias.Trim()] = def;
+            }
+        }
     }
 
     public bool TryGet(string name, out DebugCommandDefinition command) {
@@ -88,5 +118,43 @@ public sealed class DebugCommandRegistry {
         } catch (Exception ex) {
             session.WriteError("error: " + ex.Message);
         }
+    }
+
+    /// <summary>
+    ///     Command names and aliases that start with <paramref name="prefix"/>, canonical names first.
+    /// </summary>
+    public IReadOnlyList<string> CompletionsFor(string prefix) {
+        if (string.IsNullOrEmpty(prefix)) {
+            return [];
+        }
+
+        var canonical = new List<string>();
+        var aliases = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var command in Commands) {
+            if (command.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && seen.Add(command.Name)) {
+                canonical.Add(command.Name);
+            }
+        }
+
+        foreach (var key in _commands.Keys) {
+            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && seen.Add(key)) {
+                aliases.Add(key);
+            }
+        }
+
+        canonical.Sort(StringComparer.OrdinalIgnoreCase);
+        aliases.Sort(StringComparer.OrdinalIgnoreCase);
+        if (aliases.Count == 0) {
+            return canonical;
+        }
+
+        canonical.AddRange(aliases);
+        return canonical;
+    }
+
+    public string? Suggest(string prefix) {
+        var matches = CompletionsFor(prefix);
+        return matches.Count == 0 ? null : matches[0];
     }
 }

@@ -1,6 +1,5 @@
 namespace T1InvRec.UI.Menus;
 
-/// <summary>Main menu navigation (Figma design).</summary>
+/// <summary>Navigation lives in screens + <c>MenuHost</c>. Kept as a seam for later view-models.</summary>
 public sealed class MainMenuController {
-    // TODO: Wire screen transitions per tools_and_docs/docs/gdd/GddMD/a3_GameArchitecture.md.
 }

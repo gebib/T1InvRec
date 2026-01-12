@@ -15,7 +15,7 @@ Data/
 ├── Loading/        DataLoader, DefinitionRegistry, LocalizationLoader
 ├── Localization/   ILocalizationService, LocaleCatalog, SpriteFontPolicy
 ├── Hashing/        data pack + sim hash helpers
-├── Input/          GDD action map + context stack (no MonoGame)
+├── Input/          GDD action map, frozen menu/text chords, context stack (no MonoGame)
 ├── Debug/          command registry + terminal session (no MonoGame)
 ├── Layout/         1920×1080 menu frame (centered, never upscale)
 ├── Validation/     DefinitionValidator

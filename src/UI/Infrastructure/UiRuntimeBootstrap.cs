@@ -1,6 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using T1InvRec.Data.Loading;
 using T1InvRec.UI.Core;
+using T1InvRec.UI.HUD;
+using T1InvRec.UI.Menus;
 using T1InvRec.UI.Screens;
 
 namespace T1InvRec.UI.Infrastructure;
@@ -8,28 +11,45 @@ namespace T1InvRec.UI.Infrastructure;
 /// <summary>
 ///     Boots the custom MonoGame player UI stack (screens, widgets, localization bridge).
 /// </summary>
-public sealed class UiRuntimeBootstrap {
+public sealed class UiRuntimeBootstrap : IDisposable {
     private UiContext? _context;
+    private UiInputSnapshot _pausePrevious;
 
     public UiScreenManager Screens { get; } = new();
+    public UiContent Content { get; } = new();
+    public MenuHost? Host { get; private set; }
+    public PauseMenuScreen? Pause { get; private set; }
 
-    public Func<string>? StatusLine { get; set; }
-
-    public event Action? EditorRequested;
-
-    public void Initialize(GraphicsDevice graphicsDevice, SpriteBatch spriteBatch, SpriteFont font, Texture2D pixel) {
-        _context = new UiContext(graphicsDevice, spriteBatch, font, pixel);
+    public void Initialize(
+        GraphicsDevice graphicsDevice,
+        SpriteBatch spriteBatch,
+        SpriteFont font,
+        Texture2D pixel,
+        Effect? sdfEffect = null,
+        UiTypeface? typeface = null) {
+        _context = new UiContext(graphicsDevice, spriteBatch, font, pixel, sdfEffect, typeface);
+        Content.Load(graphicsDevice);
+        _context.MenuContent = Content;
+        Host = new MenuHost(Screens, Content);
+        Pause = new PauseMenuScreen(Host);
+        Screens.PreUpdate = (ctx, input, prev) => Host.HandleOverlays(ctx, input, prev);
+        Screens.AfterDraw = ctx => Host.DrawOverlays(ctx);
     }
 
     public void LoadPrimaryScreen() {
-        Screens.SetScreen(new MainMenuScreen(() => EditorRequested?.Invoke(), () => StatusLine?.Invoke() ?? ""));
+        Host?.OpenRoot();
     }
 
     public void Update(GameTime gameTime) {
-        if (_context is null) {
+        if (_context is null || Host is null) {
             return;
         }
 
+        Host.Tick(gameTime);
+        _context.MenuTime = Host.Time;
+        _context.MenuContent = Content;
+        _context.MenuKeys = Host.MenuKeys;
+        _context.Typing = Host.FocusedField is { Focused: true };
         Screens.Update(_context);
     }
 
@@ -38,7 +58,93 @@ public sealed class UiRuntimeBootstrap {
             return;
         }
 
+        _context.MenuContent = Content;
         Screens.Draw(_context);
+    }
+
+    /// <summary>
+    ///     Layer under the 1920×1080 plate: native still today, full-viewport 3D later.
+    /// </summary>
+    public void DrawMenuEnvironment() {
+        if (_context is null || Content.WindowBackdrop is null) {
+            return;
+        }
+
+        var vp = _context.GraphicsDevice.Viewport;
+        MenuEnvironment.DrawStill(_context.SpriteBatch, Content.WindowBackdrop, vp.Width, vp.Height);
+    }
+
+    public void UpdatePause(GameTime gameTime) {
+        if (_context is null || Pause is null || Host is null) {
+            return;
+        }
+
+        Host.Tick(gameTime);
+        _context.MenuContent = Content;
+        _context.MenuKeys = Host.MenuKeys;
+        _context.Typing = Host.FocusedField is { Focused: true };
+        var input = _context.CaptureInput();
+        if (Host.HandleOverlays(_context, input, _pausePrevious)) {
+            _pausePrevious = input;
+            return;
+        }
+
+        Pause.Update(_context, input, _pausePrevious);
+        _pausePrevious = input;
+    }
+
+    public void DrawPause() {
+        if (_context is null || Pause is null) {
+            return;
+        }
+
+        _context.BeginFrame();
+        Pause.Draw(_context);
+        Host?.DrawOverlays(_context);
+        _context.EndFrame();
+    }
+
+    public bool TryBack() {
+        return Host?.TryBack() == true;
+    }
+
+    public bool TryPauseBack() {
+        return Pause?.TryBack() == true;
+    }
+
+    public void EnterPause() {
+        Pause?.OnEnter();
+    }
+
+    public void ExitPause() {
+        Pause?.OnExit();
+    }
+
+    public void OpenCredits() {
+        Host?.OpenCredits();
+    }
+
+    public Point DesignPointer() {
+        return _context?.ReadDesignPointer() ?? default;
+    }
+
+    public void UpdateInGameChat(InGameChatController chat, GameTime gameTime) {
+        if (_context is null) {
+            return;
+        }
+
+        _context.MenuTime += (float)gameTime.ElapsedGameTime.TotalSeconds;
+        _context.Typing = chat.Open;
+        var input = _context.CaptureInput();
+        chat.Update(_context, input);
+    }
+
+    public void DrawInGameChat(InGameChatController chat) {
+        if (_context is null || (!chat.Open && chat.Lines.Count == 0)) {
+            return;
+        }
+
+        DrawOverlay(chat.Draw);
     }
 
     public void DrawOverlay(Action<UiContext> draw, SamplerState? sampler = null) {
@@ -49,5 +155,10 @@ public sealed class UiRuntimeBootstrap {
         _context.BeginFrame(sampler);
         draw(_context);
         _context.EndFrame();
+    }
+
+    public void Dispose() {
+        Content.Dispose();
+        _context?.Typeface?.Dispose();
     }
 }

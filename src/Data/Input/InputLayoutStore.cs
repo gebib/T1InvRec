@@ -23,15 +23,78 @@ public static class InputLayoutStore {
 
             var loaded = JsonSerializer.Deserialize<InputLayout>(File.ReadAllText(path), DataJson.Options);
             if (loaded is { Bindings.Count: > 0 }) {
+                EnsureToggleTerminal(loaded);
+                EnsurePauseOrBackText(loaded);
                 return loaded;
             }
         }
 
         var defaults = DefaultInputLayout.Create();
+        EnsureToggleTerminal(defaults);
+        EnsurePauseOrBackText(defaults);
         var writePath = WriteTarget(contentHintRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(writePath)!);
         File.WriteAllText(writePath, JsonSerializer.Serialize(defaults, WriteOptions));
         return defaults;
+    }
+
+    public static void Save(InputLayout layout, string? contentHintRoot = null) {
+        var writePath = WriteTarget(contentHintRoot);
+        Directory.CreateDirectory(Path.GetDirectoryName(writePath)!);
+        File.WriteAllText(writePath, ToJson(layout));
+    }
+
+    /// <summary>
+    ///     Console key (` / ~), Ctrl+`, and Ctrl+Alt+T. Ctrl+Shift+T stays a Chrome-style reopen-tab chord.
+    /// </summary>
+    public static void EnsureToggleTerminal(InputLayout layout) {
+        layout.Bindings.RemoveAll(binding =>
+            binding.Action == InputAction.ToggleTerminal
+            && string.Equals(binding.Key, "T", StringComparison.OrdinalIgnoreCase)
+            && binding.Ctrl
+            && !binding.Alt);
+
+        EnsureChord(layout, "OemTilde", ctrl: false, shift: false, alt: false);
+        EnsureChord(layout, "OemTilde", ctrl: false, shift: true, alt: false);
+        EnsureChord(layout, "OemTilde", ctrl: true, shift: false, alt: false);
+        EnsureChord(layout, "T", ctrl: true, shift: false, alt: true);
+        foreach (var binding in layout.Bindings) {
+            if (binding.Action == InputAction.ToggleTerminal) {
+                binding.Contexts = [InputContext.Always];
+            }
+        }
+    }
+
+    public static void EnsurePauseOrBackText(InputLayout layout) {
+        foreach (var binding in layout.Bindings) {
+            if (binding.Action != InputAction.PauseOrBack) {
+                continue;
+            }
+
+            if (!binding.Contexts.Contains(InputContext.Text)) {
+                binding.Contexts.Add(InputContext.Text);
+            }
+        }
+    }
+
+    private static void EnsureChord(InputLayout layout, string key, bool ctrl, bool shift, bool alt) {
+        if (layout.Bindings.Any(binding =>
+                binding.Action == InputAction.ToggleTerminal
+                && string.Equals(binding.Key, key, StringComparison.OrdinalIgnoreCase)
+                && binding.Ctrl == ctrl
+                && binding.Shift == shift
+                && binding.Alt == alt)) {
+            return;
+        }
+
+        layout.Bindings.Add(new InputBinding {
+            Action = InputAction.ToggleTerminal,
+            Key = key,
+            Ctrl = ctrl,
+            Shift = shift,
+            Alt = alt,
+            Contexts = [InputContext.Always]
+        });
     }
 
     public static string ToJson(InputLayout layout) {

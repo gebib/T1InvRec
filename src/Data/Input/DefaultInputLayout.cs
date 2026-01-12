@@ -1,7 +1,7 @@
 namespace T1InvRec.Data.Input;
 
 /// <summary>
-///     GDD §9 defaults plus PT-03 PauseOrBack (Esc) and ToggleTerminal (Ctrl+Shift+T).
+///     GDD §9 defaults plus PT-03 PauseOrBack (Esc) and ToggleTerminal (` / ~).
 /// </summary>
 public static class DefaultInputLayout {
     public static InputLayout Create() {
@@ -10,10 +10,15 @@ public static class DefaultInputLayout {
         var game = new[] { InputContext.Gameplay };
         var pause = new[] { InputContext.Pause };
         var terminal = new[] { InputContext.Terminal };
+        var text = new[] { InputContext.Text };
         var always = new[] { InputContext.Always };
         // PT-03 meta (not GDD §9, required by the prototype shell)
-        Bind(layout, InputAction.PauseOrBack, "Escape", menu.Concat(game).Concat(pause).Concat(terminal).ToArray());
-        Bind(layout, InputAction.ToggleTerminal, "T", always, ctrl: true, shift: true);
+        Bind(layout, InputAction.PauseOrBack, "Escape", menu.Concat(game).Concat(pause).Concat(terminal).Concat(text).ToArray());
+        Bind(layout, InputAction.ToggleTerminal, "OemTilde", always);
+        Bind(layout, InputAction.ToggleTerminal, "OemTilde", always, shift: true);
+        Bind(layout, InputAction.ToggleTerminal, "OemTilde", always, ctrl: true);
+        Bind(layout, InputAction.ToggleTerminal, "T", always, ctrl: true, alt: true);
+        BindMouse(layout, InputAction.MenuScroll, "Wheel", menu.Concat(pause).ToArray());
 
         // 9.1 Mouse
         BindMouse(layout, InputAction.Select, "Left", game);

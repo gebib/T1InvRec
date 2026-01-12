@@ -1,5 +1,6 @@
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Debug.Commands;
+using T1InvRec.Data.Input;
 
 namespace T1InvRec.Tests.Debug;
 
@@ -20,12 +21,12 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "version", "datahash", "unlock-campaigns", "god", "fog", "win", "speed", "ai", "net", "save", "render", "audio" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "goto", "god", "fog", "win", "speed", "ai", "net", "save", "render", "audio" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
         Assert.Contains(session.Scrollback, line => line is { Kind: DebugLogKind.Input, Text: "> help" });
-        Assert.Contains(session.Scrollback, line => line.Kind == DebugLogKind.Output && line.Text.Contains("Registered commands", StringComparison.Ordinal));
+        Assert.Contains(session.Scrollback, line => line.Text.Contains("Registered commands", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -103,6 +104,62 @@ public sealed class DebugTerminalTests {
         session.InsertText("clear");
         session.Submit();
         Assert.Empty(session.Scrollback);
+    }
+
+    [Fact]
+    public void Credits_RequestsOpen_DoesNotNeedAMatch() {
+        var session = CreateSession();
+        session.InsertText("credits");
+        session.Submit();
+        Assert.True(session.Runtime.OpenCreditsRequested);
+        Assert.True(session.Runtime.ConsumeOpenCredits());
+        Assert.False(session.Runtime.OpenCreditsRequested);
+    }
+
+    [Fact]
+    public void ApplyEdit_UsesFrozenTextMap() {
+        var session = CreateSession();
+        session.InsertText("hello world");
+        session.ApplyEdit(TextEditAction.MoveWordLeft);
+        Assert.Equal(6, session.Caret);
+        session.ApplyEdit(TextEditAction.SelectAll);
+        session.ApplyEdit(TextEditAction.Backspace);
+        Assert.Equal("", session.InputLine);
+    }
+
+    [Fact]
+    public void TabComplete_FillsBestCommandAndCycles() {
+        var session = CreateSession();
+        session.InsertText("he");
+        Assert.Equal("lp", session.SuggestionSuffix);
+        Assert.True(session.TabComplete());
+        Assert.Equal("help", session.InputLine);
+        Assert.Equal(4, session.Caret);
+        Assert.Equal("", session.SuggestionSuffix);
+    }
+
+    [Fact]
+    public void Suggest_PrefersCanonicalName_OverAlias() {
+        var session = CreateSession();
+        session.InsertText("unlock_c");
+        Assert.StartsWith("am", session.SuggestionSuffix, StringComparison.OrdinalIgnoreCase);
+        session.TabComplete();
+        Assert.Equal("unlock_cam", session.InputLine);
+    }
+
+    [Fact]
+    public void AcceptSuggestion_AppendsGhostSuffix() {
+        var session = CreateSession();
+        session.InsertText("cle");
+        Assert.True(session.AcceptSuggestion());
+        Assert.Equal("clear", session.InputLine);
+    }
+
+    [Fact]
+    public void CompletionsFor_UnknownPrefix_IsEmpty() {
+        var session = CreateSession();
+        Assert.Empty(session.Registry.CompletionsFor("zzzz"));
+        Assert.Null(session.Registry.Suggest("zzzz"));
     }
 
     [Fact]

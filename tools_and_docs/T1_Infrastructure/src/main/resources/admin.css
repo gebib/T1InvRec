@@ -1,0 +1,36 @@
+.root {
+    -fx-base: #10263a;
+    -fx-background: #071422;
+    -fx-control-inner-background: #0d1f30;
+    -fx-accent: #e8943a;
+    -fx-focus-color: #e8943a;
+    -fx-faint-focus-color: #e8943a33;
+    -fx-text-fill: #dce8f0;
+    -fx-font-size: 13px;
+}
+
+.tool-bar {
+    -fx-background-color: #0b1c2e;
+    -fx-padding: 8;
+}
+
+.tab-pane .tab-header-area .tab-header-background {
+    -fx-background-color: #0b1c2e;
+}
+
+.table-view {
+    -fx-background-color: #0d1f30;
+}
+
+.label, .check-box, .button {
+    -fx-text-fill: #dce8f0;
+}
+
+.button {
+    -fx-background-color: #1c3a55;
+}
+
+.button:hover {
+    -fx-background-color: #e8943a;
+    -fx-text-fill: #071422;
+}

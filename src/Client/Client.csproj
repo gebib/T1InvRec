@@ -16,6 +16,7 @@
         <ProjectReference Include="..\UI\UI.csproj"/>
         <ProjectReference Include="..\UI.ImGui\UI.ImGui.csproj"/>
         <ProjectReference Include="..\Backend\Backend.csproj"/>
+        <ProjectReference Include="..\Platform\Platform.csproj"/>
     </ItemGroup>
     <ItemGroup>
         <None Remove="Icon.ico"/>

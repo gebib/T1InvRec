@@ -85,5 +85,31 @@ public sealed class DisplayPolicy {
             _graphics.PreferredBackBufferHeight);
     }
 
+    public void ApplyPreferred(int width, int height, bool fullscreen) {
+        width = Math.Max(width, LetterboxMath.DesignWidth);
+        height = Math.Max(height, LetterboxMath.DesignHeight);
+        _syncing = true;
+        try {
+            _graphics.IsFullScreen = fullscreen;
+            _graphics.PreferredBackBufferWidth = width;
+            _graphics.PreferredBackBufferHeight = height;
+            _graphics.ApplyChanges();
+            if (!fullscreen) {
+                var handle = _game.Window.Handle;
+                if (handle != IntPtr.Zero) {
+                    SdlWindow.SetWindowSize(handle, width, height);
+                }
+            }
+
+            ApplyOsMinimumSize();
+        } finally {
+            _syncing = false;
+        }
+
+        ResolutionChanged?.Invoke(
+            _graphics.PreferredBackBufferWidth,
+            _graphics.PreferredBackBufferHeight);
+    }
+
     public event Action<int, int>? ResolutionChanged;
 }

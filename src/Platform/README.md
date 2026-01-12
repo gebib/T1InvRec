@@ -18,6 +18,6 @@ Platform/
 └── Future/        Xbox / EOS empty adapters
 ```
 
-**Config:** `config/platform/` (never commit secrets — see `.gitignore`).
+**Config:** `config/platform/` (never commit secrets — see `.gitignore`). DevAccount reads `dev_account.json` (or the committed `.example`): SteamID, persona, optional avatar PNG. `IAccountService` is the ship contract — platform SDK later implements the same methods.
 
 **Rule:** new store = new folder implementing the same interfaces. Do not `#if STEAM` inside Sim or UI.

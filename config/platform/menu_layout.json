@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "source": "menu-chords",
+  "bindings": [
+    { "action": "Confirm", "key": "Enter", "ctrl": false, "shift": false, "alt": false },
+    { "action": "FocusNext", "key": "Tab", "ctrl": false, "shift": false, "alt": false },
+    { "action": "FocusPrev", "key": "Tab", "ctrl": false, "shift": true, "alt": false },
+    { "action": "MoveUp", "key": "Up", "ctrl": false, "shift": false, "alt": false },
+    { "action": "MoveDown", "key": "Down", "ctrl": false, "shift": false, "alt": false },
+    { "action": "MoveLeft", "key": "Left", "ctrl": false, "shift": false, "alt": false },
+    { "action": "MoveRight", "key": "Right", "ctrl": false, "shift": false, "alt": false },
+    { "action": "CloseTab", "key": "W", "ctrl": true, "shift": false, "alt": false },
+    { "action": "ReopenTab", "key": "T", "ctrl": true, "shift": true, "alt": false },
+    { "action": "NextTab", "key": "Tab", "ctrl": true, "shift": false, "alt": false },
+    { "action": "PrevTab", "key": "Tab", "ctrl": true, "shift": true, "alt": false },
+    { "action": "Refresh", "key": "F5", "ctrl": false, "shift": false, "alt": false },
+    { "action": "NewItem", "key": "N", "ctrl": true, "shift": false, "alt": false },
+    { "action": "Delete", "key": "Delete", "ctrl": false, "shift": false, "alt": false },
+    { "action": "Home", "key": "Home", "ctrl": false, "shift": false, "alt": false },
+    { "action": "End", "key": "End", "ctrl": false, "shift": false, "alt": false },
+    { "action": "EditCell", "key": "F2", "ctrl": false, "shift": false, "alt": false },
+    { "action": "OpenList", "key": "Down", "ctrl": false, "shift": false, "alt": true },
+    { "action": "SelectRow", "key": "Space", "ctrl": false, "shift": true, "alt": false },
+    { "action": "PageUp", "key": "PageUp", "ctrl": false, "shift": false, "alt": false },
+    { "action": "PageDown", "key": "PageDown", "ctrl": false, "shift": false, "alt": false },
+    { "action": "JumpStart", "key": "Home", "ctrl": true, "shift": false, "alt": false },
+    { "action": "JumpEnd", "key": "End", "ctrl": true, "shift": false, "alt": false }
+  ]
+}

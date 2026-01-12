@@ -1,6 +1,5 @@
 namespace T1InvRec.UI.Menus;
 
-/// <summary>CampaignMenuController</summary>
+/// <summary>Campaign lock queries live in <c>T1InvRec.Data.Campaign.CampaignLocks</c>.</summary>
 public sealed class CampaignMenuController {
-    // TODO: Implement per GDD and tools_and_docs/docs/gdd/GddMD/a3_GameArchitecture.md.
 }

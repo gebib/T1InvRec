@@ -1,0 +1,135 @@
+using Microsoft.Xna.Framework;
+using T1InvRec.Data.Campaign;
+using T1InvRec.UI.Core;
+using T1InvRec.UI.Infrastructure;
+using T1InvRec.UI.Menus;
+using T1InvRec.UI.Widgets;
+
+namespace T1InvRec.UI.Screens;
+
+public sealed class MissionListScreen : UiScreen {
+    private readonly UiButton _back = new();
+    private readonly UiFocusList _focus = new();
+    private readonly UiHotspot[] _missionSpots = Enumerable.Range(0, 4).Select(_ => new UiHotspot()).ToArray();
+    private readonly MenuHost _host;
+    private int _index;
+    private int _scroll;
+    private bool _wired;
+
+    public MissionListScreen(MenuHost host) {
+        _host = host;
+    }
+
+    public override void OnEnter() {
+        _back.Bounds = new Rectangle(780, 980, 360, 52);
+        if (!_wired) {
+            _back.Clicked += () => _host.TryBack();
+            for (var i = 0; i < _missionSpots.Length; i++) {
+                var visible = i;
+                _missionSpots[i].Clicked += () => {
+                    var list = _host.MissionsFor(_host.CampaignFaction).ToList();
+                    var index = visible + _scroll;
+                    if (index < 0 || index >= list.Count) {
+                        return;
+                    }
+
+                    _index = index;
+                    TryOpen(list);
+                };
+            }
+
+            _wired = true;
+        }
+
+        _index = 0;
+        _scroll = 0;
+    }
+
+    public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
+        _back.Text = _host.T("ui.common.back");
+        MenuChrome.UpdateGlobe(context, _host, input, previousInput);
+        var missions = _host.MissionsFor(_host.CampaignFaction).ToList();
+        if (input.WheelDelta != 0) {
+            _scroll = Math.Clamp(_scroll - Math.Sign(input.WheelDelta), 0, Math.Max(0, missions.Count - 1));
+        }
+
+        var targets = new List<IUiFocusTarget>();
+        for (var i = 0; i < _missionSpots.Length; i++) {
+            var index = i + _scroll;
+            _missionSpots[i].Bounds = Row(i);
+            _missionSpots[i].Visible = index < missions.Count;
+            if (_missionSpots[i].Visible) {
+                targets.Add(_missionSpots[i]);
+            }
+        }
+
+        targets.Add(_back);
+        _focus.Set(_host, [.. targets]);
+        _focus.Update(input, previousInput);
+        for (var i = 0; i < _missionSpots.Length; i++) {
+            if (_missionSpots[i].Focused) {
+                _index = i + _scroll;
+            }
+        }
+
+        _back.Update(context, input, previousInput);
+    }
+
+    public override void Draw(UiContext context) {
+        MenuBackground.Draw(context, _host.Time);
+        var accent = UiEmblem.FactionGlow(_host.CampaignFaction);
+        UiDraw.Text(context, _host.T("ui.campaign.select_mission"), new Vector2(48, 92), accent, UiType.Title);
+        var missions = _host.MissionsFor(_host.CampaignFaction).ToList();
+        for (var visible = 0; visible < 4; visible++) {
+            var i = visible + _scroll;
+            if (i >= missions.Count) {
+                break;
+            }
+
+            var mission = missions[i];
+            var row = Row(visible);
+            var locked = !CampaignLocks.MissionUnlocked(_host.Flags, mission.Faction, mission.MissionIndex);
+            UiDraw.Panel(context, row, UiTheme.PanelSolid, i == _index ? accent : UiTheme.Border);
+            if (i == _index || _missionSpots[visible].Focused) {
+                UiDraw.GlowBorder(context, row, accent, 2);
+            }
+
+            var tex = context.MenuContent?.Emblem(mission.Faction, locked, false);
+            var thumb = new Rectangle(row.X + 16, row.Y + 16, 140, 140);
+            if (tex is not null) {
+                context.SpriteBatch.Draw(tex, thumb, Color.White);
+            }
+
+            var titleColor = locked ? UiTheme.TextMuted : accent;
+            UiDraw.Text(context, _host.T(mission.TitleKey), new Vector2(row.X + 176, row.Y + 28), titleColor, UiType.Label);
+            var briefing = _host.T(mission.BriefingKey);
+            if (briefing.Length > 140) {
+                briefing = briefing[..137] + "...";
+            }
+
+            UiDraw.Text(context, briefing, new Vector2(row.X + 176, row.Y + 70), locked ? UiTheme.TextMuted : UiTheme.Text, UiType.Small);
+            if (locked) {
+                UiDraw.Padlock(context, new Rectangle(thumb.X + 8, thumb.Bottom - 40, 28, 32), UiTheme.TextMuted);
+                UiDraw.Text(context, _host.T("ui.campaign.locked_m1"), new Vector2(row.X + 176, row.Y + 128), UiTheme.Red, UiType.Caption);
+            }
+        }
+
+        _back.Draw(context);
+        MenuChrome.Draw(context, _host, _host.T("ui.campaign.title"), _host.T(CampaignLocks.FullNameKey(_host.CampaignFaction)));
+    }
+
+    private void TryOpen(List<T1InvRec.Data.Definitions.MissionDef> missions) {
+        if (_index < 0 || _index >= missions.Count) {
+            return;
+        }
+
+        var mission = missions[_index];
+        if (CampaignLocks.MissionUnlocked(_host.Flags, mission.Faction, mission.MissionIndex)) {
+            _host.OpenBriefing(mission);
+        }
+    }
+
+    private static Rectangle Row(int visibleIndex) {
+        return new Rectangle(220, 160 + visibleIndex * 190, 1480, 176);
+    }
+}

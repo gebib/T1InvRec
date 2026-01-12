@@ -8,10 +8,18 @@ using T1InvRec.Client.Debug;
 using T1InvRec.Client.Input;
 using T1InvRec.Client.Saving;
 using T1InvRec.Client.Services;
+using T1InvRec.Data.Campaign;
 using T1InvRec.Data.Debug;
+using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
+using T1InvRec.Data.Menus;
+using T1InvRec.Platform.Interfaces;
+using T1InvRec.Platform.Online;
+using T1InvRec.Render;
+using T1InvRec.Render.Instancing;
 using T1InvRec.UI.Core;
+using T1InvRec.UI.HUD;
 using T1InvRec.UI.ImGui;
 using T1InvRec.UI.Infrastructure;
 using T1InvRec.UI.Localization;
@@ -20,6 +28,7 @@ using T1InvRec.UI.Screens;
 namespace T1InvRec.Client;
 
 public class Game1 : Game {
+    private readonly ClientLaunchOptions _launch;
     private readonly ImGuiHost _editor = new();
     private readonly GraphicsDeviceManager _graphics;
     private readonly ClientShell _shell = new();
@@ -29,16 +38,31 @@ public class Game1 : Game {
     private CodeFont? _codeFont;
     private DisplayPolicy _display = null!;
     private InputMap _input = null!;
+    private DataPack? _pack;
     private Texture2D _pixel = null!;
+    private WorldRenderer? _world;
+    private UserPreferencesStore _prefs = null!;
     private SpriteBatch _spriteBatch = null!;
+    private StudioMenuClient? _studio;
+    private IAccountService _steam = null!;
+    private OnlineSessionAdapter _steamSession = null!;
+    private Texture2D? _steamAvatar;
     private DebugTerminalOverlay _terminal = null!;
+    private readonly InGameChatController _chat = new();
     private SpriteFont _uiFont = null!;
 
-    public Game1() {
+    public Game1() : this(ClientLaunchOptions.Parse([])) {
+    }
+
+    public Game1(ClientLaunchOptions launch) {
+        _launch = launch;
         _graphics = new GraphicsDeviceManager(this);
+        _graphics.GraphicsProfile = GraphicsProfile.HiDef;
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         IsFixedTimeStep = false;
+        _graphics.PreferMultiSampling = false;
+        _graphics.SynchronizeWithVerticalRetrace = true;
         _display = new DisplayPolicy(this, _graphics);
         _display.ApplyLaunch();
         _display.ResolutionChanged += OnResolutionChanged;
@@ -49,10 +73,18 @@ public class Game1 : Game {
         UiLocalizationBridge.Initialize(LocalizationBootstrap.Service);
         _input = new InputMap(InputLayoutStore.LoadOrCreate());
         _campaign = CampaignProgressStore.LoadOrCreate();
+        _prefs = UserPreferencesStore.LoadOrCreate();
+        _steam = PlatformBootstrap.CreateAccountService();
+        if (_steam is DevAccountService fake) {
+            fake.ApplyClaim(fake.GetSteamId64(), fake.GetDisplayName(), DevAccountService.UniqueDeviceId());
+        }
+
+        _steamSession = new OnlineSessionAdapter(_steam);
+        UiLocalizationBridge.TrySetLocale(_prefs.Prefs.Locale);
         _terminal = CreateTerminal();
         ApplyInputBase();
         _backend = BackendApiClient.FromConfig();
-        _ui.StatusLine = () => _backend?.StatusLine ?? "";
+        _studio = new StudioMenuClient(_backend);
         _ = ProbeBackendAsync();
         Window.TextInput += OnWindowTextInput;
         base.Initialize();
@@ -63,15 +95,21 @@ public class Game1 : Game {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _uiFont = Content.Load<SpriteFont>("UI/UiMain");
         _uiFont.DefaultCharacter = ' ';
-        _pixel = new Texture2D(GraphicsDevice, 1, 1);
-        _pixel.SetData([Color.White]);
-
-        _ui.Initialize(GraphicsDevice, _spriteBatch, _uiFont, _pixel);
-        _ui.EditorRequested += OnEditorRequested;
+        _pixel = UiPixel.Create(GraphicsDevice);
+        var sdf = TryLoadEffect(UiSdfText.ContentName);
+        var instancing = TryLoadEffect(InstancedUnitRenderer.EffectContentName);
+        var typeface = UiTypeface.Load();
+        _ui.Initialize(GraphicsDevice, _spriteBatch, _uiFont, _pixel, sdf, typeface);
+        _world = new WorldRenderer(GraphicsDevice, instancing);
+        WireMenuHost();
         _ui.LoadPrimaryScreen();
+        LoadSteamAvatar();
 
         _codeFont = CodeFont.Load();
         _terminal.Font = _codeFont;
+        SdlClipboard.Bind();
+        var size = _prefs.Prefs.ParseResolution();
+        _display.ApplyPreferred(size.Width, size.Height, _prefs.Prefs.IsFullscreen);
         _display.ApplyOsMinimumSize();
 
         _editor.Initialize(this);
@@ -79,15 +117,20 @@ public class Game1 : Game {
 
     protected override void UnloadContent() {
         Window.TextInput -= OnWindowTextInput;
-        _ui.EditorRequested -= OnEditorRequested;
+        UnwireMenuHost();
         _display.ResolutionChanged -= OnResolutionChanged;
         _editor.Dispose();
+        _world?.Dispose();
+        _ui.Dispose();
         _codeFont?.Dispose();
         _backend?.Dispose();
+        _steamAvatar?.Dispose();
     }
 
     protected override void Update(GameTime gameTime) {
+        UiCursor.BeginFrame();
         _terminal.Session.Runtime.InMatch = _shell.InMatch;
+        _terminal.Session.Runtime.UnlockCampaigns = _campaign.UnlockCampaigns;
 
         foreach (var evt in _input.Update(gameTime)) {
             if (evt.Kind != InputEventKind.Pressed) {
@@ -95,12 +138,26 @@ public class Game1 : Game {
             }
 
             if (evt.Action == InputAction.ToggleTerminal) {
-                var opened = !_input.Stack.TerminalOpen;
+                var wantOpen = !_input.Stack.TerminalOpen;
+                if (wantOpen) {
+                    CloseChat();
+                }
+
                 InputRouter.ToggleTerminal(_input.Stack);
-                if (opened && _input.Stack.TerminalOpen) {
+                if (wantOpen && _input.Stack.TerminalOpen) {
                     _terminal.Open();
                 }
 
+                continue;
+            }
+
+            if (evt.Action == InputAction.Chat) {
+                OpenChat(team: false);
+                continue;
+            }
+
+            if (evt.Action == InputAction.TeamChat) {
+                OpenChat(team: true);
                 continue;
             }
 
@@ -110,7 +167,7 @@ public class Game1 : Game {
         }
 
         if (_input.Stack.TerminalOpen) {
-            _terminal.Update(gameTime);
+            _terminal.Update(gameTime, _ui.DesignPointer());
             if (_terminal.Session.Runtime.ConsumeCloseOverlay()) {
                 if (_input.Stack.TerminalOpen) {
                     InputRouter.ToggleTerminal(_input.Stack);
@@ -118,17 +175,45 @@ public class Game1 : Game {
             }
         }
 
-        if (_shell.ShowsMenu && !_input.Stack.TerminalOpen) {
-            _ui.Update(gameTime);
+        if (_terminal.Session.Runtime.ConsumeOpenCredits()) {
+            if (!_shell.ShowsMenu) {
+                EnterMenu();
+            }
+
+            _ui.OpenCredits();
         }
 
+        if (_terminal.Session.Runtime.ConsumeGotoScreen() is { } screen) {
+            if (!_shell.ShowsMenu) {
+                EnterMenu();
+            }
+
+            _ui.Host?.Goto(screen);
+        }
+
+        if (!_input.Stack.TerminalOpen) {
+            if (_shell.ShowsMenu) {
+                _ui.Update(gameTime);
+            } else if (_shell.ShowsPauseChrome) {
+                _ui.UpdatePause(gameTime);
+            } else if (_shell.ShowsWorld) {
+                _ui.UpdateInGameChat(_chat, gameTime);
+                if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
+                    _input.Stack.TryPop(InputContext.Text);
+                }
+            }
+        }
+
+        UiCursor.Apply();
         base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime) {
+        // Back → front: gameplay (+ HUD) → menu environment (still / later 3D) → 1920×1080 plate → overlays.
         GraphicsDevice.Clear(Color.Black);
 
         if (_shell.ShowsMenu) {
+            _ui.DrawMenuEnvironment();
             _ui.Draw();
         } else if (_shell.ShowsEditor) {
             _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
@@ -138,22 +223,25 @@ public class Game1 : Game {
 
             _spriteBatch.End();
         } else if (_shell.ShowsWorld) {
-            _ui.DrawOverlay(ShellOverlays.DrawGameplayPlaceholder);
+            var vp = GraphicsDevice.Viewport;
+            var viewProjection = Matrix.CreateOrthographicOffCenter(0f, vp.Width, vp.Height, 0f, 0f, 1f);
+            _world?.Draw(in viewProjection, 0);
             if (_shell.ShowsPauseChrome) {
-                _ui.DrawOverlay(ShellOverlays.DrawPause);
+                _ui.DrawPause();
             }
+
+            _ui.DrawInGameChat(_chat);
         } else if (_shell.ShowsLoading) {
             _ui.DrawOverlay(ctx => ShellOverlays.DrawLoading(ctx, _shell.LoadingMessage));
         }
 
         if (_input.Stack.TerminalOpen) {
-            _ui.DrawOverlay(_terminal.Draw, SamplerState.LinearClamp);
+            _ui.DrawOverlay(_terminal.Draw);
         }
 
         base.Draw(gameTime);
     }
 
-    /// <summary>PT-09/10 map load hook — black panel + message. Does not invent a second loading path.</summary>
     public void BeginLoading(string? message = null) {
         _shell.EnterLoading(message ?? UiLocalizationBridge.Get("ui.loading.default"));
         ApplyInputBase();
@@ -167,15 +255,29 @@ public class Game1 : Game {
     private void HandlePauseOrBack() {
         var result = InputRouter.ResolvePauseOrBack(_input.Stack);
         switch (result) {
+            case PauseOrBackResult.CloseTerminal:
+            case PauseOrBackResult.CloseText:
+                CloseChat();
+                break;
             case PauseOrBackResult.PauseGameplay:
+                CloseChat();
                 _shell.EnterPause();
+                _ui.EnterPause();
                 break;
             case PauseOrBackResult.ResumeGameplay:
+                if (_ui.TryPauseBack()) {
+                    _input.Stack.Push(InputContext.Pause);
+                    break;
+                }
+
+                _ui.ExitPause();
                 _shell.ResumeGameplay();
                 break;
             case PauseOrBackResult.MenuBack:
                 if (_shell.ShowsEditor) {
                     EnterMenu();
+                } else {
+                    _ui.TryBack();
                 }
 
                 break;
@@ -188,15 +290,39 @@ public class Game1 : Game {
     }
 
     private void EnterMenu() {
+        var wall = _ui.Host?.PendingSpeedrunWall == true;
+        if (_ui.Host is not null) {
+            _ui.Host.PendingSpeedrunWall = false;
+        }
+
+        _ui.ExitPause();
         _shell.EnterMenu();
+        _ui.Host?.OpenRoot();
+        if (wall) {
+            _ui.Host?.OpenSpeedrun();
+            _ui.Host?.OpenSpeedrunWall();
+        }
+
+        ApplyInputBase();
+    }
+
+    private void ExitBattleToMenu() {
+        _ui.ExitPause();
+        _shell.EnterMenu();
+        _ui.Host?.RestoreAfterBattle();
         ApplyInputBase();
     }
 
     private void ApplyInputBase() {
         var terminal = _input.Stack.TerminalOpen;
+        var text = _chat.Open;
         _input.Stack.SetBase(_shell.BaseInputContext);
         if (_shell.ShowsPauseChrome) {
             _input.Stack.Push(InputContext.Pause);
+        }
+
+        if (text) {
+            _input.Stack.Push(InputContext.Text);
         }
 
         if (terminal) {
@@ -204,38 +330,230 @@ public class Game1 : Game {
         }
     }
 
+    private void WireMenuHost() {
+        var host = _ui.Host;
+        if (host is null) {
+            return;
+        }
+
+        host.Pack = _pack;
+        host.Flags = _campaign.Flags;
+        host.Prefs = _prefs.Prefs;
+        host.Studio = _studio;
+        host.Steam = _steamSession;
+        host.SteamAvatar = _steamAvatar;
+        host.InputLayout = _input.Layout;
+        MenuLayoutStore.LoadOrCreate();
+        host.MenuKeys = DefaultMenuLayout.Create();
+        host.LocalReplayIds = ListLocalReplays();
+        host.EditorRequested += OnEditorRequested;
+        host.QuitRequested += Exit;
+        host.MatchRequested += OnMatchRequested;
+        host.PersistFlags += () => _campaign.Save();
+        host.PersistPrefs += () => _prefs.Save();
+        host.PersistInputLayout += () => {
+            InputLayoutStore.Save(host.InputLayout);
+            _input = new InputMap(host.InputLayout);
+        };
+        host.PersistMenuLayout += () => MenuLayoutStore.Save(host.MenuKeys);
+        host.ApplyDisplay += prefs => {
+            var size = prefs.ParseResolution();
+            _display.ApplyPreferred(size.Width, size.Height, prefs.IsFullscreen);
+        };
+        host.ResumeFromPause += () => {
+            _ui.ExitPause();
+            _shell.ResumeGameplay();
+            ApplyInputBase();
+        };
+        host.ExitToMenuFromPause += ExitBattleToMenu;
+    }
+
+    private void UnwireMenuHost() {
+        var host = _ui.Host;
+        if (host is null) {
+            return;
+        }
+
+        host.EditorRequested -= OnEditorRequested;
+        host.QuitRequested -= Exit;
+        host.MatchRequested -= OnMatchRequested;
+    }
+
+    private void OnMatchRequested(MatchLaunch launch) {
+        _ = launch;
+        BeginLoading();
+        EndLoadingToGameplay();
+    }
+
     private DebugTerminalOverlay CreateTerminal() {
+        try {
+            _pack = new DataLoader().Load();
+        } catch (Exception ex) {
+            Trace.WriteLine("T1InvRec data pack failed: " + ex.Message);
+        }
+
         var runtime = new DebugRuntimeState {
             Version = ReadVersion(),
             UnlockCampaigns = _campaign.UnlockCampaigns,
-            PersistUnlockCampaigns = on => _campaign.SetUnlockCampaigns(on)
+            DataHash = _pack?.DataHash ?? "",
+            SimulationHash = _pack?.SimulationHash ?? "",
+            PersistUnlockCampaigns = on => {
+                _campaign.SetUnlockCampaigns(on);
+                if (_ui.Host is not null) {
+                    _ui.Host.Flags.UnlockAll = on;
+                }
+            },
+            UnlockSpeedrun = _campaign.Flags.UnlockSpeedrun,
+            PersistUnlockSpeedrun = on => {
+                _campaign.Flags.UnlockSpeedrun = on;
+                _campaign.Save();
+                if (_ui.Host is not null) {
+                    _ui.Host.Flags.UnlockSpeedrun = on;
+                }
+            },
+            CompleteMission = CompleteMissionFromDebug,
+            ResetProgress = () => {
+                _campaign.Flags = new CampaignFlags { UnlockAll = _campaign.Flags.UnlockAll };
+                _campaign.Save();
+                if (_ui.Host is not null) {
+                    _ui.Host.Flags = _campaign.Flags;
+                }
+            },
+            PersistMpFirstTime = on => {
+                _prefs.Prefs.SeenMultiplayerIntro = !on;
+                _prefs.Save();
+                if (_ui.Host is not null) {
+                    _ui.Host.Prefs.SeenMultiplayerIntro = !on;
+                }
+            },
+            SetRank = name => {
+                if (!RankCatalog.TryParse(name, out var level, out var variant)) {
+                    return;
+                }
+
+                _prefs.Prefs.RankLevel = level;
+                _prefs.Prefs.RankVariant = variant;
+                _prefs.Save();
+                if (_ui.Host is not null) {
+                    _ui.Host.Prefs.RankLevel = level;
+                    _ui.Host.Prefs.RankVariant = variant;
+                }
+
+                _ = _studio?.SetRankAsync(level, variant);
+            },
+            PersistHideServiceStatus = on => {
+                _prefs.Prefs.HideServiceStatus = on;
+                _prefs.Save();
+                if (_ui.Host is not null) {
+                    _ui.Host.Prefs.HideServiceStatus = on;
+                }
+            }
         };
 
-        try {
-            var pack = new DataLoader().Load();
-            runtime.DataHash = pack.DataHash;
-            runtime.SimulationHash = pack.SimulationHash;
-            Trace.WriteLine($"T1InvRec data_hash={pack.DataHash}");
-            Trace.WriteLine($"T1InvRec simulation_hash={pack.SimulationHash}");
-        } catch (Exception ex) {
-            Trace.WriteLine("T1InvRec data pack failed: " + ex.Message);
+        if (_pack is not null) {
+            Trace.WriteLine($"T1InvRec data_hash={_pack.DataHash}");
+            Trace.WriteLine($"T1InvRec simulation_hash={_pack.SimulationHash}");
         }
 
         var session = new DebugTerminalSession(DebugCommandCatalog.CreateDefault(), runtime);
         return new DebugTerminalOverlay(session);
     }
 
+    private void LoadSteamAvatar() {
+        try {
+            var png = _steam.GetAvatarPng();
+            if (png.Length == 0) {
+                return;
+            }
+
+            using var stream = new MemoryStream(png);
+            _steamAvatar = Texture2D.FromStream(GraphicsDevice, stream);
+            if (_ui.Host is not null) {
+                _ui.Host.SteamAvatar = _steamAvatar;
+            }
+        } catch (Exception ex) {
+            Trace.WriteLine("DevAccount avatar failed: " + ex.Message);
+        }
+    }
+
+    private void CompleteMissionFromDebug(string id) {
+        var flags = _campaign.Flags;
+        var raw = id.Trim().ToLowerInvariant();
+        if (raw.Contains("naaf") && raw.Contains("02") || raw.Contains("naaf") && raw.Contains("m2")) {
+            flags.MarkWon(FactionId.NAAF, 2);
+        } else if (raw.Contains("naaf")) {
+            flags.MarkWon(FactionId.NAAF, 1);
+        } else if (raw.Contains("acf") && (raw.Contains("02") || raw.Contains("m2"))) {
+            flags.MarkWon(FactionId.ACF, 2);
+        } else if (raw.Contains("acf")) {
+            flags.MarkWon(FactionId.ACF, 1);
+        } else if ((raw.Contains("ufo") || raw.Contains("keth")) && (raw.Contains("02") || raw.Contains("m2"))) {
+            flags.MarkWon(FactionId.UFO_Kethrani, 2);
+        } else if (raw.Contains("ufo") || raw.Contains("keth")) {
+            flags.MarkWon(FactionId.UFO_Kethrani, 1);
+        } else if (_pack is not null && _pack.Registry.Missions.TryGetValue(id, out var mission)) {
+            flags.MarkWon(mission.Faction, mission.MissionIndex);
+        }
+
+        _campaign.Save();
+        if (_ui.Host is not null) {
+            _ui.Host.Flags = flags;
+        }
+    }
+
+    private static IReadOnlyList<string> ListLocalReplays() {
+        var dir = Path.Combine(AppContext.BaseDirectory, "replays");
+        if (!Directory.Exists(dir)) {
+            return [];
+        }
+
+        return Directory.EnumerateFiles(dir)
+            .Select(Path.GetFileName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Cast<string>()
+            .ToArray();
+    }
+
     private void OnWindowTextInput(object? sender, TextInputEventArgs e) {
-        if (!_input.Stack.TerminalOpen) {
+        if (_input.Stack.TerminalOpen) {
+            var keyboard = Keyboard.GetState();
+            var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
+                            || keyboard.IsKeyDown(Keys.RightControl)
+                            || keyboard.IsKeyDown(Keys.LeftAlt)
+                            || keyboard.IsKeyDown(Keys.RightAlt);
+            _terminal.OnTextInput(e.Character, ctrlOrAlt);
             return;
         }
 
-        var keyboard = Keyboard.GetState();
-        var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
-                        || keyboard.IsKeyDown(Keys.RightControl)
-                        || keyboard.IsKeyDown(Keys.LeftAlt)
-                        || keyboard.IsKeyDown(Keys.RightAlt);
-        _terminal.OnTextInput(e.Character, ctrlOrAlt);
+        if (_chat.Open) {
+            _chat.AcceptChar(e.Character);
+            return;
+        }
+
+        _ui.Host?.AcceptText(e.Character);
+    }
+
+    private void OpenChat(bool team) {
+        if (!_shell.ShowsWorld || _shell.ShowsPauseChrome || _input.Stack.TerminalOpen) {
+            return;
+        }
+
+        if (team) {
+            _chat.OpenTeam();
+        } else {
+            _chat.OpenAll();
+        }
+
+        if (!_input.Stack.TextOpen) {
+            _input.Stack.Push(InputContext.Text);
+        }
+    }
+
+    private void CloseChat() {
+        _chat.Close();
+        if (_input.Stack.Top == InputContext.Text) {
+            _input.Stack.TryPop(InputContext.Text);
+        }
     }
 
     private void OnResolutionChanged(int width, int height) {
@@ -250,15 +568,34 @@ public class Game1 : Game {
     }
 
     private async Task ProbeBackendAsync() {
-        if (_backend is null) {
+        if (_studio is null) {
             return;
         }
 
         try {
-            await _backend.ProbeHealthAsync().ConfigureAwait(false);
-            Trace.WriteLine(_backend.StatusLine);
+            var deviceId = _steam.GetDeviceId();
+            var claim = await _studio.ClaimSteamSessionAsync(deviceId, _launch.SteamId).ConfigureAwait(false);
+            if (claim is { Ok: true } && !string.IsNullOrWhiteSpace(claim.SteamId) && _steam is DevAccountService fake) {
+                fake.ApplyClaim(claim.SteamId, claim.Persona, string.IsNullOrWhiteSpace(claim.DeviceId) ? deviceId : claim.DeviceId);
+                _steamSession = new OnlineSessionAdapter(_steam);
+            }
+
+            await _studio.AuthenticateAsync(_steamSession).ConfigureAwait(false);
+            Trace.WriteLine(_studio.StatusLine);
+            if (_ui.Host is not null) {
+                _ui.Host.Steam = _steamSession;
+            }
         } catch (Exception ex) {
             Trace.WriteLine("Backend probe failed: " + ex.Message);
+        }
+    }
+
+    private Effect? TryLoadEffect(string name) {
+        try {
+            return Content.Load<Effect>(name);
+        } catch (Exception ex) {
+            Trace.WriteLine("Effect '" + name + "' not loaded: " + ex.Message);
+            return null;
         }
     }
 }

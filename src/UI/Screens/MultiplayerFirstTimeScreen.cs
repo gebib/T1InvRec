@@ -1,0 +1,141 @@
+using Microsoft.Xna.Framework;
+using T1InvRec.UI.Core;
+using T1InvRec.UI.Infrastructure;
+using T1InvRec.UI.Menus;
+using T1InvRec.UI.Widgets;
+
+namespace T1InvRec.UI.Screens;
+
+public sealed class MultiplayerFirstTimeScreen : UiScreen {
+    private readonly UiButton _continue = new();
+    private readonly UiButton _profile = new();
+    private readonly UiButton _back = new();
+    private readonly UiCycleField _area = new();
+    private readonly UiCheckbox _hideRank = new();
+    private readonly UiTextField _nick = new();
+    private readonly MenuHost _host;
+    private readonly UiFocusList _focus = new();
+    private bool _wired;
+
+    public MultiplayerFirstTimeScreen(MenuHost host) {
+        _host = host;
+    }
+
+    public override void OnEnter() {
+        _nick.Bounds = new Rectangle(700, 360, 520, 44);
+        _nick.Placeholder = _host.T("ui.profile.nickname");
+        _nick.MaxLength = 32;
+        _nick.Text = string.IsNullOrWhiteSpace(_host.Prefs.GameNickname)
+            ? _host.Studio?.Profile.Nickname ?? _host.Steam?.PersonaName ?? ""
+            : _host.Prefs.GameNickname;
+        _hideRank.Bounds = new Rectangle(560, 430, 800, 36);
+        _hideRank.Checked = _host.Prefs.HideSystemRank;
+        _area.Bounds = new Rectangle(560, 520, 800, 44);
+        _area.LabelAbove = true;
+        _area.Options = ["global", "americas", "europe", "asia"];
+        _area.Index = Math.Max(0, _area.Options.ToList().IndexOf(_host.Prefs.MatchmakingArea));
+        _profile.Bounds = new Rectangle(560, 900, 240, 52);
+        _continue.Bounds = new Rectangle(840, 900, 240, 52);
+        _back.Bounds = new Rectangle(1120, 900, 240, 52);
+        if (!_wired) {
+            _continue.Clicked += Continue;
+            _profile.Clicked += () => _host.OpenProfile();
+            _back.Clicked += () => _host.TryBack();
+            _wired = true;
+        }
+
+        _ = _host.Studio?.RefreshAsync();
+        LayoutNick();
+    }
+
+    public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
+        _continue.Text = _host.T("ui.common.continue");
+        _profile.Text = _host.T("ui.mp.profile");
+        _back.Text = _host.T("ui.common.back");
+        _area.Label = _host.T("ui.mp.area");
+        _hideRank.Label = _host.T("ui.mp.hide_system_rank");
+        MenuChrome.UpdateGlobe(context, _host, input, previousInput);
+        LayoutNick();
+        _focus.Set(_host, _nick, _hideRank, _area, _profile, _continue, _back);
+        _focus.Update(input, previousInput);
+        if (ReferenceEquals(_focus.Current, _nick)) {
+            _host.Focus(_nick);
+        } else if (ReferenceEquals(_host.FocusedField, _nick)) {
+            _host.ClearFocus();
+        }
+
+        _hideRank.Update(context, input, previousInput);
+        _area.Update(context, input, previousInput);
+        _nick.Update(context, input, previousInput);
+        if (_nick.Hovered && input.PrimaryPressed(previousInput)) {
+            _host.Focus(_nick);
+        }
+
+        _continue.Update(context, input, previousInput);
+        _profile.Update(context, input, previousInput);
+        _back.Update(context, input, previousInput);
+    }
+
+    public override void Draw(UiContext context) {
+        MenuBackground.Draw(context, _host.Time);
+        UiDraw.Text(context, _host.T("ui.mp.first_title"), new Vector2(48, 100), UiTheme.Text, UiType.Title);
+        UiDraw.Text(context, _host.T("ui.profile.nickname"), new Vector2(560, 330), UiTheme.TextMuted, UiType.Small);
+        if (!_hideRank.Checked && PrefixWidth() > 0) {
+            var prefix = PrefixRect();
+            UiDraw.Fill(context, prefix, UiTheme.BgRaised);
+            UiDraw.Border(context, prefix, UiTheme.Red);
+            UiDraw.TextCentered(context, "[" + RankPrefix() + "]", prefix, UiTheme.Red, UiType.Small);
+        }
+
+        _nick.Draw(context);
+        _hideRank.Draw(context);
+        _area.Draw(context);
+        _profile.Draw(context);
+        _continue.Draw(context);
+        _back.Draw(context);
+        MenuChrome.Draw(context, _host, _host.T("ui.mp.title"), "");
+    }
+
+    private void Continue() {
+        if (!_host.RequireStudio()) {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_nick.Text)) {
+            _host.Prefs.GameNickname = _nick.Text.Trim();
+            _ = _host.Studio!.SetNicknameAsync(_host.Prefs.GameNickname);
+        }
+
+        _host.Prefs.HideSystemRank = _hideRank.Checked;
+        _host.Prefs.MatchmakingArea = _area.Value;
+        _host.SavePrefs();
+        if (_host.Studio is { IsConnected: true }) {
+            _ = _host.Studio.SetHideSystemRankAsync(_hideRank.Checked);
+            _ = _host.Studio.SetMatchmakingAreaAsync(_area.Value);
+        }
+
+        _host.TryBack();
+        _host.OpenCustomGames();
+    }
+
+    private void LayoutNick() {
+        if (_hideRank.Checked || string.IsNullOrWhiteSpace(RankPrefix())) {
+            _nick.Bounds = new Rectangle(560, 356, 800, 44);
+            return;
+        }
+
+        _nick.Bounds = new Rectangle(700, 356, 660, 44);
+    }
+
+    private Rectangle PrefixRect() {
+        return new Rectangle(560, 356, 128, 44);
+    }
+
+    private int PrefixWidth() {
+        return _hideRank.Checked ? 0 : 128;
+    }
+
+    private string RankPrefix() {
+        return _host.Studio?.Profile.SystemRankTag ?? "";
+    }
+}

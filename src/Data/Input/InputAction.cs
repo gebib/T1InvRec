@@ -48,8 +48,10 @@ public enum InputAction {
     TabInfantry,
     TabUnits,
     Diplomacy,
+    /// <summary>Opens in-match chat. Typing itself uses the frozen text-edit map, not this bind.</summary>
     Chat,
     TeamChat,
     PauseOrBack,
-    ToggleTerminal
+    ToggleTerminal,
+    MenuScroll
 }

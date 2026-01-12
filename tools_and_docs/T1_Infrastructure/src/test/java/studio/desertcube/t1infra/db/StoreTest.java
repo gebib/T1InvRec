@@ -1,0 +1,46 @@
+package studio.desertcube.t1infra.db;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import studio.desertcube.t1infra.config.InfraProperties;
+import studio.desertcube.t1infra.log.RequestLog;
+
+import java.nio.file.Path;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class StoreTest {
+    @TempDir
+    Path tmp;
+
+    private Store store;
+
+    @AfterEach
+    void tearDown() {
+        if (store != null) {
+            store.close();
+        }
+    }
+
+    @Test
+    void twoQueuedPlayersMatch_andLobbiesStayEmptyUntilCreated() {
+        InfraProperties props = new InfraProperties();
+        props.setDbPath(tmp.resolve("t1.sqlite3").toString());
+        store = new Store(props, new RequestLog());
+        assertTrue(store.listLobbies(null).isEmpty());
+        assertEquals(8, store.accountCount());
+
+        String hash = store.expectedDataHash();
+        Map<String, Object> a = store.enqueue(1, "A", "127.0.0.1:1", hash, "quick-1v1");
+        assertEquals("queued", a.get("status"));
+        Map<String, Object> b = store.enqueue(2, "B", "127.0.0.1:2", hash, "quick-1v1");
+        assertEquals("matched", b.get("status"));
+
+        Map<String, Object> lobby = store.createLobby(1, "Test", "hilo_bay", "public", 8, 1000, 1.0, null, hash, "NAAF");
+        assertEquals(Boolean.TRUE, lobby.get("ok"));
+        assertEquals(1, store.listLobbies(null).size());
+    }
+}

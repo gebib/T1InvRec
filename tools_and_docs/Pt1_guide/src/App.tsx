@@ -216,7 +216,7 @@ export function App() {
       <header className="topbar">
         <div className="brand">
           <div className="brand-title">Pt1_guide</div>
-          <div className="brand-sub">T1InvRec · Prototype 1 · pt1_Patch</div>
+          <div className="brand-sub">T1InvRec · Prototype 1 · a3_patch_and_feature</div>
         </div>
         <div className="progress-wrap">
           <div className="progress-meta">
@@ -306,7 +306,7 @@ export function App() {
           <section className="hero">
             <h1>Prototype 1 roadmap — T1InvRec</h1>
             <p>
-              Chronological implementation guide for branch <strong>pt1_Patch</strong>. This web app is the
+              Chronological implementation guide. Daily game work is <strong>a3_patch_and_feature</strong>. This web app is the
               Prototype 1 contract (scope, assets, decisions, and every coding / non-coding task). GDD a5 is
               full production — not the daily order. Agree PT-00, verify PT-01, then implement from PT-02.
             </p>

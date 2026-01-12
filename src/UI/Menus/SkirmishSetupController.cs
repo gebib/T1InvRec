@@ -1,6 +1,5 @@
 namespace T1InvRec.UI.Menus;
 
-/// <summary>SkirmishSetupController</summary>
+/// <summary>Skirmish records a <c>MatchSetup</c> on <c>MenuHost.Skirmish</c>.</summary>
 public sealed class SkirmishSetupController {
-    // TODO: Implement per GDD and tools_and_docs/docs/gdd/GddMD/a3_GameArchitecture.md.
 }

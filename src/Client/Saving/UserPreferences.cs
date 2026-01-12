@@ -1,11 +1,13 @@
+using T1InvRec.Data.Prefs;
+
 namespace T1InvRec.Client.Saving;
 
-/// <summary>
-///     Persisted player preferences (language, audio, graphics).
-/// </summary>
+/// <summary>Compatibility alias — prefs now live on <see cref="UserPreferencesStore" />.</summary>
 public sealed class UserPreferences {
-    /// <summary>BCP 47 locale code — see <c>LocaleCatalog</c> in T1InvRec.Data.</summary>
-    public string SelectedLocale { get; set; } = "en";
+    public string SelectedLocale {
+        get => Prefs.Locale;
+        set => Prefs.Locale = value;
+    }
 
-    // TODO: Persist via settings save file per GDD and a3_GameArchitecture.md.
+    public UserPrefs Prefs { get; set; } = new();
 }

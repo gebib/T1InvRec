@@ -45,13 +45,43 @@ public sealed class InputRouterTests {
     }
 
     [Fact]
+    public void Escape_ClosesTextBeforePause() {
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        InputRouter.ToggleText(stack);
+        Assert.Equal(InputContext.Text, stack.Top);
+        Assert.Equal(PauseOrBackResult.CloseText, InputRouter.ResolvePauseOrBack(stack));
+        Assert.Equal(InputContext.Gameplay, stack.Top);
+    }
+
+    [Fact]
+    public void GameplayKeys_DoNotFireWhileTyping() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        InputRouter.ToggleText(stack);
+        var blocked = matcher.Poll(stack, ["S"], false, false, false, [], TimeSpan.FromSeconds(1));
+        Assert.DoesNotContain(blocked, e => e.Action == InputAction.Stop);
+        var esc = matcher.Poll(stack, ["Escape"], false, false, false, [], TimeSpan.FromSeconds(2));
+        Assert.Contains(esc, e => e.Action == InputAction.PauseOrBack && e.Kind == InputEventKind.Pressed);
+    }
+
+    [Fact]
     public void ToggleTerminal_FiresInEveryContext() {
-        foreach (var context in new[] { InputContext.Menu, InputContext.Gameplay, InputContext.Pause }) {
+        foreach (var context in new[] { InputContext.Menu, InputContext.Gameplay, InputContext.Pause, InputContext.Terminal, InputContext.Text }) {
             var matcher = new InputMatcher(DefaultInputLayout.Create());
             var stack = new InputContextStack();
             stack.SetBase(context);
-            var events = matcher.Poll(stack, ["T", "LeftControl", "LeftShift"], true, true, false, [], TimeSpan.FromSeconds(1));
-            Assert.Contains(events, e => e.Action == InputAction.ToggleTerminal && e.Kind == InputEventKind.Pressed);
+            var tilde = matcher.Poll(stack, ["OemTilde"], false, false, false, [], TimeSpan.FromSeconds(1));
+            Assert.Contains(tilde, e => e.Action == InputAction.ToggleTerminal && e.Kind == InputEventKind.Pressed);
+
+            var shiftTilde = new InputMatcher(DefaultInputLayout.Create());
+            var wave = shiftTilde.Poll(stack, ["OemTilde"], false, true, false, [], TimeSpan.FromSeconds(2));
+            Assert.Contains(wave, e => e.Action == InputAction.ToggleTerminal && e.Kind == InputEventKind.Pressed);
+
+            var ctrlT = new InputMatcher(DefaultInputLayout.Create());
+            var ctrlEvents = ctrlT.Poll(stack, ["T", "LeftControl", "LeftShift"], true, true, false, [], TimeSpan.FromSeconds(3));
+            Assert.DoesNotContain(ctrlEvents, e => e.Action == InputAction.ToggleTerminal);
         }
     }
 

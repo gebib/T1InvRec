@@ -3,14 +3,34 @@ using T1InvRec.UI.Core;
 
 namespace T1InvRec.UI.Widgets;
 
-public sealed class UiButton : UiElement {
+public enum UiButtonStyle {
+    Menu,
+    Compact,
+    Footer
+}
+
+public sealed class UiButton : UiElement, IUiFocusTarget {
     private bool _hover;
     private bool _pressed;
 
     public Rectangle Bounds { get; set; }
     public string Text { get; set; } = string.Empty;
+    public string Hint { get; set; } = "";
     public bool Selected { get; set; }
+    public bool Locked { get; set; }
+    public bool Disabled { get; set; }
+    public bool Focused { get; set; }
+    public bool UseAtlas { get; set; } = true;
+    public bool GlowOnHover { get; set; }
+    public bool ActivateOnConfirm { get; set; } = true;
+    public UiButtonStyle Style { get; set; } = UiButtonStyle.Menu;
     public event Action? Clicked;
+
+    public bool CanActivate => Visible && !Locked && !Disabled;
+    public bool Hovered => _hover;
+    public Rectangle FocusBounds => Bounds;
+    public bool CanFocus => Visible && !Disabled;
+    public bool CaptureHorizontalArrows => false;
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         if (!Visible) {
@@ -20,9 +40,12 @@ public sealed class UiButton : UiElement {
         }
 
         _hover = Bounds.Contains(input.DesignPosition);
-        var down = _hover && input.PrimaryDown;
+        var down = _hover && input.PrimaryDown && CanActivate;
+        if (_pressed && !input.PrimaryDown && _hover && CanActivate) {
+            Clicked?.Invoke();
+        }
 
-        if (_pressed && !down && _hover) {
+        if (ActivateOnConfirm && Focused && CanActivate && input.ConfirmPressed(previousInput) && !input.PrimaryDown) {
             Clicked?.Invoke();
         }
 
@@ -34,28 +57,43 @@ public sealed class UiButton : UiElement {
             return;
         }
 
-        var fill = Selected
-            ? new Color(70, 130, 200)
-            : _hover
-                ? new Color(58, 58, 66)
-                : new Color(42, 42, 48);
+        var state = UiControlTint.Resolve(Locked, Disabled, _pressed, _hover);
+        var tint = UiControlTint.For(state);
+        var atlas = context.MenuContent?.Buttons;
+        var usedAtlas = UseAtlas
+            && atlas is { Texture: not null }
+            && atlas.TryGet("normal", out var frame)
+            && Bounds.Width == frame.Source.Width
+            && Bounds.Height == frame.Source.Height;
+        if (usedAtlas) {
+            atlas!.Draw(context.SpriteBatch, "normal", Bounds, tint);
+        } else {
+            UiDraw.Fill(context, Bounds, UiControlTint.Multiply(UiTheme.BgRaised, tint));
+        }
 
-        var border = Selected ? new Color(120, 180, 255) : new Color(90, 90, 100);
+        if (GlowOnHover && _hover && CanActivate) {
+            UiDraw.OrangeEdge(context, Bounds);
+        } else if (Focused || Selected) {
+            UiDraw.OrangeEdge(context, Bounds);
+        } else if (!usedAtlas) {
+            UiDraw.Border(context, Bounds, Locked ? UiTheme.Red : _hover ? UiTheme.Orange : UiTheme.Border);
+        }
 
-        context.SpriteBatch.Draw(context.Pixel, Bounds, fill);
-        DrawBorder(context, Bounds, border, 2);
+        if (!string.IsNullOrEmpty(Text)) {
+            var textColor = Locked
+                ? UiTheme.Red
+                : Disabled
+                    ? UiTheme.TextMuted
+                    : _hover || Focused || Selected
+                        ? UiTheme.Orange
+                        : UiTheme.Text;
+            UiDraw.TextCentered(context, Text, Bounds, textColor, Style == UiButtonStyle.Compact ? UiType.Body : UiType.Label);
+        }
 
-        var size = SpriteFontText.Measure(context.Font, Text);
-        var pos = new Vector2(
-            Bounds.X + (Bounds.Width - size.X) * 0.5f,
-            Bounds.Y + (Bounds.Height - size.Y) * 0.5f);
-        SpriteFontText.Draw(context.SpriteBatch, context.Font, Text, pos, Color.White);
-    }
-
-    private static void DrawBorder(UiContext context, Rectangle bounds, Color color, int thickness) {
-        context.SpriteBatch.Draw(context.Pixel, new Rectangle(bounds.X, bounds.Y, bounds.Width, thickness), color);
-        context.SpriteBatch.Draw(context.Pixel, new Rectangle(bounds.X, bounds.Bottom - thickness, bounds.Width, thickness), color);
-        context.SpriteBatch.Draw(context.Pixel, new Rectangle(bounds.X, bounds.Y, thickness, bounds.Height), color);
-        context.SpriteBatch.Draw(context.Pixel, new Rectangle(bounds.Right - thickness, bounds.Y, thickness, bounds.Height), color);
+        if (Locked && context.MenuContent?.TryGet("lockedLock", out var padlock) == true) {
+            context.SpriteBatch.Draw(padlock, new Rectangle(Bounds.Right - 44, Bounds.Y + 10, 28, 28), Color.White);
+        } else if (Locked) {
+            UiDraw.Padlock(context, new Rectangle(Bounds.Right - 40, Bounds.Y + 12, 24, 28), UiTheme.Red);
+        }
     }
 }

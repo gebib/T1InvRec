@@ -1,0 +1,282 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace T1InvRec.UI.Core;
+
+/// <summary>
+///     Primitive chrome matching the screenshot command-center look. Atlas frames are blitted on top where they exist.
+/// </summary>
+public static class UiDraw {
+    public static Rectangle Inflate(Rectangle bounds, int dx, int dy) {
+        return new Rectangle(bounds.X - dx, bounds.Y - dy, bounds.Width + dx * 2, bounds.Height + dy * 2);
+    }
+
+    public static void Fill(UiContext context, Rectangle bounds, Color color) {
+        UiPixel.Fill(context.SpriteBatch, context.Pixel, bounds, color);
+    }
+
+    public static void Border(UiContext context, Rectangle bounds, Color color, int thickness = 1) {
+        UiPixel.Border(context.SpriteBatch, context.Pixel, bounds, color, thickness);
+    }
+
+    public static void Panel(UiContext context, Rectangle bounds, Color? fill = null, Color? border = null) {
+        Fill(context, bounds, fill ?? UiTheme.Panel);
+        Border(context, bounds, border ?? UiTheme.Border);
+    }
+
+    public static void CornerBrackets(UiContext context, Rectangle bounds, Color color, int arm = 18, int thickness = 2) {
+        Fill(context, new Rectangle(bounds.X, bounds.Y, arm, thickness), color);
+        Fill(context, new Rectangle(bounds.X, bounds.Y, thickness, arm), color);
+        Fill(context, new Rectangle(bounds.Right - arm, bounds.Y, arm, thickness), color);
+        Fill(context, new Rectangle(bounds.Right - thickness, bounds.Y, thickness, arm), color);
+        Fill(context, new Rectangle(bounds.X, bounds.Bottom - thickness, arm, thickness), color);
+        Fill(context, new Rectangle(bounds.X, bounds.Bottom - arm, thickness, arm), color);
+        Fill(context, new Rectangle(bounds.Right - arm, bounds.Bottom - thickness, arm, thickness), color);
+        Fill(context, new Rectangle(bounds.Right - thickness, bounds.Bottom - arm, thickness, arm), color);
+    }
+
+    public static void Scanlines(UiContext context, Rectangle bounds, int step = 3) {
+        for (var y = bounds.Y; y < bounds.Bottom; y += step) {
+            Fill(context, new Rectangle(bounds.X, y, bounds.Width, 1), UiTheme.Scanline);
+        }
+    }
+
+    public static void GlowBorder(UiContext context, Rectangle bounds, Color color, int thickness = 3) {
+        Border(context, bounds, new Color(color.R, color.G, color.B, (byte)90), thickness + 4);
+        Border(context, bounds, color, thickness);
+    }
+
+    public static void OrangeEdge(UiContext context, Rectangle bounds) {
+        GlowBorder(context, bounds, UiTheme.Orange, 2);
+    }
+
+    public static void BreathingGlow(UiContext context, Rectangle bounds, Color color, float time) {
+        var pulse = 0.35f + 0.45f * (0.5f + 0.5f * MathF.Sin(time * 3f));
+        var glow = new Color(color.R, color.G, color.B, (byte)(pulse * 180));
+        GlowBorder(context, bounds, glow, 3);
+    }
+
+    public static void Text(UiContext context, string text, Vector2 position, Color color, float scale = 1f) {
+        if (context.Typeface is not null) {
+            context.Typeface.Draw(context.SpriteBatch, text, position, color, scale);
+            return;
+        }
+
+        SpriteFontText.Draw(
+            context.SpriteBatch,
+            context.Font,
+            text,
+            position,
+            color,
+            scale,
+            UiTypeface.TrackingPixels(scale));
+    }
+
+    public static Vector2 Measure(UiContext context, string text, float scale = 1f) {
+        if (context.Typeface is not null) {
+            return context.Typeface.Measure(text, scale);
+        }
+
+        return SpriteFontText.Measure(context.Font, text, scale, UiTypeface.TrackingPixels(scale));
+    }
+
+    /// <summary>Stacked-row advance. Typeface path uses <see cref="UiType.LineHeightEm"/>.</summary>
+    public static float LineBox(UiContext context, float scale = 1f) {
+        if (context.Typeface is not null) {
+            return UiTypeface.LineBox(scale);
+        }
+
+        return context.Font.LineSpacing * scale;
+    }
+
+    public static void TextCentered(UiContext context, string text, Rectangle bounds, Color color, float scale = 1f) {
+        var size = Measure(context, text, scale);
+        var pos = new Vector2(
+            bounds.X + (bounds.Width - size.X) * 0.5f,
+            bounds.Y + (bounds.Height - size.Y) * 0.5f);
+        Text(context, text, pos, color, scale);
+    }
+
+    public static void TextRight(UiContext context, string text, Vector2 right, Color color, float scale = 1f) {
+        var size = Measure(context, text, scale);
+        Text(context, text, new Vector2(right.X - size.X, right.Y), color, scale);
+    }
+
+    public static void Padlock(UiContext context, Rectangle bounds, Color color) {
+        var body = new Rectangle(bounds.X + bounds.Width / 4, bounds.Y + bounds.Height / 2, bounds.Width / 2, bounds.Height / 2);
+        Fill(context, body, color);
+        Border(context, new Rectangle(bounds.X + bounds.Width / 3, bounds.Y + 4, bounds.Width / 3, bounds.Height / 2), color, 2);
+    }
+
+    public static void Globe(UiContext context, Rectangle bounds, Color color) {
+        var cx = bounds.X + bounds.Width / 2;
+        var cy = bounds.Y + bounds.Height / 2;
+        var r = Math.Min(bounds.Width, bounds.Height) / 2 - 2;
+        Circle(context, cx, cy, r, color);
+        Fill(context, new Rectangle(cx - r, cy, r * 2, 1), color);
+        Fill(context, new Rectangle(cx, cy - r, 1, r * 2), color);
+        Ellipse(context, cx, cy, r / 2, r, color);
+        Ellipse(context, cx, cy, r, r / 3, color);
+    }
+
+    public static void Gear(UiContext context, Rectangle bounds, Color color) {
+        var cx = bounds.X + bounds.Width / 2;
+        var cy = bounds.Y + bounds.Height / 2;
+        var r = Math.Min(bounds.Width, bounds.Height) / 2 - 4;
+        Circle(context, cx, cy, r, color);
+        Circle(context, cx, cy, r / 2, UiTheme.Bg);
+        for (var i = 0; i < 8; i++) {
+            var a = i * MathF.PI / 4f;
+            var x = (int)(cx + MathF.Cos(a) * (r + 3));
+            var y = (int)(cy + MathF.Sin(a) * (r + 3));
+            Fill(context, new Rectangle(x - 2, y - 2, 5, 5), color);
+        }
+    }
+
+    public static void Soldier(UiContext context, Rectangle bounds, Color color) {
+        var cx = bounds.X + bounds.Width / 2;
+        Circle(context, cx, bounds.Y + 12, 7, color);
+        Fill(context, new Rectangle(cx - 10, bounds.Y + 22, 20, 18), color);
+        Fill(context, new Rectangle(cx - 3, bounds.Y + 40, 6, 10), color);
+    }
+
+    public static void Film(UiContext context, Rectangle bounds, Color color) {
+        Border(context, bounds, color, 2);
+        for (var y = bounds.Y + 4; y < bounds.Bottom - 4; y += 8) {
+            Fill(context, new Rectangle(bounds.X + 3, y, 4, 4), color);
+            Fill(context, new Rectangle(bounds.Right - 7, y, 4, 4), color);
+        }
+
+        Fill(context, new Rectangle(bounds.X + 10, bounds.Y + 6, bounds.Width - 20, bounds.Height - 12), color * 0.35f);
+    }
+
+    public static void ChevronWatermark(UiContext context) {
+        var color = new Color(20, 36, 58, 70);
+        var cx = UiContext.DesignWidth / 2;
+        var cy = UiContext.DesignHeight / 2 + 40;
+        for (var i = 0; i < 3; i++) {
+            var s = 180 + i * 70;
+            Fill(context, new Rectangle(cx - s / 2, cy - 20 + i * 24, s, 8), color);
+            Fill(context, new Rectangle(cx - s / 2, cy - 20 + i * 24, 8, 80), color);
+            Fill(context, new Rectangle(cx + s / 2 - 8, cy - 20 + i * 24, 8, 80), color);
+        }
+    }
+
+    public static void HawaiiMap(UiContext context, Rectangle bounds, float pulse) {
+        Panel(context, bounds, UiTheme.PanelSolid, UiTheme.CyanSoft);
+        var map = new Rectangle(bounds.X + 24, bounds.Y + 48, bounds.Width - 48, bounds.Height - 90);
+        Fill(context, map, new Color(18, 32, 48));
+        for (var x = map.X; x < map.Right; x += 32) {
+            Fill(context, new Rectangle(x, map.Y, 1, map.Height), new Color(40, 70, 100, 80));
+        }
+
+        for (var y = map.Y; y < map.Bottom; y += 32) {
+            Fill(context, new Rectangle(map.X, y, map.Width, 1), new Color(40, 70, 100, 80));
+        }
+
+        // Big Island silhouette (approximate, design-space).
+        var ox = map.X + map.Width / 2 - 70;
+        var oy = map.Y + 40;
+        IslandBlob(context, ox, oy, pulse);
+        Text(context, "HILO", new Vector2(ox + 150, oy + 80), UiTheme.Cyan, UiType.Caption);
+        Text(context, "KONA", new Vector2(ox - 10, oy + 220), UiTheme.Cyan, UiType.Caption);
+        Text(context, "LANI", new Vector2(ox + 40, oy + 20), UiTheme.Cyan, UiType.Caption);
+
+        var reticle = new Rectangle(ox + 70, oy + 110, 70, 70);
+        CornerBrackets(context, reticle, UiTheme.Red, 14, 2);
+        Text(context, "AREA OF OPERATION", new Vector2(bounds.X + 16, bounds.Y + 12), UiTheme.CyanSoft, UiType.Caption);
+        Text(context, "NORTH PACIFIC / HAWAII / MAUNA LOA", new Vector2(bounds.X + 16, bounds.Y + 28), UiTheme.TextMuted, UiType.Caption);
+    }
+
+    public static void ThermalScan(UiContext context, Rectangle bounds, float t) {
+        Panel(context, bounds, UiTheme.PanelSolid, UiTheme.CyanSoft);
+        Text(context, "MAUNA LOA THERMAL ACTIVITY SCAN", new Vector2(bounds.X + 12, bounds.Y + 10), UiTheme.CyanSoft, UiType.Caption);
+        var mesh = new Rectangle(bounds.X + 16, bounds.Y + 36, bounds.Width - 32, 210);
+        Fill(context, mesh, new Color(8, 14, 24));
+        for (var row = 0; row < 10; row++) {
+            for (var col = 0; col < 14; col++) {
+                var nx = col / 14f;
+                var ny = row / 10f;
+                var heat = MathF.Max(0, 1f - Vector2.Distance(new Vector2(nx, ny), new Vector2(0.55f, 0.4f)) * 1.8f);
+                heat += 0.08f * MathF.Sin(t * 1.4f + col * 0.4f + row * 0.3f);
+                var c = heat > 0.75f
+                    ? UiTheme.Red
+                    : heat > 0.5f
+                        ? UiTheme.Orange
+                        : heat > 0.28f
+                            ? UiTheme.Cyan
+                            : new Color(20, 40, 70);
+                Fill(context, new Rectangle(mesh.X + col * (mesh.Width / 14), mesh.Y + row * (mesh.Height / 10), mesh.Width / 14 - 1, mesh.Height / 10 - 1), c * 0.85f);
+            }
+        }
+
+        var legendY = mesh.Bottom + 10;
+        Text(context, "LOW", new Vector2(bounds.X + 16, legendY), UiTheme.Cyan, UiType.Caption);
+        Text(context, "CRIT", new Vector2(bounds.Right - 70, legendY), UiTheme.Red, UiType.Caption);
+        Fill(context, new Rectangle(bounds.X + 50, legendY + 6, bounds.Width - 130, 6), UiTheme.Cyan);
+        Fill(context, new Rectangle(bounds.X + 50 + (bounds.Width - 130) / 2, legendY + 6, (bounds.Width - 130) / 4, 6), UiTheme.Orange);
+        Fill(context, new Rectangle(bounds.Right - 80 - 40, legendY + 6, 40, 6), UiTheme.Red);
+
+        var graph = new Rectangle(bounds.X + 16, legendY + 28, bounds.Width - 32, 70);
+        Border(context, graph, UiTheme.CyanSoft);
+        var prev = graph.Bottom - 10;
+        for (var x = 0; x < graph.Width; x += 4) {
+            var y = graph.Bottom - 8 - (int)(28 + 18 * MathF.Sin(x * 0.04f + t * 0.6f) + 8 * MathF.Sin(x * 0.11f));
+            Fill(context, new Rectangle(graph.X + x, Math.Min(prev, y), 3, Math.Abs(prev - y) + 2), UiTheme.Orange);
+            prev = y;
+        }
+
+        Text(context, "ACTIVITY TREND (10 DAYS)", new Vector2(graph.X, graph.Bottom + 4), UiTheme.TextMuted, UiType.Caption);
+    }
+
+    public static void AnomalyList(UiContext context, Rectangle bounds) {
+        Panel(context, bounds, UiTheme.PanelSolid, UiTheme.CyanSoft);
+        Text(context, "ANOMALIES / CRISIS MANAGEMENT", new Vector2(bounds.X + 12, bounds.Y + 10), UiTheme.CyanSoft, UiType.Caption);
+        string[] rows = [
+            "SEARCH AND RESCUE          [ ACTIVE ]",
+            "EVACUATION CORRIDORS       [ STANDBY ]",
+            "CIVILIAN CASUALTIES        [ 1284 ]",
+            "UNKNOWN CONTACTS           [ 14 ]",
+            "ALERT LEVEL ACTIVE         [ CRISIS ]",
+            "ARMED FORCES READINESS     [ DEFCON 1 ]"
+        ];
+        for (var i = 0; i < rows.Length; i++) {
+            var color = i >= 4 ? UiTheme.Red : UiTheme.CyanSoft;
+            Text(context, rows[i], new Vector2(bounds.X + 16, bounds.Y + 40 + i * UiTypeface.LineBox(UiType.Small)), color, UiType.Small);
+        }
+    }
+
+    public static void CubeMark(UiContext context, Rectangle bounds, Color color) {
+        Border(context, bounds, color, 2);
+        Fill(context, new Rectangle(bounds.X + 4, bounds.Y + 4, bounds.Width / 2, bounds.Height / 2), color * 0.5f);
+        Border(context, new Rectangle(bounds.X + bounds.Width / 3, bounds.Y - 3, bounds.Width / 2, bounds.Height / 2), color);
+    }
+
+    private static void IslandBlob(UiContext context, int ox, int oy, float pulse) {
+        var land = new Color(40, 90, 70);
+        var heat = Color.Lerp(UiTheme.Orange, UiTheme.Red, 0.5f + 0.5f * MathF.Sin(pulse));
+        Fill(context, new Rectangle(ox + 40, oy + 40, 160, 280), land);
+        Fill(context, new Rectangle(ox + 20, oy + 120, 60, 140), land);
+        Fill(context, new Rectangle(ox + 160, oy + 80, 70, 160), land);
+        Fill(context, new Rectangle(ox + 80, oy + 20, 80, 60), land);
+        Fill(context, new Rectangle(ox + 90, oy + 100, 50, 50), heat);
+        Fill(context, new Rectangle(ox + 100, oy + 148, 18, 90), heat);
+    }
+
+    private static void Circle(UiContext context, int cx, int cy, int r, Color color) {
+        for (var y = -r; y <= r; y++) {
+            var w = (int)MathF.Sqrt(Math.Max(0, r * r - y * y));
+            Fill(context, new Rectangle(cx - w, cy + y, 1, 1), color);
+            Fill(context, new Rectangle(cx + w, cy + y, 1, 1), color);
+        }
+    }
+
+    private static void Ellipse(UiContext context, int cx, int cy, int rx, int ry, Color color) {
+        for (var a = 0; a < 64; a++) {
+            var t = a / 64f * MathF.PI * 2f;
+            var x = (int)(cx + MathF.Cos(t) * rx);
+            var y = (int)(cy + MathF.Sin(t) * ry);
+            Fill(context, new Rectangle(x, y, 1, 1), color);
+        }
+    }
+}

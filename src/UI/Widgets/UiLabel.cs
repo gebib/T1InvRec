@@ -7,7 +7,7 @@ public sealed class UiLabel : UiElement {
     public Vector2 Position { get; set; }
     public string Text { get; set; } = string.Empty;
     public Color Color { get; set; } = Color.White;
-    public float Scale { get; set; } = 1f;
+    public float Scale { get; set; } = UiType.Label;
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
     }
@@ -17,6 +17,6 @@ public sealed class UiLabel : UiElement {
             return;
         }
 
-        SpriteFontText.Draw(context.SpriteBatch, context.Font, Text, Position, Color, Scale);
+        UiDraw.Text(context, Text, Position, Color, Scale);
     }
 }

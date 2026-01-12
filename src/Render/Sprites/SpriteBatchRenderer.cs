@@ -1,8 +1,7 @@
 namespace T1InvRec.Render.Sprites;
 
 /// <summary>
-///     Draws units and buildings from SimSnapshot.
+///     Legacy SpriteBatch unit path. Gameplay units use <see cref="T1InvRec.Render.Instancing.InstancedUnitRenderer"/> instead.
 /// </summary>
 public sealed class SpriteBatchRenderer {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
 }

@@ -11,7 +11,7 @@ public static class GameBootstrap {
     /// </summary>
     public static void Run(string[] args) {
         _ = args;
-        using var game = new Game1();
+        using var game = new Game1(ClientLaunchOptions.Parse(args));
         game.Run();
     }
 }

@@ -78,6 +78,22 @@ public sealed class BackendApiClient : IDisposable {
         }
     }
 
+    public async Task<JsonElement?> PutJsonAsync(string relativeUrl, object body, CancellationToken cancellationToken = default) {
+        try {
+            using var response = await _http.PutAsJsonAsync(relativeUrl.TrimStart('/'), body, JsonOptions, cancellationToken)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) {
+                LastError = $"HTTP {(int)response.StatusCode} {relativeUrl}";
+                return null;
+            }
+
+            return await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) {
+            LastError = ex.GetBaseException().Message;
+            return null;
+        }
+    }
+
     public async Task<JsonElement?> PostJsonAsync(string relativeUrl, object body, CancellationToken cancellationToken = default) {
         try {
             using var response = await _http.PostAsJsonAsync(relativeUrl.TrimStart('/'), body, JsonOptions, cancellationToken)

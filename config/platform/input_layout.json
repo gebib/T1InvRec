@@ -16,14 +16,29 @@
         "Menu",
         "Gameplay",
         "Pause",
-        "Terminal"
+        "Terminal",
+        "Text"
       ]
     },
     {
       "action": "ToggleTerminal",
-      "key": "T",
+      "key": "OemTilde",
       "mouse": "",
-      "ctrl": true,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Always"
+      ]
+    },
+    {
+      "action": "ToggleTerminal",
+      "key": "OemTilde",
+      "mouse": "",
+      "ctrl": false,
       "shift": true,
       "alt": false,
       "hold": false,
@@ -31,6 +46,49 @@
       "slot": 0,
       "contexts": [
         "Always"
+      ]
+    },
+    {
+      "action": "ToggleTerminal",
+      "key": "OemTilde",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Always"
+      ]
+    },
+    {
+      "action": "ToggleTerminal",
+      "key": "T",
+      "mouse": "",
+      "ctrl": true,
+      "shift": false,
+      "alt": true,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Always"
+      ]
+    },
+    {
+      "action": "MenuScroll",
+      "key": "",
+      "mouse": "Wheel",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Menu",
+        "Pause"
       ]
     },
     {

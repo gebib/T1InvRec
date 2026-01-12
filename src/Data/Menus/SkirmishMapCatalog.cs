@@ -1,0 +1,89 @@
+using T1InvRec.Data.Definitions;
+using T1InvRec.Data.Loading;
+
+namespace T1InvRec.Data.Menus;
+
+/// <summary>
+///     Prototype skirmish / custom maps. Ids are <c>Sk_NvN_name</c> so player count is obvious.
+///     All reuse Hilo Bay terrain so the hashed data pack does not change.
+/// </summary>
+public sealed class SkirmishMapInfo {
+    public required string Id { get; init; }
+    public required string TerrainMapId { get; init; }
+    public required int Versus { get; init; }
+    public int PlayerSlots => Versus * 2;
+    public int Width { get; init; } = 64;
+    public int Height { get; init; } = 64;
+    public string Biome { get; init; } = "coast";
+    public string DisplayName => Id;
+}
+
+public static class SkirmishMapCatalog {
+    public const string TerrainId = "hilo_bay";
+    public const string DefaultId = "Sk_4v4_atoll";
+
+    public static IReadOnlyList<SkirmishMapInfo> All(DataPack? pack = null) {
+        MapDef? terrain = null;
+        pack?.Registry.Maps.TryGetValue(TerrainId, out terrain);
+        var width = terrain?.Width ?? 64;
+        var height = terrain?.Height ?? 64;
+        var biome = string.IsNullOrWhiteSpace(terrain?.Biome) ? "coast" : terrain!.Biome;
+        return [
+            Map("Sk_1v1_hilo", 1, width, height, biome),
+            Map("Sk_1v1_dunes", 1, width, height, biome),
+            Map("Sk_2v2_ridge", 2, width, height, biome),
+            Map("Sk_2v2_harbor", 2, width, height, biome),
+            Map("Sk_3v3_delta", 3, width, height, biome),
+            Map("Sk_3v3_basin", 3, width, height, biome),
+            Map("Sk_4v4_atoll", 4, width, height, biome),
+            Map("Sk_4v4_isthmus", 4, width, height, biome)
+        ];
+    }
+
+    public static SkirmishMapInfo Default(DataPack? pack = null) {
+        return Find(DefaultId, pack);
+    }
+
+    public static SkirmishMapInfo Find(string mapId, DataPack? pack = null) {
+        var all = All(pack);
+        return all.FirstOrDefault(m => string.Equals(m.Id, mapId, StringComparison.OrdinalIgnoreCase))
+               ?? all.First(m => m.Id == DefaultId);
+    }
+
+    public static int PlayerSlotsFor(string mapId) {
+        var versus = VersusFromId(mapId);
+        return versus * 2;
+    }
+
+    public static int VersusFromId(string mapId) {
+        if (string.IsNullOrWhiteSpace(mapId)) {
+            return 4;
+        }
+
+        for (var n = 1; n <= 4; n++) {
+            var token = n + "v" + n;
+            if (mapId.Contains(token, StringComparison.OrdinalIgnoreCase)) {
+                return n;
+            }
+        }
+
+        return 4;
+    }
+
+    public static void Apply(MatchSetup setup, SkirmishMapInfo map) {
+        setup.MapId = map.Id;
+        setup.ResizeSlots(map.PlayerSlots);
+        MatchSlotRules.Repair(setup);
+    }
+
+    private static SkirmishMapInfo Map(string id, int versus, int width, int height, string biome) {
+        return new SkirmishMapInfo {
+            Id = id,
+            TerrainMapId = TerrainId,
+            Versus = versus,
+            Width = width,
+            Height = height,
+            Biome = biome
+        };
+    }
+}

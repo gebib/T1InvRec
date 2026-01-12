@@ -31,7 +31,7 @@ export const PHASE_PT00: Phase = {
     "Read and agree the contract before any prototype code. This web app is the only Prototype 1 roadmap. GDD a5 is full production — do not use it as the daily order. Tick Read/Confirm rows after you absorb them. Do-this rows are the few actions this freeze actually needs.",
   exitCriteria: [
     "You agree the tables in this phase are the prototype contract.",
-    "Daily work is on pt1_Patch unless the change is truly a minor or a major.",
+    "Daily game work is on a3_patch_and_feature; merge toward a2_minor / a1_major by version kind.",
     "Nothing later expands catalog (extra missions, factions, languages) without updating this freeze first.",
   ],
   subphases: [
@@ -48,9 +48,9 @@ export const PHASE_PT00: Phase = {
         ),
         read(
           "pt00-c2",
-          "Three lanes: daily pt1_Patch; pt1_Minor for new playable capability; pt1_Major for Sim/API/protocol breaks.",
+          "Game lanes: a3_patch_and_feature daily; merge toward a2_minor / a1_major. Tools a5/a6/a7 never merge into the game.",
           C,
-          "Frozen major / minor / patch stay boilerplate snapshots. Do not merge prototype history back until Prototype 1 is accepted. Inside the prototype, the same kind of change still maps to patch / minor / major.",
+          "a1/a2 currently hold the boilerplate squash until features merge up. Inside the game project, the same kind of change still maps to patch / minor / major versioning.",
         ),
         read(
           "pt00-c3",
@@ -75,10 +75,12 @@ export const PHASE_PT00: Phase = {
         intro:
           "Studio HTTP is tools_and_docs/T1_Infrastructure (same git, not the game, not in T1InvRec.sln). Steam stays in src/Platform (DevAccount now). The client must not care whether the host is local or production.",
         ascii: [
-          "  major / minor / patch     frozen boilerplate snapshots",
-          "  major ──► pt1_Major       (Sim / API / protocol breaks)",
-          "       └──► pt1_Minor       (new playable capabilities)",
-          "       └──► pt1_Patch       ◄── YOU ARE HERE (default lane)",
+          "  a1_major / a2_minor            game merge targets (boilerplate until features merge up)",
+          "  a3_patch_and_feature          ◄── YOU ARE HERE (daily game work)",
+          "  a5_tool_pt1_guide             this web app (never merges into the game)",
+          "  a6_tool_backend_services      T1_Infrastructure (never merges into the game)",
+          "  a7_docs                       GDD / docs (never merges into the game)",
+          "  a8_temp_test                  experiments / old skirmish demo",
           "",
           "  tools_and_docs/",
           "    docs/                 GDD a0–a5, ADRs, overview",
@@ -247,9 +249,9 @@ export const PHASE_PT00: Phase = {
         ),
         todo(
           "pt00-s1",
-          "Confirm git branch is pt1_Patch.",
+          "Confirm git branch is a3_patch_and_feature.",
           C,
-          "In a terminal: git branch. Frozen major/minor/patch stay snapshots. Daily implementation stays here.",
+          "In a terminal: git branch. Daily game work stays on a3_patch_and_feature. Merge toward a2_minor / a1_major when the change is that kind of version.",
         ),
         todo(
           "pt00-s2",
@@ -277,13 +279,13 @@ export const PHASE_PT00: Phase = {
 export const PHASE_PT01: Phase = {
   id: "pt01",
   num: "PT-01",
-  title: "Foundation on pt1_Patch",
+  title: "Foundation on a3_patch_and_feature",
   emoji: "🏗️",
   accent: "#7dcfff",
   summary:
     "Forked from major (clean boilerplate, not the patch skirmish demo). Verify the foundation. Do not rebuild it. Studio HTTP is tools_and_docs/T1_Infrastructure.",
   exitCriteria: [
-    "Solution builds on pt1_Patch from Rider (or build T1InvRec.sln).",
+    "Solution builds on a3_patch_and_feature from Rider (or build T1InvRec.sln).",
     "Game reads studio URL from backend.json and talks to T1_Infrastructure (or reports unreachable).",
     "No Backend.Host in the game solution. No dependency on the frozen patch skirmish demo.",
   ],
@@ -291,7 +293,7 @@ export const PHASE_PT01: Phase = {
     sub("pt01-branch", "🌿", "Branch hygiene", [
       confirm(
         "pt01-b1",
-        "HEAD is pt1_Patch (forked from major, not from patch).",
+        "HEAD is a3_patch_and_feature (game lane, not a8_temp_test).",
         C,
         "Already true after the kickoff squash. Tick after you run git branch and see * pt1_Patch.",
       ),

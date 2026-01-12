@@ -6,12 +6,14 @@ namespace T1InvRec.Tests.Data;
 public sealed class MenuStringCoverageTests {
     private static readonly string[] RequiredKeys = [
         "ui.menu.campaigns",
+        "ui.menu.single_player",
         "ui.menu.skirmish",
         "ui.menu.multiplayer",
         "ui.menu.options",
         "ui.menu.credits",
         "ui.menu.intel",
         "ui.menu.quit",
+        "ui.menu.profile",
         "ui.mp.quick",
         "ui.mp.custom",
         "ui.mp.lan",
@@ -24,10 +26,13 @@ public sealed class MenuStringCoverageTests {
         "ui.hud.geo",
         "ui.hud.power",
         "ui.hud.pause",
+        "ui.pause.exit_menu",
         "ui.loading.default",
         "ui.terminal.title",
         "mission.naaf.m01.title",
-        "mission.ufo.m02.briefing"
+        "ui.options.tab.menu",
+        "ui.skirmish.difficulty.extinction_event",
+        "ui.skirmish.slot_you",
     ];
 
     [Fact]

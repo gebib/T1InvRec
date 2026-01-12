@@ -9,7 +9,7 @@ tools_and_docs/
 ├── README.md
 ├── docs/               GDD, overview, architecture, ADRs, localization
 ├── Pipeline/           asset import, packing, publishing/update helpers  (.NET)
-├── T1_Infrastructure/  simulated studio HTTP + SQLite  (Python)
+├── T1_Infrastructure/  simulated studio HTTP + SQLite + JavaFX admin  (Java)
 ├── Pt1_guide/          Prototype 1 interactive roadmap  (Vite / React)
 ├── fontbm/             bitmap-font CLI binaries
 └── tmp/                scratch scripts (gitignored except README.md)
@@ -24,7 +24,7 @@ Open **`T1InvRec.sln`** for the game (`App`). Shared run configurations (`.run/`
 | Run config | What it starts |
 |------------|----------------|
 | **App** | The game (Rider creates this from `src/App`) |
-| **T1_Infrastructure** | Python studio HTTP (`python run.py` — no UI) |
+| **T1_Infrastructure** | Java studio HTTP + DevAccount + admin GUI  |
 | **Pt1_guide** | Vite dev server  |
 | **Pipeline** | `dotnet build` of the pipeline |
 
@@ -32,7 +32,7 @@ To work on a tool **alone** (File → Open that folder / its `.sln`):
 
 | Tool | Open in Rider | Run |
 |------|----------------|-----|
-| **T1_Infrastructure** | this folder (`pyproject.toml`) | `python run.py` |
+| **T1_Infrastructure** | this folder (`pom.xml`) |  |
 | **Pipeline** | `Pipeline.sln` |  or build the project |
 | **Pt1_guide** | this folder (`package.json`) |  or `npm run dev` |
 

@@ -19,13 +19,29 @@ public sealed class InputLayoutTests {
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectType && b.Key == "T" && b.Taps == 1);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectTypeAll && b.Key == "T" && b.Taps == 2);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectAllMap && b.Key == "P" && b.Taps == 2);
-        Assert.Contains(layout.Bindings, b => b.Action == InputAction.PauseOrBack && b.Key == "Escape");
-        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "T" && b.Ctrl && b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.PauseOrBack && b.Key == "Escape" && b.Contexts.Contains(InputContext.Text));
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "OemTilde" && !b.Ctrl && !b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "OemTilde" && b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "T" && b.Ctrl && b.Alt);
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "T" && b.Ctrl && b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Contexts.Contains(InputContext.Always));
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Pan && b.Mouse == "Right" && b.Hold);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.AttackMove && b.Mouse == "Left" && b.Ctrl && b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ControlGroupAssign && b.Ctrl && b.Slot == 1);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.CameraBookmark && b.Ctrl && b.Slot == 12);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Ally && b.Key == "A");
+    }
+
+    [Fact]
+    public void EnsurePauseOrBackText_AddsTypingContext() {
+        var layout = new InputLayout();
+        layout.Bindings.Add(new InputBinding {
+            Action = InputAction.PauseOrBack,
+            Key = "Escape",
+            Contexts = [InputContext.Gameplay]
+        });
+        InputLayoutStore.EnsurePauseOrBackText(layout);
+        Assert.Contains(layout.Bindings[0].Contexts, c => c == InputContext.Text);
     }
 
     [Fact]

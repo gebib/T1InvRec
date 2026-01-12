@@ -20,6 +20,8 @@ public sealed class InputContextStack {
 
     public bool TerminalOpen => _stack.Contains(InputContext.Terminal);
 
+    public bool TextOpen => _stack.Contains(InputContext.Text);
+
     public bool PauseOpen => _stack.Contains(InputContext.Pause);
 
     public IReadOnlyList<InputContext> Snapshot => _stack.ToArray();

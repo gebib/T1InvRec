@@ -24,8 +24,10 @@ Client/
 
 **Why it exists:** MonoGame *must* live in one place. Keeping it here protects `Sim` from graphics APIs.
 
+**Menus:** `UiRuntimeBootstrap` + `MenuHost` draw the screenshot chrome (Single Player / Multiplayer / Editor / Quit). Two game windows on one PC: start `tools_and_docs/T1_Infrastructure/run.cmd`, then launch `T1InvRec.App` twice (optional `--steam-id=76561198000000001` to pin a DevAccount persona). The **Editor** button still switches `ClientViewMode`. **Quit** is confirmation then process exit. Esc is always Back, never quit. Pause overlay (Resume / Options / Save / Load / Surrender / Exit to menu) sits on gameplay.
+
 **Display:** the OS window launches at **1920×1080** and may grow or go fullscreen, but cannot shrink below that (`DisplayPolicy` + SDL minimum). Menus, loading, pause, and the debug terminal live in a **centered 1920×1080 frame** that does not upscale — extra window space is empty margin. Click hit-testing uses the same `LetterboxMath` as drawing.
 
-**Debug terminal:** `Ctrl+Shift+T` opens a typed overlay (Source Code Pro 18px / line height 1) on the bottom-center of the 1920×1080 frame — 90% width, nearly full height, wheel / PgUp / PgDn to scroll. Commands are registered on `DebugCommandRegistry` — not a switch in `Game1`. `quit` closes the overlay, never the process. Esc still closes via PT-03 `PauseOrBack`.
+**Debug terminal:** `Ctrl+Shift+T` opens a typed overlay (Source Code Pro 18px / line height 1) on the bottom-center of the 1920×1080 frame — 90% width, nearly full height, wheel / PgUp / PgDn to scroll. Commands are registered on `DebugCommandRegistry` — not a switch in `Game1`. `quit` closes the overlay, never the process. `credits` opens the credits screen. Esc still closes via PT-03 `PauseOrBack`.
 
 **Does not belong here:** simulation rules, JSON definitions, GDD docs.

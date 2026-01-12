@@ -8,5 +8,6 @@ public enum InputContext {
     Gameplay,
     Pause,
     Terminal,
+    Text,
     Always
 }

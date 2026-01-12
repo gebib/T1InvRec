@@ -1,6 +1,5 @@
 namespace T1InvRec.UI.Menus;
 
-/// <summary>CreditsController</summary>
+/// <summary>Credits scroll is <c>CreditsScreen</c>. Open with the menu icon or debug <c>credits</c>.</summary>
 public sealed class CreditsController {
-    // TODO: Implement per GDD and tools_and_docs/docs/gdd/GddMD/a3_GameArchitecture.md.
 }
