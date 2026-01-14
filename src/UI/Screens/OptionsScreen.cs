@@ -23,6 +23,8 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiSlider _sfx = new();
     private readonly UiSlider _voice = new();
     private readonly UiCycleField _fog = new();
+    private readonly UiCheckbox _invertScrollV = new();
+    private readonly UiCheckbox _invertScrollH = new();
     private readonly UiButton _resetAll = new();
     private readonly UiButton _saveBinds = new();
     private readonly UiButton _exportBinds = new();
@@ -32,6 +34,7 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiButton _confirmNo = new();
     private readonly UiFocusList _focus = new();
     private readonly UiHotspot[] _bindSpots = Enumerable.Range(0, 16).Select(_ => new UiHotspot()).ToArray();
+    private readonly UiHotspot _menuListSpot = new();
     public event Action? Closed;
     private int _tab;
     private int _bindScroll;
@@ -58,6 +61,8 @@ public sealed class OptionsScreen : UiScreen {
         _music.Bounds = new Rectangle(1000, 350, 700, 50);
         _sfx.Bounds = new Rectangle(1000, 420, 700, 50);
         _voice.Bounds = new Rectangle(1000, 490, 700, 50);
+        _invertScrollV.Bounds = new Rectangle(80, 300, 800, 40);
+        _invertScrollH.Bounds = new Rectangle(80, 350, 800, 40);
         _saveBinds.Bounds = new Rectangle(80, 900, 200, 40);
         _exportBinds.Bounds = new Rectangle(300, 900, 200, 40);
         _loadBinds.Bounds = new Rectangle(520, 900, 200, 40);
@@ -74,6 +79,8 @@ public sealed class OptionsScreen : UiScreen {
         _music.Value = _host.Prefs.MusicVolume;
         _sfx.Value = _host.Prefs.SfxVolume;
         _voice.Value = _host.Prefs.VoiceVolume;
+        _invertScrollV.Checked = _host.Prefs.InvertScrollVertical;
+        _invertScrollH.Checked = _host.Prefs.InvertScrollHorizontal;
         if (!_wired) {
             _back.Clicked += Close;
             _general.Clicked += () => { _tab = 0; _bindScroll = 0; _captureIndex = -1; };
@@ -96,6 +103,8 @@ public sealed class OptionsScreen : UiScreen {
             _music.Changed += v => _host.Prefs.MusicVolume = v;
             _sfx.Changed += v => _host.Prefs.SfxVolume = v;
             _voice.Changed += v => _host.Prefs.VoiceVolume = v;
+            _invertScrollV.Changed += v => _host.Prefs.InvertScrollVertical = v;
+            _invertScrollH.Changed += v => _host.Prefs.InvertScrollHorizontal = v;
             _wired = true;
         }
     }
@@ -143,22 +152,85 @@ public sealed class OptionsScreen : UiScreen {
         }
 
         var targets = new List<IUiFocusTarget> { _general, _game, _controls, _menu, _back };
+        _menuListSpot.Visible = false;
         if (_tab == 0) {
             targets.AddRange([_resolution, _display, _fog, _master, _music, _sfx, _voice, _resetAll]);
+        } else if (_tab == 1) {
+            targets.AddRange([_invertScrollV, _invertScrollH]);
         } else if (_tab == 2) {
             targets.AddRange([_saveBinds, _exportBinds, _loadBinds, _resetBinds]);
             var count = UniqueActions().Count;
+            var focusedVisible = -1;
+            for (var i = 0; i < _bindSpots.Length; i++) {
+                if (_bindSpots[i].Focused) {
+                    focusedVisible = i;
+                }
+            }
+
+            var steps = UiNav.VerticalSteps(input, previousInput);
+            var stayInList = UiNav.TryStepVisible(
+                focusedVisible,
+                _bindScroll,
+                _bindSpots.Length,
+                count,
+                steps,
+                out var nextIndex,
+                out var nextScroll);
+            if (stayInList) {
+                _bindScroll = nextScroll;
+            }
+
             for (var i = 0; i < _bindSpots.Length; i++) {
                 var index = i + _bindScroll;
                 _bindSpots[i].Bounds = BindRow(i);
+                _bindSpots[i].WheelScope = _bindSpots;
                 _bindSpots[i].Visible = index < count;
+                _bindSpots[i].CaptureVerticalArrows = stayInList;
                 if (_bindSpots[i].Visible) {
                     targets.Add(_bindSpots[i]);
                 }
             }
+
+            _focus.Set(_host, [.. targets]);
+            if (stayInList) {
+                var vis = nextIndex - _bindScroll;
+                if (vis >= 0 && vis < _bindSpots.Length) {
+                    _focus.Focus(_bindSpots[vis]);
+                }
+            }
+        } else if (_tab == 3) {
+            var rows = ConventionRows();
+            var max = Math.Max(0, rows.Count - 16);
+            _menuListSpot.Bounds = new Rectangle(
+                BindRow(0).X,
+                BindRow(0).Y,
+                BindRow(0).Width,
+                BindRow(15).Bottom - BindRow(0).Y);
+            _menuListSpot.WheelScope = _menuListSpot;
+            _menuListSpot.Visible = true;
+            var steps = UiNav.VerticalSteps(input, previousInput);
+            var stayInList = false;
+            if (_menuListSpot.Focused && steps != 0) {
+                var pages = max + 1;
+                var next = UiNav.WrapIndex(_bindScroll, pages, steps);
+                if (next != _bindScroll) {
+                    _bindScroll = next;
+                    stayInList = true;
+                }
+            }
+
+            _menuListSpot.CaptureVerticalArrows = stayInList;
+            targets.Add(_menuListSpot);
+            _focus.Set(_host, [.. targets]);
+            if (stayInList) {
+                _focus.Focus(_menuListSpot);
+            }
         }
 
-        _focus.Set(_host, [.. targets]);
+        if (_tab != 2 && _tab != 3) {
+            _focus.Set(_host, [.. targets]);
+        }
+
         _focus.Update(input, previousInput);
 
         foreach (var button in new[] { _general, _game, _controls, _menu, _back }) {
@@ -174,19 +246,16 @@ public sealed class OptionsScreen : UiScreen {
             _sfx.Update(context, input, previousInput);
             _voice.Update(context, input, previousInput);
             _resetAll.Update(context, input, previousInput);
+        } else if (_tab == 1) {
+            _invertScrollV.Label = _host.T("ui.options.invert_scroll_vertical");
+            _invertScrollH.Label = _host.T("ui.options.invert_scroll_horizontal");
+            _invertScrollV.Update(context, input, previousInput);
+            _invertScrollH.Update(context, input, previousInput);
         } else if (_tab == 2) {
-            if (input.WheelDelta != 0) {
-                var max = Math.Max(0, UniqueActions().Count - 16);
-                _bindScroll = Math.Clamp(_bindScroll - Math.Sign(input.WheelDelta), 0, max);
-            }
-
             _saveBinds.Update(context, input, previousInput);
             _exportBinds.Update(context, input, previousInput);
             _loadBinds.Update(context, input, previousInput);
             _resetBinds.Update(context, input, previousInput);
-        } else if (_tab == 3 && input.WheelDelta != 0) {
-            var max = Math.Max(0, ConventionRows().Count - 16);
-            _bindScroll = Math.Clamp(_bindScroll - Math.Sign(input.WheelDelta), 0, max);
         }
     }
 
@@ -210,8 +279,11 @@ public sealed class OptionsScreen : UiScreen {
             _resetAll.Draw(context);
         } else if (_tab == 1) {
             UiDraw.Text(context, _host.T("ui.options.tab.game"), new Vector2(80, 250), UiTheme.Orange, UiType.Callout);
-            UiDraw.Text(context, _host.T("ui.options.fog") + ": " + _fog.Value, new Vector2(80, 300), UiTheme.Text, UiType.Body);
-            UiDraw.Text(context, _host.T("ui.options.game_hint"), new Vector2(80, 340), UiTheme.TextMuted, UiType.Body);
+            _invertScrollV.Draw(context);
+            _invertScrollH.Draw(context);
+            UiDraw.Text(context, _host.T("ui.options.invert_scroll_hint"), new Vector2(80, 410), UiTheme.TextMuted, UiType.Body);
+            UiDraw.Text(context, _host.T("ui.options.fog") + ": " + _fog.Value, new Vector2(80, 460), UiTheme.Text, UiType.Body);
+            UiDraw.Text(context, _host.T("ui.options.game_hint"), new Vector2(80, 500), UiTheme.TextMuted, UiType.Body);
         } else if (_tab == 2) {
             DrawBindRows(context, UniqueActions().Select(a => (a.ToString(), Chord(FirstBinding(a)))).ToList());
         } else {
@@ -255,6 +327,8 @@ public sealed class OptionsScreen : UiScreen {
         _host.Prefs.MusicVolume = _music.Value;
         _host.Prefs.SfxVolume = _sfx.Value;
         _host.Prefs.VoiceVolume = _voice.Value;
+        _host.Prefs.InvertScrollVertical = _invertScrollV.Checked;
+        _host.Prefs.InvertScrollHorizontal = _invertScrollH.Checked;
     }
 
     private void ResetAll() {

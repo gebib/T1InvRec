@@ -10,7 +10,11 @@ public static class MenuLayout {
     }
 
     public static Rectangle MainButtons(int index) {
-        return new Rectangle(700, 620 + index * (UiTheme.ButtonHeight + UiTheme.ButtonGap), 520, UiTheme.ButtonHeight);
+        var width = UiTheme.AtlasButtonWidth;
+        var height = UiTheme.AtlasButtonHeight;
+        var x = (UiContext.DesignWidth - width) / 2;
+        var y = 620 + index * (height + UiTheme.ButtonGap);
+        return new Rectangle(x, y, width, height);
     }
 
     public static int FooterButtonY(int height = 48) {

@@ -29,7 +29,7 @@ public sealed class UiEmblem : IUiFocusTarget {
     }
 
     public bool Activated(UiInputSnapshot input, UiInputSnapshot previous) {
-        return Clicked(input, previous) || Focused && input.ConfirmPressed(previous);
+        return Clicked(input, previous) || Focused && input.ActivatePressed(previous);
     }
 
     public void Draw(UiContext context) {

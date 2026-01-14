@@ -1,5 +1,8 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.Localization;
+using T1InvRec.Tests;
 using T1InvRec.UI.Core;
+using T1InvRec.UI.Menus;
 
 namespace T1InvRec.Tests.UI;
 
@@ -17,6 +20,20 @@ public sealed class UiEngineTests {
         var state = UiControlTint.Resolve(locked: true, disabled: false, pressed: false, hover: true);
         Assert.Equal(UiControlState.Locked, state);
         Assert.Equal(UiControlTint.Locked, UiControlTint.For(state));
+    }
+
+    [Fact]
+    public void ControlTint_FocusCountsAsHover() {
+        var state = UiControlTint.Resolve(locked: false, disabled: false, pressed: false, hover: false, focused: true);
+        Assert.Equal(UiControlState.Hover, state);
+        Assert.Equal("hover", UiMenuFrame.ButtonFrameName(state));
+    }
+
+    [Fact]
+    public void ControlTint_PressedWinsOverFocus() {
+        var state = UiControlTint.Resolve(locked: false, disabled: false, pressed: true, hover: false, focused: true);
+        Assert.Equal(UiControlState.Active, state);
+        Assert.Equal("pressed", UiMenuFrame.ButtonFrameName(state));
     }
 
     [Fact]
@@ -65,6 +82,16 @@ public sealed class UiEngineTests {
         Assert.Equal(28, UiTypeface.PixelSize(UiType.Title));
         Assert.Equal(14, UiTypeface.PixelSize(0.1f));
         Assert.Equal(72, UiTypeface.PixelSize(10f));
+        Assert.Equal(30, UiTypeface.PixelSize(UiType.Label, UiType.Cyrillic.SizeEm));
+        Assert.Equal(28, UiTypeface.PixelSize(UiType.Label, UiType.Cjk.SizeEm));
+        Assert.Equal(1f, UiTypeface.ScriptSize("Single Player"));
+        Assert.Equal(UiType.Cyrillic.SizeEm, UiTypeface.ScriptSize("Одиночная игра"));
+        Assert.Equal(UiType.Cjk.SizeEm, UiTypeface.ScriptSize("单人游戏"));
+        Assert.Equal(UiType.Cyrillic.TrackingEm, UiTypeface.Tune("Русский").TrackingEm);
+        Assert.Equal(UiType.Cjk.TrackingEm, UiTypeface.Tune("简体中文").TrackingEm);
+        Assert.Equal(UiType.Cyrillic.LineHeightEm, UiTypeface.Tune("Русский").LineHeightEm);
+        Assert.Equal(UiType.Cjk.LineHeightEm, UiTypeface.Tune("简体中文").LineHeightEm);
+        Assert.Equal(UiType.TrackingEm, UiTypeface.Tune("Single Player").TrackingEm);
     }
 
     [Fact]
@@ -75,6 +102,14 @@ public sealed class UiEngineTests {
         Assert.Equal(UiType.SampleSize * UiType.TrackingEm, UiTypeface.TrackingPixels(UiType.Caption), 3);
         Assert.Equal(UiTypeface.PixelSize(1f) * UiType.TrackingEm, UiTypeface.TrackingPixels(1f), 3);
         Assert.Equal(UiTypeface.PixelSize(1f) * UiType.LineHeightEm, UiTypeface.LineBox(1f), 3);
+        Assert.Equal(
+            UiTypeface.PixelSize(UiType.Label, UiType.Cyrillic.SizeEm) * UiType.Cyrillic.TrackingEm,
+            UiTypeface.TrackingPixels(UiType.Label, "Одиночная игра"),
+            3);
+        Assert.Equal(
+            UiTypeface.PixelSize(UiType.Label, UiType.Cjk.SizeEm) * UiType.Cjk.LineHeightEm,
+            UiTypeface.LineBox(UiType.Label, "单人游戏"),
+            3);
     }
 
     [Fact]
@@ -86,5 +121,100 @@ public sealed class UiEngineTests {
         var gaps = sample.Length - 1;
         Assert.True(spaced > tight);
         Assert.Equal(tight + gaps * UiTypeface.TrackingPixels(UiType.Caption), spaced, 1);
+    }
+
+    [Fact]
+    public void Typeface_FallbackFonts_AreShippedNextToOrbitron() {
+        var root = TestPaths.ContentRoot;
+        Assert.True(File.Exists(Path.Combine(root, "Fonts", "Orbitron", "Orbitron-Bold.ttf")));
+        foreach (var relative in UiTypeface.FallbackRelativePaths) {
+            var path = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
+            Assert.True(File.Exists(path), path);
+        }
+    }
+
+    [Fact]
+    public void Typeface_Measure_CyrillicAndSimplifiedChinese_AreNotEmpty() {
+        using var face = UiTypeface.Load();
+        var latin = face.Measure("Single Player", UiType.Label).X;
+        var russian = face.Measure("Одиночная игра", UiType.Label).X;
+        var chinese = face.Measure("单人游戏", UiType.Label).X;
+        var japanese = face.Measure("シングルプレイヤー", UiType.Label).X;
+        var korean = face.Measure("싱글 플레이", UiType.Label).X;
+        var polish = face.Measure("Gra jednoosobowa", UiType.Label).X;
+        var ukrainian = face.Measure("Одиночна гра", UiType.Label).X;
+        Assert.True(latin > 40, $"latin {latin}");
+        Assert.True(russian > 40, $"russian {russian}");
+        Assert.True(chinese > 40, $"chinese {chinese}");
+        Assert.True(japanese > 40, $"japanese {japanese}");
+        Assert.True(korean > 40, $"korean {korean}");
+        Assert.True(polish > 40, $"polish {polish}");
+        Assert.True(ukrainian > 40, $"ukrainian {ukrainian}");
+        Assert.True(face.Measure("Русский", UiType.Caption).X > 20);
+        Assert.True(face.Measure("简体中文", UiType.Caption).X > 20);
+        var jp = face.Measure("こんにちは", UiType.Caption).X;
+        var kr = face.Measure("한글", UiType.Caption).X;
+        var ar = face.Measure("مرحبا", UiType.Caption).X;
+        var am = face.Measure("ሰላም", UiType.Caption).X;
+        Assert.True(jp > 20, $"jp {jp}");
+        Assert.True(kr > 20, $"kr {kr}");
+        Assert.True(ar > 12, $"ar {ar}");
+        Assert.True(am > 12, $"am {am}");
+        Assert.Equal(UiScript.Japanese, UiTypeface.ScriptOf("こんにちは"));
+        Assert.Equal(UiScript.Hangul, UiTypeface.ScriptOf("한글"));
+        Assert.Equal(UiScript.Arabic, UiTypeface.ScriptOf("مرحبا"));
+        Assert.Equal(UiScript.Ethiopic, UiTypeface.ScriptOf("ሰላም"));
+    }
+
+    [Fact]
+    public void Typeface_FaceGroups_AreSharedUntilALocaleOverrides() {
+        var previous = UiType.ActiveLocale;
+        try {
+            UiType.ActiveLocale = "en";
+            Assert.Equal(UiType.Face.Orbitron.TrackingEm, UiTypeface.Tune("Single Player").TrackingEm);
+            UiType.ActiveLocale = "pl";
+            Assert.Equal(UiType.Face.Orbitron.TrackingEm, UiTypeface.Tune("Gra jednoosobowa").TrackingEm);
+            UiType.ActiveLocale = "ru";
+            Assert.Equal(UiType.Face.Exo2.SizeEm, UiTypeface.Tune("Одиночная игра").SizeEm);
+            UiType.ActiveLocale = "uk";
+            Assert.Equal(UiType.Face.Exo2.SizeEm, UiTypeface.Tune("Одиночна гра").SizeEm);
+            UiType.ActiveLocale = "ja";
+            Assert.Equal(UiScript.Japanese, UiTypeface.ScriptOf("戦闘"));
+            Assert.Equal(UiType.Face.NotoSansJp.TrackingEm, UiTypeface.Tune("シングルプレイヤー").TrackingEm);
+            UiType.ActiveLocale = "ko";
+            Assert.Equal(UiType.Face.NotoSansKr.TrackingEm, UiTypeface.Tune("싱글 플레이").TrackingEm);
+            UiType.ActiveLocale = "zh-Hans";
+            Assert.Equal(UiType.Face.NotoSansSc.TrackingEm, UiTypeface.Tune("单人游戏").TrackingEm);
+        } finally {
+            UiType.ActiveLocale = previous;
+        }
+    }
+
+    [Fact]
+    public void LocaleDropdown_StaysInsideThe1920x1080Plate() {
+        var globe = MenuChrome.GlobeBounds;
+        var list = UiLocalePicker.ListBounds();
+        Assert.True(globe.Right <= UiContext.DesignWidth);
+        Assert.True(globe.Bottom <= UiContext.DesignHeight);
+        Assert.True(list.X >= UiLocalePicker.PlatePad);
+        Assert.True(list.Y >= UiLocalePicker.PlatePad);
+        Assert.True(list.Right <= UiContext.DesignWidth - UiLocalePicker.PlatePad);
+        Assert.True(list.Bottom <= UiContext.DesignHeight - UiTheme.FooterHeight);
+        Assert.Equal(LocaleCatalog.All.Count * UiLocalePicker.RowHeight, list.Height);
+        Assert.Equal(globe.Right, list.Right);
+        Assert.True(list.Width >= UiLocalePicker.MeasureListWidth(null));
+    }
+
+    [Fact]
+    public void ShippedTypefaces_IncludeAnOflLicenseFile() {
+        var fonts = Path.Combine(TestPaths.ContentRoot, "Fonts");
+        var faces = Directory.GetDirectories(fonts)
+            .Where(dir => Directory.GetFiles(dir, "*.ttf").Length > 0)
+            .ToArray();
+        Assert.True(faces.Length >= 8, $"expected bundled faces, got {faces.Length}");
+        foreach (var dir in faces) {
+            var ofl = Directory.GetFiles(dir, "OFL.txt").Concat(Directory.GetFiles(dir, "LICENSE.md")).Any();
+            Assert.True(ofl, $"missing SIL OFL file next to {dir}");
+        }
     }
 }

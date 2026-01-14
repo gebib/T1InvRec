@@ -64,6 +64,7 @@ public sealed class CustomGamesScreen : UiScreen {
         var targets = new List<IUiFocusTarget> { _map, _privacy, _create, _refresh, _back };
         for (var i = 0; i < _lobbySpots.Length; i++) {
             _lobbySpots[i].Bounds = Row(i);
+            _lobbySpots[i].WheelScope = _lobbySpots;
             _lobbySpots[i].Visible = i < _lobbies.Count;
             if (_lobbySpots[i].Visible) {
                 targets.Add(_lobbySpots[i]);

@@ -10,6 +10,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     private int _highlight;
     private Point _lastPointer;
     private bool _pointerPrimed;
+    private bool _pressed;
 
     public static UiCycleField? Open { get; private set; }
 
@@ -33,6 +34,11 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     public Rectangle FocusBounds => ValueRect();
     public bool CanFocus => Visible && !Disabled;
     public bool CaptureHorizontalArrows => false;
+    public object WheelScope { get; set; }
+
+    public UiCycleField() {
+        WheelScope = this;
+    }
 
     public static void CloseOpen() {
         Open = null;
@@ -60,11 +66,26 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             return;
         }
 
+        var wheel = -UiNav.Notches(input.WheelDelta);
+        if (wheel == 0) {
+            wheel = UiNav.Notches(input.HorizontalWheelDelta);
+        }
+
+        if (Hovered && ReferenceEquals(WheelScope, this) && wheel != 0) {
+            OpenList();
+            var sign = Math.Sign(wheel);
+            for (var n = 0; n < Math.Abs(wheel); n++) {
+                StepAvailable(sign);
+            }
+
+            return;
+        }
+
         if (Hovered && input.PrimaryPressed(previousInput)) {
             OpenList();
         }
 
-        if (Focused && input.ConfirmPressed(previousInput)) {
+        if (Focused && input.ActivatePressed(previousInput)) {
             OpenList();
         }
     }
@@ -84,9 +105,9 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
         var moved = !_pointerPrimed || input.DesignPosition != _lastPointer;
         _lastPointer = input.DesignPosition;
         _pointerPrimed = true;
-        var keyed = input.DownPressed(previous) || input.UpPressed(previous)
-                    || input.HomePressed(previous) || input.EndPressed(previous)
-                    || input.PageDownPressed(previous) || input.PageUpPressed(previous);
+        var listDelta = UiNav.ListSteps(input, previous);
+        var keyed = listDelta != 0
+                    || input.HomePressed(previous) || input.EndPressed(previous);
         if (moved && !keyed) {
             for (var i = 0; i < Options.Count; i++) {
                 if (ItemRect(i).Contains(input.DesignPosition) && OptionOk(i)) {
@@ -96,10 +117,11 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             }
         }
 
-        if (input.DownPressed(previous) || input.PageDownPressed(previous)) {
-            StepAvailable(1);
-        } else if (input.UpPressed(previous) || input.PageUpPressed(previous)) {
-            StepAvailable(-1);
+        if (listDelta != 0) {
+            var sign = Math.Sign(listDelta);
+            for (var n = 0; n < Math.Abs(listDelta); n++) {
+                StepAvailable(sign);
+            }
         } else if (input.HomePressed(previous)) {
             _highlight = 0;
             SkipUnavailable(1);
@@ -125,7 +147,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             }
         }
 
-        if (commitClick || input.ConfirmPressed(previous)) {
+        if (commitClick || input.ActivatePressed(previous)) {
             if (OptionOk(_highlight)) {
                 Index = _highlight;
                 Changed?.Invoke(Index);
@@ -144,6 +166,8 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             Open = null;
         }
 
+        _pressed = OptionOk(_highlight)
+                   && (input.ConfirmDown || (input.PrimaryDown && ItemRect(_highlight).Contains(input.DesignPosition)));
         return true;
     }
 
@@ -160,7 +184,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             }
         }
 
-        DrawBox(context, ValueRect(), Index, Value, Disabled, Hovered || Focused || ReferenceEquals(Open, this), Dimmed);
+        DrawBox(context, ValueRect(), Index, Value, Disabled, Hovered || Focused || ReferenceEquals(Open, this), Dimmed, pressed: false);
         if (Focused && !ReferenceEquals(Open, this)) {
             UiDraw.OrangeEdge(context, ValueRect());
         }
@@ -171,12 +195,12 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             return;
         }
 
-        var mouse = context.Pointer;
+        UiMenuFrame.Panel(context, ListRect());
         for (var i = 0; i < Options.Count; i++) {
             var row = ItemRect(i);
             var available = OptionOk(i);
-            var hover = row.Contains(mouse) && available;
-            DrawBox(context, row, i, Options[i], !available, hover || i == _highlight, dimmed: false);
+            var hover = available && i == _highlight;
+            DrawBox(context, row, i, Options[i], !available, hover, dimmed: false, pressed: hover && _pressed);
         }
     }
 
@@ -190,18 +214,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     }
 
     private void StepAvailable(int delta) {
-        var start = _highlight;
-        for (var n = 0; n < Options.Count; n++) {
-            var next = start + delta * (n + 1);
-            if (next < 0 || next >= Options.Count) {
-                return;
-            }
-
-            if (OptionOk(next)) {
-                _highlight = next;
-                return;
-            }
-        }
+        MoveHighlight(delta);
     }
 
     private void MoveHighlight(int delta) {
@@ -221,6 +234,14 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
         MoveHighlight(delta);
     }
 
+    private Rectangle ListRect() {
+        var first = ItemRect(0);
+        var last = ItemRect(Options.Count - 1);
+        var y = Math.Min(first.Y, last.Y);
+        var bottom = Math.Max(first.Bottom, last.Bottom);
+        return new Rectangle(first.X, y, first.Width, bottom - y);
+    }
+
     private bool OptionOk(int index) {
         return index >= 0 && index < Options.Count && (OptionAvailable is null || OptionAvailable(index));
     }
@@ -233,19 +254,9 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
         return new Rectangle(box.X, y, box.Width, box.Height);
     }
 
-    private void DrawBox(UiContext context, Rectangle box, int optionIndex, string text, bool disabled, bool hover, bool dimmed) {
-        var atlas = context.MenuContent?.Buttons;
-        var frame = disabled ? "disabled" : hover ? "hover" : "normal";
-        var usedAtlas = !dimmed && atlas is { Texture: not null } && atlas.TryGet(frame, out _);
-        if (usedAtlas) {
-            atlas!.Draw(context.SpriteBatch, frame, box);
-        } else if (dimmed) {
-            UiDraw.Fill(context, box, hover ? new Color(16, 22, 34) : new Color(10, 14, 22));
-            UiDraw.Border(context, box, hover ? new Color(48, 58, 72) : new Color(28, 36, 48, 90));
-        } else {
-            UiDraw.Fill(context, box, UiTheme.BgRaised);
-            UiDraw.Border(context, box, disabled ? UiTheme.TextMuted : hover ? UiTheme.Orange : UiTheme.Border);
-        }
+    private void DrawBox(UiContext context, Rectangle box, int optionIndex, string text, bool disabled, bool hover, bool dimmed, bool pressed) {
+        var state = UiControlTint.Resolve(locked: false, disabled, pressed, hover);
+        UiMenuFrame.Button(context, box, state, dimmed);
 
         if (Swatch is not null && optionIndex >= 0 && optionIndex < Options.Count) {
             var swatch = Swatch(optionIndex);
@@ -262,7 +273,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
 
         var color = dimmed
             ? hover ? new Color(150, 158, 170) : new Color(68, 76, 88)
-            : disabled ? UiTheme.TextMuted : hover ? UiTheme.Orange : UiTheme.Text;
+            : disabled ? UiTheme.TextMuted : hover || pressed ? UiTheme.Orange : UiTheme.Text;
         UiDraw.TextCentered(context, text, box, color, UiType.Small);
     }
 }

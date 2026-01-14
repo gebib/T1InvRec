@@ -6,14 +6,26 @@ using T1InvRec.Data.Loading;
 namespace T1InvRec.UI.Core;
 
 /// <summary>
-///     Orbitron via FontStashSharp, rasterized at the integer pixel size that matches a UI scale.
-///     Tracking and line box come from <see cref="UiType"/> so they can be tuned in one place.
+///     Player UI typeface stack via FontStashSharp, rasterized at integer pixel sizes.
+///     Every bundled TTF is SIL OFL (commercially free). Orbitron Bold is the Latin face.
+///     Missing glyphs fall through OFL companions (Exo 2, Noto Sans SC/JP/KR/Arabic/Ethiopic).
+///     Metrics are grouped by typeface in <see cref="UiType.Face"/>; per-language knobs live in
+///     <see cref="UiType.Locale"/>. HarfBuzz shapes Arabic joining and mixed LTR/RTL nicknames and chat.
 /// </summary>
 public sealed class UiTypeface : IDisposable {
     public const float ReferenceSize = UiType.ReferenceSize;
     public const int MinPixels = UiType.MinPixels;
     public const int MaxPixels = UiType.MaxPixels;
     public const string RelativePath = "Fonts/Orbitron/Orbitron-Bold.ttf";
+
+    public static readonly string[] FallbackRelativePaths = [
+        "Fonts/Exo2/Exo2-Bold.ttf",
+        "Fonts/NotoSansSC/NotoSansSC-Bold.ttf",
+        "Fonts/NotoSansJP/NotoSansJP-Bold.ttf",
+        "Fonts/NotoSansKR/NotoSansKR-Bold.ttf",
+        "Fonts/NotoSansArabic/NotoSansArabic-Bold.ttf",
+        "Fonts/NotoSansEthiopic/NotoSansEthiopic-Bold.ttf"
+    ];
 
     private readonly FontSystem _fonts;
     private readonly Dictionary<int, SpriteFontBase> _cache = [];
@@ -23,7 +35,79 @@ public sealed class UiTypeface : IDisposable {
     }
 
     public static int PixelSize(float scale) {
-        return Math.Clamp((int)MathF.Round(UiType.ReferenceSize * scale), UiType.MinPixels, UiType.MaxPixels);
+        return PixelSize(scale, scriptEm: 1f);
+    }
+
+    public static int PixelSize(float scale, float scriptEm) {
+        return Math.Clamp(
+            (int)MathF.Round(UiType.ReferenceSize * scale * scriptEm),
+            UiType.MinPixels,
+            UiType.MaxPixels);
+    }
+
+    /// <summary>
+    ///     Strongest non-Latin script in the string. Used for size / tracking / leading.
+    ///     Chat and nicknames mix Latin prefixes with typed native copy.
+    ///     Japanese locale maps kanji-only runs to the JP face instead of SC.
+    /// </summary>
+    public static UiScript ScriptOf(string text) {
+        return ScriptOf(text, UiType.ActiveLocale);
+    }
+
+    public static UiScript ScriptOf(string text, string locale) {
+        var script = DetectScript(text);
+        if (script == UiScript.Cjk && locale.Equals("ja", StringComparison.OrdinalIgnoreCase)) {
+            return UiScript.Japanese;
+        }
+
+        return script;
+    }
+
+    private static UiScript DetectScript(string text) {
+        var cyrillic = false;
+        var han = false;
+        foreach (var character in text) {
+            if (IsEthiopic(character)) {
+                return UiScript.Ethiopic;
+            }
+
+            if (IsArabic(character)) {
+                return UiScript.Arabic;
+            }
+
+            if (IsHangul(character)) {
+                return UiScript.Hangul;
+            }
+
+            if (IsKana(character)) {
+                return UiScript.Japanese;
+            }
+
+            if (IsHan(character)) {
+                han = true;
+            } else if (IsCyrillic(character)) {
+                cyrillic = true;
+            }
+        }
+
+        if (han) {
+            return UiScript.Cjk;
+        }
+
+        return cyrillic ? UiScript.Cyrillic : UiScript.Latin;
+    }
+
+    public static float ScriptSize(string text) {
+        return Tune(ScriptOf(text)).SizeEm;
+    }
+
+    public static UiTypeTune Tune(string text) {
+        return Tune(ScriptOf(text));
+    }
+
+    public static UiTypeTune Tune(UiScript script) {
+        var face = UiType.Face.Of(script);
+        return UiType.Locale.Apply(UiType.ActiveLocale, script, face);
     }
 
     /// <summary>Extra pixels inserted between glyphs (FontStashSharp characterSpacing).</summary>
@@ -31,25 +115,50 @@ public sealed class UiTypeface : IDisposable {
         return PixelSize(scale) * UiType.TrackingEm;
     }
 
+    public static float TrackingPixels(float scale, string text) {
+        var tune = Tune(text);
+        return PixelSize(scale, tune.SizeEm) * tune.TrackingEm;
+    }
+
     /// <summary>Row height for stacked labels, including leading.</summary>
     public static float LineBox(float scale) {
         return PixelSize(scale) * UiType.LineHeightEm;
     }
 
+    public static float LineBox(float scale, string text) {
+        var tune = Tune(text);
+        return PixelSize(scale, tune.SizeEm) * tune.LineHeightEm;
+    }
+
     public static UiTypeface Load(string? contentRoot = null) {
         var root = string.IsNullOrWhiteSpace(contentRoot) ? ContentPaths.ResolveContentRoot() : contentRoot;
-        var path = Path.Combine(root, RelativePath.Replace('/', Path.DirectorySeparatorChar));
+        var path = Combine(root, RelativePath);
         if (!File.Exists(path)) {
             throw new FileNotFoundException("Missing Orbitron (player UI font).", path);
         }
 
+        var shaper = new HarfBuzzTextShaper { EnableBiDi = true };
         var fonts = new FontSystem(new FontSystemSettings {
             FontResolutionFactor = 1,
             KernelWidth = 0,
-            KernelHeight = 0
+            KernelHeight = 0,
+            TextShaper = shaper
         });
-        fonts.AddFont(File.ReadAllBytes(path));
-        TryAddSystemFallback(fonts);
+        void Add(byte[] data) {
+            fonts.AddFont(data);
+            shaper.RegisterTtfFont(data);
+        }
+
+        Add(File.ReadAllBytes(path));
+        foreach (var relative in FallbackRelativePaths) {
+            var fallback = Combine(root, relative);
+            if (!File.Exists(fallback)) {
+                throw new FileNotFoundException("Missing player UI fallback font.", fallback);
+            }
+
+            Add(File.ReadAllBytes(fallback));
+        }
+
         return new UiTypeface(fonts);
     }
 
@@ -58,11 +167,11 @@ public sealed class UiTypeface : IDisposable {
             return Vector2.Zero;
         }
 
-        var font = Font(scale);
+        var font = Font(scale, text);
         return font.MeasureString(
             text,
-            characterSpacing: TrackingPixels(scale),
-            lineSpacing: ExtraLineSpacing(font, scale));
+            characterSpacing: TrackingPixels(scale, text),
+            lineSpacing: ExtraLineSpacing(font, scale, text));
     }
 
     public void Draw(SpriteBatch spriteBatch, string text, Vector2 position, Color color, float scale = 1f) {
@@ -70,7 +179,7 @@ public sealed class UiTypeface : IDisposable {
             return;
         }
 
-        var font = Font(scale);
+        var font = Font(scale, text);
         spriteBatch.DrawString(
             font,
             text,
@@ -80,12 +189,20 @@ public sealed class UiTypeface : IDisposable {
             origin: Vector2.Zero,
             scale: null,
             layerDepth: 0f,
-            characterSpacing: TrackingPixels(scale),
-            lineSpacing: ExtraLineSpacing(font, scale));
+            characterSpacing: TrackingPixels(scale, text),
+            lineSpacing: ExtraLineSpacing(font, scale, text));
     }
 
     public SpriteFontBase Font(float scale) {
-        var px = PixelSize(scale);
+        return Font(scale, scriptEm: 1f);
+    }
+
+    public SpriteFontBase Font(float scale, string text) {
+        return Font(scale, ScriptSize(text));
+    }
+
+    private SpriteFontBase Font(float scale, float scriptEm) {
+        var px = PixelSize(scale, scriptEm);
         if (_cache.TryGetValue(px, out var font)) {
             return font;
         }
@@ -95,32 +212,53 @@ public sealed class UiTypeface : IDisposable {
         return font;
     }
 
-    private static float ExtraLineSpacing(SpriteFontBase font, float scale) {
-        return Math.Max(0f, LineBox(scale) - font.LineHeight);
+    private static bool IsCyrillic(char character) {
+        return character is >= '\u0400' and <= '\u04FF';
+    }
+
+    private static bool IsHan(char character) {
+        return character is >= '\u3400' and <= '\u9FFF'
+            or >= '\uF900' and <= '\uFAFF'
+            or >= '\u3000' and <= '\u303F';
+    }
+
+    private static bool IsKana(char character) {
+        return character is >= '\u3040' and <= '\u30FF'
+            or >= '\u31F0' and <= '\u31FF'
+            or >= '\uFF66' and <= '\uFF9D';
+    }
+
+    private static bool IsHangul(char character) {
+        return character is >= '\uAC00' and <= '\uD7AF'
+            or >= '\u1100' and <= '\u11FF'
+            or >= '\u3130' and <= '\u318F';
+    }
+
+    private static bool IsArabic(char character) {
+        return character is >= '\u0600' and <= '\u06FF'
+            or >= '\u0750' and <= '\u077F'
+            or >= '\u08A0' and <= '\u08FF'
+            or >= '\uFB50' and <= '\uFDFF'
+            or >= '\uFE70' and <= '\uFEFF';
+    }
+
+    private static bool IsEthiopic(char character) {
+        return character is >= '\u1200' and <= '\u137F'
+            or >= '\u1380' and <= '\u139F'
+            or >= '\u2D80' and <= '\u2DDF'
+            or >= '\uAB00' and <= '\uAB2F';
+    }
+
+    private static float ExtraLineSpacing(SpriteFontBase font, float scale, string text) {
+        return Math.Max(0f, LineBox(scale, text) - font.LineHeight);
+    }
+
+    private static string Combine(string root, string relative) {
+        return Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
     }
 
     public void Dispose() {
         _cache.Clear();
         _fonts.Dispose();
-    }
-
-    private static void TryAddSystemFallback(FontSystem fonts) {
-        string[] candidates = [
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msyh.ttf"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msyh.ttc"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "NotoSansSC-Regular.otf")
-        ];
-        foreach (var candidate in candidates) {
-            if (!File.Exists(candidate)) {
-                continue;
-            }
-
-            try {
-                fonts.AddFont(File.ReadAllBytes(candidate));
-                return;
-            } catch {
-                // TTC / unsupported outlines are skipped; Latin Orbitron still works.
-            }
-        }
     }
 }

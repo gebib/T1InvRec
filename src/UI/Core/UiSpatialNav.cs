@@ -42,6 +42,56 @@ public static class UiSpatialNav {
         return best;
     }
 
+    /// <summary>
+    ///     When nothing lies further in <paramref name="dir"/>, pick the item on the opposite edge
+    ///     (same column/row if possible) so selection can loop.
+    /// </summary>
+    public static int? Wrap(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir) {
+        if (current < 0 || current >= items.Count) {
+            return First(items);
+        }
+
+        var fromC = Center(items[current].FocusBounds);
+        int? best = null;
+        var bestScore = float.MaxValue;
+        for (var i = 0; i < items.Count; i++) {
+            if (i == current || !items[i].CanFocus) {
+                continue;
+            }
+
+            var to = items[i].FocusBounds;
+            var toC = Center(to);
+            var primary = dir switch {
+                UiNavDir.Down => toC.Y,
+                UiNavDir.Up => -toC.Y,
+                UiNavDir.Right => toC.X,
+                UiNavDir.Left => -toC.X,
+                _ => 0f
+            };
+            var cross = dir is UiNavDir.Left or UiNavDir.Right
+                ? Math.Abs(toC.Y - fromC.Y)
+                : Math.Abs(toC.X - fromC.X);
+            var aligned = dir is UiNavDir.Left or UiNavDir.Right
+                ? items[current].FocusBounds.Top < to.Bottom && items[current].FocusBounds.Bottom > to.Top
+                : items[current].FocusBounds.Left < to.Right && items[current].FocusBounds.Right > to.Left;
+            var score = primary * 40f + cross * cross;
+            if (aligned) {
+                score *= 0.2f;
+            }
+
+            if (score < bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+
+        return best;
+    }
+
+    public static int? NearestOrWrap(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir) {
+        return Nearest(items, current, dir) ?? Wrap(items, current, dir);
+    }
+
     public static int? First(IReadOnlyList<IUiFocusTarget> items) {
         for (var i = 0; i < items.Count; i++) {
             if (items[i].CanFocus) {

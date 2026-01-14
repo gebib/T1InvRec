@@ -33,11 +33,11 @@ public sealed class SkirmishSetupScreen : UiScreen {
     public SkirmishSetupScreen(MenuHost host) {
         _host = host;
         for (var i = 0; i < MatchSetup.MaxSlots; i++) {
-            _kind[i] = new UiCycleField();
-            _team[i] = new UiCycleField();
-            _pos[i] = new UiCycleField();
-            _faction[i] = new UiCycleField();
-            _color[i] = new UiCycleField();
+            _kind[i] = new UiCycleField { WheelScope = _table };
+            _team[i] = new UiCycleField { WheelScope = _table };
+            _pos[i] = new UiCycleField { WheelScope = _table };
+            _faction[i] = new UiCycleField { WheelScope = _table };
+            _color[i] = new UiCycleField { WheelScope = _table };
         }
     }
 

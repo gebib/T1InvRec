@@ -19,9 +19,9 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
   ["3D listener", "Camera. World SFX 3D (zoom). Select/confirm barks 2D. Attack/death barks 3D at unit."],
   ["Walls", "One shared fully segmentable type (16 NESW tiles + destroyed)"],
   ["Fog", "Start fully fogged. No re-fog after reveal. Debug fog reveal / fog reset."],
-  ["Esc", "Back only. Quit only from a Quit button. Never Esc-to-quit."],
+  ["Esc / mouse back", "Back only (Esc or mouse XButton1). Mouse forward (XButton2) restores the screen you just left. Quit only from a Quit button. Never Esc-to-quit."],
   ["Binds", "Every GDD default action id exists; unused (Cheer/C, …) are no-ops"],
-  ["English", "Play in English only. Keep one string-table shape for later locales."],
+  ["Languages", "Globe UI: en, zh-Hans, ru, de, es, pt-BR, fr, ja, ko, pl, it, tr, cs, uk. Extra OFL faces stay input fallbacks (chat/nicknames), not extra globe locales."],
 ]);
 
 export const TABLE_DONE_VS_LATER: InfoTable = tbl("What “prototype done” means vs production leftover", [

@@ -195,6 +195,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
         var targets = new List<IUiFocusTarget> { _filter, _create, _refresh, _join, _spectate, _quick, _ranked, _back, _chat };
         for (var i = 0; i < _commanderSpots.Length; i++) {
             _commanderSpots[i].Bounds = CommanderRow(i);
+            _commanderSpots[i].WheelScope = _commanderSpots;
             _commanderSpots[i].Visible = i < _commanders.Count;
             if (_commanderSpots[i].Visible) {
                 targets.Add(_commanderSpots[i]);
@@ -203,6 +204,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
 
         for (var i = 0; i < _lobbySpots.Length; i++) {
             _lobbySpots[i].Bounds = LobbyRow(i);
+            _lobbySpots[i].WheelScope = _lobbySpots;
             _lobbySpots[i].Visible = i < _lobbies.Count;
             if (_lobbySpots[i].Visible) {
                 targets.Add(_lobbySpots[i]);
@@ -275,7 +277,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
         for (var i = 0; i < _tabs.Count; i++) {
             var tab = ChatTab(i);
             var close = new Rectangle(tab.Right - 18, tab.Y + 6, 14, 14);
-            if (i > 0 && (close.Contains(input.DesignPosition) && input.PrimaryPressed(previousInput) || tab.Contains(input.DesignPosition) && input.MiddlePressed(previousInput))) {
+            if (i > 0 && close.Contains(input.DesignPosition) && input.PrimaryPressed(previousInput)) {
                 CloseTabAt(i);
                 break;
             }

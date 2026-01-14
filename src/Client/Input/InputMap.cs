@@ -22,6 +22,10 @@ public sealed class InputMap {
 
     public InputContextStack Stack { get; }
 
+    public bool InvertScrollVertical { get; set; }
+
+    public bool InvertScrollHorizontal { get; set; }
+
     public IReadOnlyList<InputEvent> Update(GameTime gameTime) {
         var keyboard = Keyboard.GetState();
         var mouse = Mouse.GetState();
@@ -39,13 +43,26 @@ public sealed class InputMap {
             mouseDown.Add("Middle");
         }
 
+        if (mouse.XButton1 == ButtonState.Pressed) {
+            mouseDown.Add("XButton1");
+        }
+
+        if (mouse.XButton2 == ButtonState.Pressed) {
+            mouseDown.Add("XButton2");
+        }
+
         var ctrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
         var shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
         var alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
         var events = _matcher.Poll(Stack, keys, ctrl, shift, alt, mouseDown, gameTime.TotalGameTime).ToList();
         var wheel = mouse.ScrollWheelValue;
         if (wheel != _previousWheel && Stack.Top == InputContext.Gameplay) {
-            events.Add(_matcher.Zoom(wheel - _previousWheel));
+            var delta = wheel - _previousWheel;
+            if (InvertScrollVertical) {
+                delta = -delta;
+            }
+
+            events.Add(_matcher.Zoom(delta));
         }
 
         _previousWheel = wheel;

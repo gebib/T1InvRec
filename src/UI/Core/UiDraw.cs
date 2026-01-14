@@ -80,10 +80,10 @@ public static class UiDraw {
         return SpriteFontText.Measure(context.Font, text, scale, UiTypeface.TrackingPixels(scale));
     }
 
-    /// <summary>Stacked-row advance. Typeface path uses <see cref="UiType.LineHeightEm"/>.</summary>
-    public static float LineBox(UiContext context, float scale = 1f) {
+    /// <summary>Stacked-row advance. Pass <paramref name="text"/> so Chinese/Russian use their own leading.</summary>
+    public static float LineBox(UiContext context, float scale = 1f, string? text = null) {
         if (context.Typeface is not null) {
-            return UiTypeface.LineBox(scale);
+            return string.IsNullOrEmpty(text) ? UiTypeface.LineBox(scale) : UiTypeface.LineBox(scale, text);
         }
 
         return context.Font.LineSpacing * scale;
@@ -261,6 +261,13 @@ public static class UiDraw {
         Fill(context, new Rectangle(ox + 80, oy + 20, 80, 60), land);
         Fill(context, new Rectangle(ox + 90, oy + 100, 50, 50), heat);
         Fill(context, new Rectangle(ox + 100, oy + 148, 18, 90), heat);
+    }
+
+    public static void FillDisc(UiContext context, int cx, int cy, int r, Color color) {
+        for (var y = -r; y <= r; y++) {
+            var w = (int)MathF.Sqrt(Math.Max(0, r * r - y * y));
+            Fill(context, new Rectangle(cx - w, cy + y, w * 2 + 1, 1), color);
+        }
     }
 
     private static void Circle(UiContext context, int cx, int cy, int r, Color color) {

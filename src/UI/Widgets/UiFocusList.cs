@@ -4,7 +4,8 @@ using T1InvRec.UI.Infrastructure;
 namespace T1InvRec.UI.Widgets;
 
 /// <summary>
-///     Keyboard/mouse focus. Arrows jump to the nearest interactable in that direction; Tab walks the list.
+///     Keyboard/mouse focus. Arrows and mouse-wheel notches jump to the nearest interactable
+///     in that direction; Tab walks the list.
 /// </summary>
 public sealed class UiFocusList {
     private readonly List<IUiFocusTarget> _items = [];
@@ -65,15 +66,18 @@ public sealed class UiFocusList {
         var current = Current;
         var typing = current is { CaptureTextEdit: true, CanFocus: true };
         var holdHorizontal = typing || current is { CaptureHorizontalArrows: true, CanFocus: true };
+        var holdVertical = typing || current is { CaptureVerticalArrows: true, CanFocus: true };
         if (ArrowNav) {
-            if (input.RightPressed(previous) && !holdHorizontal) {
-                Move(UiNavDir.Right);
-            } else if (input.LeftPressed(previous) && !holdHorizontal) {
-                Move(UiNavDir.Left);
-            } else if (input.DownPressed(previous) && !typing) {
-                Move(UiNavDir.Down);
-            } else if (input.UpPressed(previous) && !typing) {
-                Move(UiNavDir.Up);
+            if (!holdHorizontal) {
+                ApplyArrows(input, previous, horizontal: true, _items);
+            }
+
+            if (!holdVertical && !typing) {
+                ApplyArrows(input, previous, horizontal: false, _items);
+            }
+
+            if (!typing) {
+                ApplyPointerWheel(input, holdHorizontal, holdVertical);
             }
         }
 
@@ -93,23 +97,125 @@ public sealed class UiFocusList {
         }
 
         if (Current is UiHotspot spot && spot.CanFocus &&
-            (input.ConfirmPressed(previous) || (input.PrimaryPressed(previous) && spot.FocusBounds.Contains(input.DesignPosition)))) {
+            (input.ActivatePressed(previous) || (input.PrimaryPressed(previous) && spot.FocusBounds.Contains(input.DesignPosition)))) {
             spot.Confirm();
         }
 
         Apply();
     }
 
-    private void Move(UiNavDir dir) {
-        if (!Current?.CanFocus ?? true) {
-            Index = UiSpatialNav.First(_items) ?? Index;
+    private void ApplyPointerWheel(UiInputSnapshot input, bool holdHorizontal, bool holdVertical) {
+        var hover = UiSpatialNav.AtPoint(_items, input.DesignPosition);
+        if (hover is int hoverIndex && _items[hoverIndex].CaptureVerticalArrows) {
             return;
         }
 
-        var next = UiSpatialNav.Nearest(_items, Index, dir);
-        if (next is int index) {
-            Index = index;
+        var scope = hover is int hi ? _items[hi].WheelScope : null;
+        if (scope is null) {
+            if (!holdHorizontal) {
+                ApplyWheel(input, horizontal: true, _items);
+            }
+
+            if (!holdVertical) {
+                ApplyWheel(input, horizontal: false, _items);
+            }
+
+            return;
         }
+
+        var group = new List<IUiFocusTarget>();
+        foreach (var item in _items) {
+            if (ReferenceEquals(item.WheelScope, scope) && item.CanFocus) {
+                group.Add(item);
+            }
+        }
+
+        if (group.Count <= 1) {
+            return;
+        }
+
+        if (hover is int inside && !ReferenceEquals(Current?.WheelScope, scope)) {
+            Index = inside;
+        }
+
+        ApplyWheel(input, horizontal: true, group);
+        ApplyWheel(input, horizontal: false, group);
+    }
+
+    private void ApplyArrows(UiInputSnapshot input, UiInputSnapshot previous, bool horizontal, IReadOnlyList<IUiFocusTarget> items) {
+        var steps = 0;
+        if (horizontal) {
+            if (input.RightPressed(previous)) {
+                steps++;
+            }
+
+            if (input.LeftPressed(previous)) {
+                steps--;
+            }
+        } else if (input.DownPressed(previous)) {
+            steps++;
+        } else if (input.UpPressed(previous)) {
+            steps--;
+        }
+
+        StepDir(steps, horizontal, items);
+    }
+
+    private void ApplyWheel(UiInputSnapshot input, bool horizontal, IReadOnlyList<IUiFocusTarget> items) {
+        var steps = horizontal
+            ? UiNav.Notches(input.HorizontalWheelDelta)
+            : -UiNav.Notches(input.WheelDelta);
+        StepDir(steps, horizontal, items);
+    }
+
+    private void StepDir(int steps, bool horizontal, IReadOnlyList<IUiFocusTarget> items) {
+        if (steps == 0 || items.Count == 0) {
+            return;
+        }
+
+        var dir = steps > 0
+            ? horizontal ? UiNavDir.Right : UiNavDir.Down
+            : horizontal ? UiNavDir.Left : UiNavDir.Up;
+        for (var n = 0; n < Math.Abs(steps); n++) {
+            Move(dir, items);
+        }
+    }
+
+    private void Move(UiNavDir dir) {
+        Move(dir, _items);
+    }
+
+    private void Move(UiNavDir dir, IReadOnlyList<IUiFocusTarget> items) {
+        var current = items is List<IUiFocusTarget> list
+            ? list.IndexOf(Current!)
+            : IndexIn(items, Current);
+        if (current < 0 || !(items[current].CanFocus)) {
+            var first = UiSpatialNav.First(items);
+            if (first is int index) {
+                Focus(items[index]);
+            }
+
+            return;
+        }
+
+        var next = UiSpatialNav.NearestOrWrap(items, current, dir);
+        if (next is int found) {
+            Focus(items[found]);
+        }
+    }
+
+    private static int IndexIn(IReadOnlyList<IUiFocusTarget> items, IUiFocusTarget? item) {
+        if (item is null) {
+            return -1;
+        }
+
+        for (var i = 0; i < items.Count; i++) {
+            if (ReferenceEquals(items[i], item)) {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private void Step(int delta) {

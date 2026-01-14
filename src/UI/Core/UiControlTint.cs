@@ -3,8 +3,9 @@ using Microsoft.Xna.Framework;
 namespace T1InvRec.UI.Core;
 
 /// <summary>
-///     Multiplies a single source (atlas idle frame or 1×1 fill) by a state color.
-///     Hover / pressed / disabled / locked are shader-equivalent Color tints at draw time.
+///     Color multiply for non-atlas chrome, and for the idle atlas frame when a named
+///     state frame is missing. Atlas buttons with hover/pressed/disabled/locked frames
+///     swap art instead of tinting.
 /// </summary>
 public static class UiControlTint {
     public static readonly Color Default = Color.White;
@@ -31,7 +32,7 @@ public static class UiControlTint {
         };
     }
 
-    public static UiControlState Resolve(bool locked, bool disabled, bool pressed, bool hover) {
+    public static UiControlState Resolve(bool locked, bool disabled, bool pressed, bool hover, bool focused = false) {
         if (locked) {
             return UiControlState.Locked;
         }
@@ -44,7 +45,7 @@ public static class UiControlTint {
             return UiControlState.Active;
         }
 
-        if (hover) {
+        if (hover || focused) {
             return UiControlState.Hover;
         }
 

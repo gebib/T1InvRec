@@ -21,6 +21,38 @@
       ]
     },
     {
+      "action": "PauseOrBack",
+      "key": "",
+      "mouse": "XButton1",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Menu",
+        "Pause",
+        "Terminal",
+        "Text"
+      ]
+    },
+    {
+      "action": "MenuForward",
+      "key": "",
+      "mouse": "XButton2",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": false,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Menu",
+        "Pause"
+      ]
+    },
+    {
       "action": "ToggleTerminal",
       "key": "OemTilde",
       "mouse": "",

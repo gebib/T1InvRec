@@ -53,5 +53,7 @@ public enum InputAction {
     TeamChat,
     PauseOrBack,
     ToggleTerminal,
-    MenuScroll
+    MenuScroll,
+    /// <summary>Frozen mouse-forward (XButton2) for menu browsing. Not a gameplay remap.</summary>
+    MenuForward
 }

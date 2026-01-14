@@ -43,7 +43,9 @@ public sealed class UiTextPick {
 
     public void BindChat(IReadOnlyList<string> lines, Vector2 origin, int maxLines, float scale, int width = 580) {
         Origin = origin;
-        LineHeight = UiTypeface.LineBox(scale);
+        LineHeight = lines.Count == 0
+            ? UiTypeface.LineBox(scale)
+            : UiTypeface.LineBox(scale, string.Join('\n', lines));
         Scale = scale;
         MaxVisible = maxLines;
         ViewStart = 0;

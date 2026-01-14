@@ -16,6 +16,7 @@ public sealed class PauseMenuScreen : UiScreen {
     private readonly UiButton _settings = new();
     private bool _settingsOpen;
     private bool _wired;
+    private bool _canForwardToSettings;
     private OptionsScreen? _options;
 
     public PauseMenuScreen(MenuHost host) {
@@ -27,10 +28,20 @@ public sealed class PauseMenuScreen : UiScreen {
             _options?.OnExit();
             _settingsOpen = false;
             _options = null;
+            _canForwardToSettings = true;
             return true;
         }
 
         return false;
+    }
+
+    public bool TryForward() {
+        if (_settingsOpen || !_canForwardToSettings) {
+            return false;
+        }
+
+        OpenSettings();
+        return true;
     }
 
     public override void OnEnter() {
@@ -50,11 +61,13 @@ public sealed class PauseMenuScreen : UiScreen {
 
         _focus.Set(_resume, _settings, _save, _load, _exit);
         _settingsOpen = false;
+        _canForwardToSettings = false;
         _options = null;
     }
 
     public override void OnExit() {
         _settingsOpen = false;
+        _canForwardToSettings = false;
         _options = null;
     }
 
@@ -97,6 +110,7 @@ public sealed class PauseMenuScreen : UiScreen {
         _options.Closed += () => TryBack();
         _options.OnEnter();
         _settingsOpen = true;
+        _canForwardToSettings = false;
     }
 
     private IEnumerable<UiButton> Buttons() {

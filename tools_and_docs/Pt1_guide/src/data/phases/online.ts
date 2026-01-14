@@ -164,7 +164,7 @@ export const PHASE_PT18: Phase = {
         ),
         todo(
           "pt18-a10",
-          "English only. Placeholder atlas. Spine roster only. SP save/load. Documented.",
+          "Fourteen globe locales. Placeholder atlas. Spine roster only. SP save/load. Documented.",
           H,
         ),
       ],

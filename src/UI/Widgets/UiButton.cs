@@ -12,6 +12,7 @@ public enum UiButtonStyle {
 public sealed class UiButton : UiElement, IUiFocusTarget {
     private bool _hover;
     private bool _pressed;
+    private bool _mousePressed;
 
     public Rectangle Bounds { get; set; }
     public string Text { get; set; } = string.Empty;
@@ -31,25 +32,29 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
     public Rectangle FocusBounds => Bounds;
     public bool CanFocus => Visible && !Disabled;
     public bool CaptureHorizontalArrows => false;
+    public object? WheelScope { get; set; }
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         if (!Visible) {
             _hover = false;
             _pressed = false;
+            _mousePressed = false;
             return;
         }
 
         _hover = Bounds.Contains(input.DesignPosition);
-        var down = _hover && input.PrimaryDown && CanActivate;
-        if (_pressed && !input.PrimaryDown && _hover && CanActivate) {
+        var mouseDown = _hover && input.PrimaryDown && CanActivate;
+        var keyDown = Focused && input.ConfirmDown && CanActivate;
+        if (_mousePressed && !input.PrimaryDown && _hover && CanActivate) {
             Clicked?.Invoke();
         }
 
-        if (ActivateOnConfirm && Focused && CanActivate && input.ConfirmPressed(previousInput) && !input.PrimaryDown) {
+        if (ActivateOnConfirm && Focused && CanActivate && input.ActivatePressed(previousInput) && !input.PrimaryDown) {
             Clicked?.Invoke();
         }
 
-        _pressed = down;
+        _mousePressed = mouseDown;
+        _pressed = mouseDown || keyDown;
     }
 
     public override void Draw(UiContext context) {
@@ -57,26 +62,32 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
             return;
         }
 
-        var state = UiControlTint.Resolve(Locked, Disabled, _pressed, _hover);
+        var hot = _hover || Focused;
+        var state = UiControlTint.Resolve(Locked, Disabled, _pressed, _hover, Focused);
         var tint = UiControlTint.For(state);
         var atlas = context.MenuContent?.Buttons;
+        var frameName = AtlasFrameName(state);
         var usedAtlas = UseAtlas
             && atlas is { Texture: not null }
-            && atlas.TryGet("normal", out var frame)
+            && atlas.TryGet(frameName, out var frame)
             && Bounds.Width == frame.Source.Width
             && Bounds.Height == frame.Source.Height;
+        if (!usedAtlas && UseAtlas && atlas is { Texture: not null } && atlas.TryGet("normal", out frame)) {
+            usedAtlas = Bounds.Width == frame.Source.Width && Bounds.Height == frame.Source.Height;
+            frameName = "normal";
+        }
+
         if (usedAtlas) {
-            atlas!.Draw(context.SpriteBatch, "normal", Bounds, tint);
+            var color = frameName == "normal" ? tint : Color.White;
+            atlas!.Draw(context.SpriteBatch, frameName, Bounds, color);
         } else {
             UiDraw.Fill(context, Bounds, UiControlTint.Multiply(UiTheme.BgRaised, tint));
         }
 
-        if (GlowOnHover && _hover && CanActivate) {
-            UiDraw.OrangeEdge(context, Bounds);
-        } else if (Focused || Selected) {
+        if ((GlowOnHover && hot && CanActivate) || Selected) {
             UiDraw.OrangeEdge(context, Bounds);
         } else if (!usedAtlas) {
-            UiDraw.Border(context, Bounds, Locked ? UiTheme.Red : _hover ? UiTheme.Orange : UiTheme.Border);
+            UiDraw.Border(context, Bounds, Locked ? UiTheme.Red : hot ? UiTheme.Orange : UiTheme.Border);
         }
 
         if (!string.IsNullOrEmpty(Text)) {
@@ -84,7 +95,7 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
                 ? UiTheme.Red
                 : Disabled
                     ? UiTheme.TextMuted
-                    : _hover || Focused || Selected
+                    : hot || Selected
                         ? UiTheme.Orange
                         : UiTheme.Text;
             UiDraw.TextCentered(context, Text, Bounds, textColor, Style == UiButtonStyle.Compact ? UiType.Body : UiType.Label);
@@ -95,5 +106,9 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
         } else if (Locked) {
             UiDraw.Padlock(context, new Rectangle(Bounds.Right - 40, Bounds.Y + 12, 24, 28), UiTheme.Red);
         }
+    }
+
+    public static string AtlasFrameName(UiControlState state) {
+        return UiMenuFrame.ButtonFrameName(state);
     }
 }

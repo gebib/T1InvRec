@@ -50,6 +50,8 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         _context.MenuContent = Content;
         _context.MenuKeys = Host.MenuKeys;
         _context.Typing = Host.FocusedField is { Focused: true };
+        _context.InvertScrollVertical = Host.Prefs.InvertScrollVertical;
+        _context.InvertScrollHorizontal = Host.Prefs.InvertScrollHorizontal;
         Screens.Update(_context);
     }
 
@@ -83,6 +85,8 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         _context.MenuContent = Content;
         _context.MenuKeys = Host.MenuKeys;
         _context.Typing = Host.FocusedField is { Focused: true };
+        _context.InvertScrollVertical = Host.Prefs.InvertScrollVertical;
+        _context.InvertScrollHorizontal = Host.Prefs.InvertScrollHorizontal;
         var input = _context.CaptureInput();
         if (Host.HandleOverlays(_context, input, _pausePrevious)) {
             _pausePrevious = input;
@@ -110,6 +114,10 @@ public sealed class UiRuntimeBootstrap : IDisposable {
 
     public bool TryPauseBack() {
         return Pause?.TryBack() == true;
+    }
+
+    public bool TryPauseForward() {
+        return Pause?.TryForward() == true;
     }
 
     public void EnterPause() {

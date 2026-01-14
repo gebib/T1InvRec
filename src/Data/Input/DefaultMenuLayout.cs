@@ -1,7 +1,9 @@
 namespace T1InvRec.Data.Input;
 
 /// <summary>
-///     Everyday Windows-style menu chords. Frozen (not remappable). Gameplay binds, including the mouse, are the remappable list.
+///     Everyday Windows-style menu chords. Frozen (not remappable). Mouse back/forward (XButton1 / XButton2)
+///     are frozen the same way via <see cref="DefaultInputLayout"/> — not this key list.
+///     Gameplay binds, including the in-match mouse, are the remappable list.
 /// </summary>
 public static class DefaultMenuLayout {
     public static MenuKeyLayout Create() {

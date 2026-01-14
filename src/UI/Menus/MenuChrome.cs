@@ -7,7 +7,7 @@ using T1InvRec.UI.Localization;
 namespace T1InvRec.UI.Menus;
 
 /// <summary>
-///     Shared header: logo, page name (top-right), globe locale cycle.
+///     Shared header: brand wordmark, untranslated studio lockup, flag language dropdown.
 /// </summary>
 public static class MenuChrome {
     public static Rectangle GlobeBounds => new(1840, 16, 40, 40);
@@ -17,42 +17,49 @@ public static class MenuChrome {
         UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, 2), UiTheme.Cyan);
         UiDraw.Fill(context, new Rectangle(0, UiTheme.HeaderHeight - 1, UiContext.DesignWidth, 1), UiTheme.Border * 0.5f);
 
-        UiDraw.Text(context, host.T("ui.chrome.logo"), new Vector2(28, 8), UiTheme.Gold, UiType.Title);
-        UiDraw.Text(context, host.T("ui.chrome.subtitle"), new Vector2(28, 40), UiTheme.Text, UiType.Small);
+        UiDraw.Text(context, UiBrand.Wordmark, new Vector2(28, 8), UiTheme.Gold, UiType.Title);
+        UiDraw.Text(context, UiBrand.Tagline, new Vector2(28, 40), UiTheme.Text, UiType.Small);
 
+        UiDraw.TextRight(context, UiBrand.Studio, new Vector2(1824, 10), UiTheme.Gold, UiType.Caption);
         if (!string.IsNullOrWhiteSpace(screenTitle)) {
-            UiDraw.TextRight(context, screenTitle, new Vector2(1824, 22), UiTheme.TextMuted, UiType.Label);
+            UiDraw.TextRight(context, screenTitle, new Vector2(1824, 36), UiTheme.TextMuted, UiType.Small);
         }
 
         DrawGlobe(context, host);
-        if (context.MenuContent?.TryGet("studioLogo", out var logo) == true) {
-            context.SpriteBatch.Draw(logo, new Rectangle(1760, 16, 40, 40), Color.White);
-        }
-
         DrawFooter(context, host, footerHint);
     }
 
     public static void UpdateGlobe(UiContext context, MenuHost host, UiInputSnapshot input, UiInputSnapshot previous) {
         host.Globe.Bounds = GlobeBounds;
         host.Globe.Update(context, input, previous);
+        var wheel = UiNav.Notches(input.WheelDelta);
+        if (wheel == 0) {
+            wheel = UiNav.Notches(input.HorizontalWheelDelta);
+        }
+
+        if (!host.LocalePicker.IsOpen && host.Globe.Hovered && wheel != 0) {
+            host.LocalePicker.Toggle();
+            var step = -UiNav.Notches(input.WheelDelta);
+            if (step == 0) {
+                step = UiNav.Notches(input.HorizontalWheelDelta);
+            }
+
+            host.LocalePicker.Nudge(step);
+        }
     }
 
     private static void DrawGlobe(UiContext context, MenuHost host) {
         var bounds = GlobeBounds;
-        var hover = bounds.Contains(context.Pointer);
-        var focused = host.Globe.Focused;
-        UiDraw.Fill(context, bounds, UiTheme.BgRaised);
-        if (hover || focused) {
+        var hover = host.Globe.Hovered || host.Globe.Focused || host.LocalePicker.IsOpen;
+        UiDraw.Fill(context, bounds, hover ? UiControlTint.Multiply(UiTheme.BgRaised, UiControlTint.Hover) : UiTheme.BgRaised);
+        if (hover) {
             UiDraw.OrangeEdge(context, bounds);
         } else {
             UiDraw.Border(context, bounds, UiTheme.Cyan);
         }
 
-        UiDraw.Globe(context, UiDraw.Inflate(bounds, -4, -4), hover || focused ? UiTheme.Orange : UiTheme.Cyan);
-        var locale = LocaleCatalog.Find(UiLocalizationBridge.CurrentLocale);
-        var label = locale?.NativeName ?? UiLocalizationBridge.CurrentLocale;
-        var size = UiDraw.Measure(context, label, UiType.Caption);
-        UiDraw.Text(context, label, new Vector2(bounds.X + (bounds.Width - size.X) * 0.5f, bounds.Bottom + 2), UiTheme.TextMuted, UiType.Caption);
+        var locale = LocaleCatalog.Find(UiLocalizationBridge.CurrentLocale)?.Code ?? UiLocalizationBridge.CurrentLocale;
+        UiLocaleFlag.Draw(context, locale, bounds);
     }
 
     private static void DrawFooter(UiContext context, MenuHost host, string footerHint) {

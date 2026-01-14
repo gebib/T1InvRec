@@ -17,7 +17,7 @@ public sealed class UiCheckbox : UiElement, IUiFocusTarget {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         var box = Hit();
         Hovered = box.Contains(input.DesignPosition);
-        if ((Hovered && input.PrimaryPressed(previousInput)) || (Focused && input.ConfirmPressed(previousInput))) {
+        if ((Hovered && input.PrimaryPressed(previousInput)) || (Focused && input.ActivatePressed(previousInput))) {
             Checked = !Checked;
             Changed?.Invoke(Checked);
         }

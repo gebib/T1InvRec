@@ -163,4 +163,15 @@ public sealed class TextEditTests {
         edit.Apply(TextEditAction.Undo);
         Assert.Equal("loaded", edit.Text);
     }
+
+    [Fact]
+    public void Insert_KeepsNativeLettersForChatAndNicknames() {
+        var edit = new TextEditBuffer { MaxLength = 32 };
+        edit.Insert("ሰላም");
+        edit.Insert("한글");
+        edit.Insert("こんにちは");
+        edit.Insert("مرحبا");
+        Assert.Equal("ሰላም한글こんにちはمرحبا", edit.Text);
+        Assert.DoesNotContain('\u0000', edit.Text);
+    }
 }

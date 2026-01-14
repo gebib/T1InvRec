@@ -1,4 +1,5 @@
 using T1InvRec.Data.Localization;
+using T1InvRec.UI.Core;
 
 namespace T1InvRec.UI.Localization;
 
@@ -22,10 +23,12 @@ public static class UiLocalizationBridge {
 
         _runtimeService = localization;
         _runtimeService.LocaleChanged += ForwardLocaleChanged;
+        SyncTypeLocale(_runtimeService.CurrentLocale);
     }
 
     public static void EnsureReady() {
         _ = ActiveService;
+        SyncTypeLocale(CurrentLocale);
     }
 
     public static bool TrySetLocale(string localeCode) {
@@ -33,6 +36,7 @@ public static class UiLocalizationBridge {
             return false;
         }
 
+        SyncTypeLocale(localeCode);
         if (_runtimeService is null) {
             LocaleChanged?.Invoke(localeCode);
         }
@@ -93,11 +97,37 @@ public static class UiLocalizationBridge {
                                                                  """),
             [LocaleCatalog.French] = LocalizationTable.FromJson("""
                                                                 {"locale":"fr","strings":{"ui.menu.welcome":"Bienvenue !\nT1InvRec détecté !"}}
-                                                                """)
+                                                                """),
+            [LocaleCatalog.Japanese] = LocalizationTable.FromJson("""
+                                                                  {"locale":"ja","strings":{"ui.menu.welcome":"ようこそ！\nT1InvRec を検出しました！"}}
+                                                                  """),
+            [LocaleCatalog.Korean] = LocalizationTable.FromJson("""
+                                                                {"locale":"ko","strings":{"ui.menu.welcome":"환영합니다!\nT1InvRec를 감지했습니다!"}}
+                                                                """),
+            [LocaleCatalog.Polish] = LocalizationTable.FromJson("""
+                                                                {"locale":"pl","strings":{"ui.menu.welcome":"Witamy!\nWykryto T1InvRec!"}}
+                                                                """),
+            [LocaleCatalog.Italian] = LocalizationTable.FromJson("""
+                                                                 {"locale":"it","strings":{"ui.menu.welcome":"Benvenuto!\nT1InvRec rilevato!"}}
+                                                                 """),
+            [LocaleCatalog.Turkish] = LocalizationTable.FromJson("""
+                                                                 {"locale":"tr","strings":{"ui.menu.welcome":"Hoş geldiniz!\nT1InvRec algılandı!"}}
+                                                                 """),
+            [LocaleCatalog.Czech] = LocalizationTable.FromJson("""
+                                                               {"locale":"cs","strings":{"ui.menu.welcome":"Vítejte!\nT1InvRec detekován!"}}
+                                                               """),
+            [LocaleCatalog.Ukrainian] = LocalizationTable.FromJson("""
+                                                                   {"locale":"uk","strings":{"ui.menu.welcome":"Ласкаво просимо!\nT1InvRec виявлено!"}}
+                                                                   """)
         };
     }
 
     private static void ForwardLocaleChanged(string localeCode) {
+        SyncTypeLocale(localeCode);
         LocaleChanged?.Invoke(localeCode);
+    }
+
+    private static void SyncTypeLocale(string localeCode) {
+        UiType.ActiveLocale = localeCode;
     }
 }

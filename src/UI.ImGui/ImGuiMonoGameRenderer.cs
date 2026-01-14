@@ -20,6 +20,7 @@ public sealed class ImGuiMonoGameRenderer : IDisposable {
     private int _indexBufferSize;
     private byte[] _indexData = [];
     private int _previousScrollWheel;
+    private int _previousHorizontalWheel;
     private RasterizerState _rasterizerState = null!;
     private DynamicVertexBuffer _vertexBuffer = null!;
     private int _vertexBufferSize;
@@ -81,8 +82,12 @@ public sealed class ImGuiMonoGameRenderer : IDisposable {
         io.MouseDown[0] = mouse.LeftButton == ButtonState.Pressed;
         io.MouseDown[1] = mouse.RightButton == ButtonState.Pressed;
         io.MouseDown[2] = mouse.MiddleButton == ButtonState.Pressed;
+        io.MouseDown[3] = mouse.XButton1 == ButtonState.Pressed;
+        io.MouseDown[4] = mouse.XButton2 == ButtonState.Pressed;
         io.MouseWheel = (mouse.ScrollWheelValue - _previousScrollWheel) / 120f;
+        io.MouseWheelH = (mouse.HorizontalScrollWheelValue - _previousHorizontalWheel) / 120f;
         _previousScrollWheel = mouse.ScrollWheelValue;
+        _previousHorizontalWheel = mouse.HorizontalScrollWheelValue;
 
         io.KeyCtrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
         io.KeyShift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);

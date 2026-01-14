@@ -1,7 +1,7 @@
 namespace T1InvRec.Data.Input;
 
 /// <summary>
-///     GDD §9 defaults plus PT-03 PauseOrBack (Esc) and ToggleTerminal (` / ~).
+///     GDD §9 defaults plus PT-03 PauseOrBack (Esc), frozen mouse back/forward, and ToggleTerminal (` / ~).
 /// </summary>
 public static class DefaultInputLayout {
     public static InputLayout Create() {
@@ -14,6 +14,9 @@ public static class DefaultInputLayout {
         var always = new[] { InputContext.Always };
         // PT-03 meta (not GDD §9, required by the prototype shell)
         Bind(layout, InputAction.PauseOrBack, "Escape", menu.Concat(game).Concat(pause).Concat(terminal).Concat(text).ToArray());
+        // Frozen OS/menu browse buttons (mice that have them). Not remappable; not bound in gameplay.
+        BindMouse(layout, InputAction.PauseOrBack, "XButton1", menu.Concat(pause).Concat(terminal).Concat(text).ToArray());
+        BindMouse(layout, InputAction.MenuForward, "XButton2", menu.Concat(pause).ToArray());
         Bind(layout, InputAction.ToggleTerminal, "OemTilde", always);
         Bind(layout, InputAction.ToggleTerminal, "OemTilde", always, shift: true);
         Bind(layout, InputAction.ToggleTerminal, "OemTilde", always, ctrl: true);

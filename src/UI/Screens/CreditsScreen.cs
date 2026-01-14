@@ -24,8 +24,13 @@ public sealed class CreditsScreen : UiScreen {
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host);
         _focus.Update(input, previousInput);
+        var scrollSteps = UiNav.VerticalSteps(input, previousInput);
+        if (scrollSteps != 0) {
+            _offset += scrollSteps * 48f;
+        }
+
         if ((input.PrimaryPressed(previousInput) && !_host.Globe.FocusBounds.Contains(input.DesignPosition))
-            || (input.ConfirmPressed(previousInput) && !_host.Globe.Focused)) {
+            || (input.ActivatePressed(previousInput) && !_host.Globe.Focused)) {
             _host.TryBack();
         }
     }
@@ -45,7 +50,7 @@ public sealed class CreditsScreen : UiScreen {
         foreach (var line in text.Replace("\r", "").Split('\n')) {
             var size = UiDraw.Measure(context, line, scale);
             UiDraw.Text(context, line, new Vector2((UiContext.DesignWidth - size.X) * 0.5f, y), color, scale);
-            y += UiDraw.LineBox(context, scale);
+            y += UiDraw.LineBox(context, scale, line);
         }
     }
 }

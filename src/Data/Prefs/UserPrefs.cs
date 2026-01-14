@@ -21,6 +21,8 @@ public sealed class UserPrefs {
     public string MatchmakingArea { get; set; } = "global";
     public string GameNickname { get; set; } = "";
     public bool HideServiceStatus { get; set; }
+    public bool InvertScrollVertical { get; set; }
+    public bool InvertScrollHorizontal { get; set; }
 
     public (int Width, int Height) ParseResolution() {
         var parts = Resolution.Split('x', 'X');
@@ -56,7 +58,9 @@ public sealed class UserPrefs {
             HideSystemRank = HideSystemRank,
             MatchmakingArea = MatchmakingArea,
             GameNickname = GameNickname,
-            HideServiceStatus = HideServiceStatus
+            HideServiceStatus = HideServiceStatus,
+            InvertScrollVertical = InvertScrollVertical,
+            InvertScrollHorizontal = InvertScrollHorizontal
         };
     }
 }

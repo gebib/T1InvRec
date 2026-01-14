@@ -52,8 +52,9 @@ public sealed class BriefingScreen : UiScreen {
         UiDraw.Text(context, _host.T("ui.campaign.objectives"), new Vector2(panel.X + 32, panel.Y + 180), UiTheme.Orange, UiType.Callout);
         float y = panel.Y + 220;
         foreach (var objective in _mission.Objectives) {
-            UiDraw.Text(context, "•  " + _host.T(objective.TextKey), new Vector2(panel.X + 48, y), UiTheme.CyanSoft, UiType.Body);
-            y += UiDraw.LineBox(context, UiType.Body);
+            var line = "•  " + _host.T(objective.TextKey);
+            UiDraw.Text(context, line, new Vector2(panel.X + 48, y), UiTheme.CyanSoft, UiType.Body);
+            y += UiDraw.LineBox(context, UiType.Body, line);
         }
 
         UiDraw.Text(context, _host.T(_mission.Win.TextKey), new Vector2(panel.X + 48, y + 12), UiTheme.Text, UiType.Body);

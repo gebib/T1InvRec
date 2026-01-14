@@ -16,6 +16,8 @@ public sealed class UiHotspot : IUiFocusTarget {
     public Rectangle FocusBounds => Bounds;
     public bool CanFocus => Visible && !Disabled;
     public bool CaptureHorizontalArrows => false;
+    public object? WheelScope { get; set; }
+    public bool CaptureVerticalArrows { get; set; }
 
     public void Confirm() {
         if (CanFocus) {

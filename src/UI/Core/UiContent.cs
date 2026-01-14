@@ -118,5 +118,6 @@ public sealed class UiContent : IDisposable {
 
         _textures.Clear();
         WindowBackdrop = null;
+        UiLocaleFlag.Dispose();
     }
 }

@@ -8,6 +8,9 @@ public sealed class InputMatcher {
     private readonly InputTapTracker _taps = new();
     private readonly HashSet<string> _prevKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> _prevMouse = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HoldRepeat> _repeats = new(StringComparer.Ordinal);
+    private TimeSpan _lastPoll;
+    private bool _pollPrimed;
 
     public InputMatcher(InputLayout layout) {
         _layout = layout;
@@ -25,6 +28,13 @@ public sealed class InputMatcher {
         var keySet = new HashSet<string>(keysDown, StringComparer.Ordinal);
         var mouseSet = new HashSet<string>(mouseDown, StringComparer.Ordinal);
         var tapsThisFrame = new Dictionary<string, int>(StringComparer.Ordinal);
+        var dt = 0f;
+        if (_pollPrimed) {
+            dt = (float)Math.Clamp((totalTime - _lastPoll).TotalSeconds, 0, 0.25);
+        }
+
+        _pollPrimed = true;
+        _lastPoll = totalTime;
 
         foreach (var binding in _layout.Bindings) {
             if (!stack.Matches(binding)) {
@@ -39,6 +49,7 @@ public sealed class InputMatcher {
                 var down = keySet.Contains(binding.Key);
                 var wasDown = _prevKeys.Contains(binding.Key);
                 AddIfEdge(events, binding, down, wasDown, totalTime, keyId: binding.Key + ModTag(binding), tapsThisFrame);
+                AddIfRepeat(events, binding, down, stack, keyId: binding.Key + ModTag(binding), dt);
                 continue;
             }
 
@@ -50,6 +61,7 @@ public sealed class InputMatcher {
                 var down = mouseSet.Contains(binding.Mouse);
                 var wasDown = _prevMouse.Contains(binding.Mouse);
                 AddIfEdge(events, binding, down, wasDown, totalTime, keyId: "mouse:" + binding.Mouse + ModTag(binding), tapsThisFrame);
+                AddIfRepeat(events, binding, down, stack, keyId: "mouse:" + binding.Mouse + ModTag(binding), dt);
             }
         }
 
@@ -102,6 +114,40 @@ public sealed class InputMatcher {
         } else if (!down && wasDown) {
             events.Add(new InputEvent { Action = binding.Action, Kind = InputEventKind.Released, Slot = binding.Slot });
         }
+    }
+
+    private void AddIfRepeat(
+        List<InputEvent> events,
+        InputBinding binding,
+        bool down,
+        InputContextStack stack,
+        string keyId,
+        float dt) {
+        if (!down || binding.Hold || !RepeatsWhileHeld(binding.Action, stack.Top)) {
+            if (_repeats.TryGetValue(keyId, out var idle)) {
+                idle.Reset();
+            }
+
+            return;
+        }
+
+        if (!_repeats.TryGetValue(keyId, out var repeat)) {
+            repeat = new HoldRepeat();
+            _repeats[keyId] = repeat;
+        }
+
+        var extra = repeat.Extra(true, dt, maxBurst: 8);
+        for (var i = 0; i < extra; i++) {
+            events.Add(new InputEvent { Action = binding.Action, Kind = InputEventKind.Pressed, Slot = binding.Slot });
+        }
+    }
+
+    private static bool RepeatsWhileHeld(InputAction action, InputContext top) {
+        if (top is not InputContext.Menu and not InputContext.Pause) {
+            return false;
+        }
+
+        return action is InputAction.PauseOrBack or InputAction.MenuForward;
     }
 
     private static string ModTag(InputBinding binding) {

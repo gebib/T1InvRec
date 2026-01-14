@@ -123,10 +123,6 @@ public sealed class UiModal {
 
         LayoutButtons();
         var list = List;
-        if (list is { Count: > 0 } && input.WheelDelta != 0) {
-            _scroll = Math.Clamp(_scroll - Math.Sign(input.WheelDelta), 0, MaxScroll());
-        }
-
         var targets = new List<IUiFocusTarget>();
         if (list is { Count: > 0 }) {
             EnsureSpots(list.Count);
@@ -261,7 +257,7 @@ public sealed class UiModal {
     private void EnsureSpots(int count) {
         while (_listSpots.Count < count) {
             var index = _listSpots.Count;
-            var spot = new UiHotspot();
+            var spot = new UiHotspot { WheelScope = this };
             spot.Clicked += () => {
                 if (!Visible || List is null || index >= List.Count) {
                     return;

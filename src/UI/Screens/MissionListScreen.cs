@@ -11,6 +11,7 @@ public sealed class MissionListScreen : UiScreen {
     private readonly UiButton _back = new();
     private readonly UiFocusList _focus = new();
     private readonly UiHotspot[] _missionSpots = Enumerable.Range(0, 4).Select(_ => new UiHotspot()).ToArray();
+    private readonly object _missionWheel = new();
     private readonly MenuHost _host;
     private int _index;
     private int _scroll;
@@ -49,22 +50,63 @@ public sealed class MissionListScreen : UiScreen {
         _back.Text = _host.T("ui.common.back");
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         var missions = _host.MissionsFor(_host.CampaignFaction).ToList();
-        if (input.WheelDelta != 0) {
-            _scroll = Math.Clamp(_scroll - Math.Sign(input.WheelDelta), 0, Math.Max(0, missions.Count - 1));
-        }
-
         var targets = new List<IUiFocusTarget>();
         for (var i = 0; i < _missionSpots.Length; i++) {
             var index = i + _scroll;
             _missionSpots[i].Bounds = Row(i);
+            _missionSpots[i].WheelScope = _missionWheel;
             _missionSpots[i].Visible = index < missions.Count;
             if (_missionSpots[i].Visible) {
                 targets.Add(_missionSpots[i]);
             }
         }
 
+        var hoverVisible = -1;
+        for (var i = 0; i < _missionSpots.Length; i++) {
+            if (_missionSpots[i].Visible && _missionSpots[i].Bounds.Contains(input.DesignPosition)) {
+                hoverVisible = i;
+            }
+        }
+
+        var focusedVisible = hoverVisible;
+        if (focusedVisible < 0) {
+            for (var i = 0; i < _missionSpots.Length; i++) {
+                if (_missionSpots[i].Focused) {
+                    focusedVisible = i;
+                }
+            }
+        }
+
+        var pointerOnList = hoverVisible >= 0;
+        var steps = pointerOnList
+            ? UiNav.VerticalSteps(input, previousInput)
+            : UiNav.ArrowVerticalSteps(input, previousInput);
+        var stayInList = UiNav.TryStepVisible(
+            focusedVisible,
+            _scroll,
+            _missionSpots.Length,
+            missions.Count,
+            steps,
+            out var nextIndex,
+            out var nextScroll);
+        if (stayInList) {
+            _index = nextIndex;
+            _scroll = nextScroll;
+        }
+
+        for (var i = 0; i < _missionSpots.Length; i++) {
+            _missionSpots[i].CaptureVerticalArrows = pointerOnList || stayInList;
+        }
+
         targets.Add(_back);
         _focus.Set(_host, [.. targets]);
+        if (stayInList) {
+            var vis = _index - _scroll;
+            if (vis >= 0 && vis < _missionSpots.Length) {
+                _focus.Focus(_missionSpots[vis]);
+            }
+        }
+
         _focus.Update(input, previousInput);
         for (var i = 0; i < _missionSpots.Length; i++) {
             if (_missionSpots[i].Focused) {

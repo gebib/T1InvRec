@@ -25,6 +25,7 @@ public static class InputLayoutStore {
             if (loaded is { Bindings.Count: > 0 }) {
                 EnsureToggleTerminal(loaded);
                 EnsurePauseOrBackText(loaded);
+                EnsureMouseBrowseButtons(loaded);
                 return loaded;
             }
         }
@@ -32,6 +33,7 @@ public static class InputLayoutStore {
         var defaults = DefaultInputLayout.Create();
         EnsureToggleTerminal(defaults);
         EnsurePauseOrBackText(defaults);
+        EnsureMouseBrowseButtons(defaults);
         var writePath = WriteTarget(contentHintRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(writePath)!);
         File.WriteAllText(writePath, JsonSerializer.Serialize(defaults, WriteOptions));
@@ -75,6 +77,45 @@ public static class InputLayoutStore {
                 binding.Contexts.Add(InputContext.Text);
             }
         }
+    }
+
+    /// <summary>
+    ///     Browser-style mouse back/forward (XButton1 / XButton2). Frozen menu-nav, never gameplay.
+    /// </summary>
+    public static void EnsureMouseBrowseButtons(InputLayout layout) {
+        EnsureMouseAction(
+            layout,
+            InputAction.PauseOrBack,
+            "XButton1",
+            [InputContext.Menu, InputContext.Pause, InputContext.Terminal, InputContext.Text]);
+        EnsureMouseAction(
+            layout,
+            InputAction.MenuForward,
+            "XButton2",
+            [InputContext.Menu, InputContext.Pause]);
+    }
+
+    private static void EnsureMouseAction(InputLayout layout, InputAction action, string mouse, InputContext[] contexts) {
+        var existing = layout.Bindings.FirstOrDefault(binding =>
+            binding.Action == action
+            && string.Equals(binding.Mouse, mouse, StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrEmpty(binding.Key));
+        if (existing is null) {
+            layout.Bindings.Add(new InputBinding {
+                Action = action,
+                Mouse = mouse,
+                Contexts = [..contexts]
+            });
+            return;
+        }
+
+        foreach (var context in contexts) {
+            if (!existing.Contexts.Contains(context)) {
+                existing.Contexts.Add(context);
+            }
+        }
+
+        existing.Contexts.RemoveAll(context => context == InputContext.Gameplay);
     }
 
     private static void EnsureChord(InputLayout layout, string key, bool ctrl, bool shift, bool alt) {

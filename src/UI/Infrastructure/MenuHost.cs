@@ -43,10 +43,13 @@ public sealed class MenuHost {
         Globe.UseAtlas = false;
         Globe.Style = UiButtonStyle.Compact;
         Globe.GlowOnHover = true;
-        Globe.Clicked += CycleLocale;
+        Globe.Clicked += () => LocalePicker.Toggle();
+        Globe.WheelScope = LocalePicker;
+        LocalePicker.Selected += SetLocale;
     }
 
     public UiButton Globe { get; } = new();
+    public UiLocalePicker LocalePicker { get; } = new();
 
     public UiScreenManager Screens { get; }
     public UiContent Content { get; }
@@ -84,6 +87,7 @@ public sealed class MenuHost {
 
     public UiModal Modal { get; } = new();
     public BattleReturn BattleReturn { get; set; } = BattleReturn.Root;
+    private readonly Dictionary<string, UiScreen> _warm = new(StringComparer.Ordinal);
 
     public string DataHash => Pack?.DataHash ?? "";
     public string HashLine => T("ui.mp.hash_line", "pt1." + (Pack?.Registry.Pack.SimulationProtocol ?? 1), ShortHash(DataHash));
@@ -103,16 +107,31 @@ public sealed class MenuHost {
     }
 
     public void OpenRoot() {
-        Screens.SetScreen(new MainMenuScreen(this));
+        Screens.SetScreen(Warm("main", () => new MainMenuScreen(this)));
     }
 
     public void Push(UiScreen screen) {
         Screens.Push(screen);
     }
 
+    private T Warm<T>(string key, Func<T> create) where T : UiScreen {
+        if (_warm.TryGetValue(key, out var existing) && existing is T typed) {
+            return typed;
+        }
+
+        var screen = create();
+        _warm[key] = screen;
+        return screen;
+    }
+
     public bool TryBack() {
         if (Modal.Visible) {
             Modal.Cancel();
+            return true;
+        }
+
+        if (UiLocalePicker.Open is not null) {
+            UiLocalePicker.CloseOpen();
             return true;
         }
 
@@ -128,13 +147,21 @@ public sealed class MenuHost {
         return Screens.TryPop();
     }
 
+    public bool TryForward() {
+        if (Modal.Visible || UiLocalePicker.Open is not null || UiCycleField.Open is not null) {
+            return false;
+        }
+
+        return Screens.TryForward();
+    }
+
     public void OpenSinglePlayer() {
-        Push(new SinglePlayerScreen(this));
+        Push(Warm("single", () => new SinglePlayerScreen(this)));
     }
 
     public void OpenCampaign() {
         SpeedrunSelected = false;
-        Push(new CampaignSelectScreen(this));
+        Push(Warm("campaign", () => new CampaignSelectScreen(this)));
     }
 
     public void OpenSpeedrun() {
@@ -145,15 +172,15 @@ public sealed class MenuHost {
         SpeedrunSelected = true;
         Flags.SpeedrunOptIn = true;
         PersistFlags?.Invoke();
-        Push(new SpeedrunFactionScreen(this));
+        Push(Warm("speedrun-faction", () => new SpeedrunFactionScreen(this)));
     }
 
     public void OpenSpeedrunWall() {
-        Push(new SpeedrunWallScreen(this));
+        Push(Warm("speedrun-wall", () => new SpeedrunWallScreen(this)));
     }
 
     public void OpenSkirmish() {
-        Push(new SkirmishPickScreen(this));
+        Push(Warm("skirmish-pick", () => new SkirmishPickScreen(this)));
     }
 
     public void OpenSkirmishSetup(FactionId faction) {
@@ -165,32 +192,32 @@ public sealed class MenuHost {
         }
 
         MatchSlotRules.Repair(Skirmish);
-        Push(new SkirmishSetupScreen(this));
+        Push(Warm("skirmish-setup", () => new SkirmishSetupScreen(this)));
     }
 
     public void OpenMultiplayer() {
         if (!Prefs.SeenMultiplayerIntro) {
-            Push(new MultiplayerFirstTimeScreen(this));
+            Push(Warm("mp-first", () => new MultiplayerFirstTimeScreen(this)));
             return;
         }
 
-        Push(new CustomMatchHubScreen(this));
+        Push(Warm("custom-hub", () => new CustomMatchHubScreen(this)));
     }
 
     public void OpenQuickMatch() {
-        Push(new FindMatchScreen(this, lan: false));
+        Push(Warm("find-online", () => new FindMatchScreen(this, lan: false)));
     }
 
     public void OpenRankedMatch() {
-        Push(new RankedMatchScreen(this));
+        Push(Warm("ranked", () => new RankedMatchScreen(this)));
     }
 
     public void OpenCustomGames() {
-        Push(new CustomMatchHubScreen(this));
+        Push(Warm("custom-hub", () => new CustomMatchHubScreen(this)));
     }
 
     public void OpenLan() {
-        Push(new FindMatchScreen(this, lan: true));
+        Push(Warm("find-lan", () => new FindMatchScreen(this, lan: true)));
     }
 
     public void OpenLobby(string lobbyId) {
@@ -219,23 +246,23 @@ public sealed class MenuHost {
     }
 
     public void OpenReplays() {
-        Push(new ReplaysScreen(this));
+        Push(Warm("replays", () => new ReplaysScreen(this)));
     }
 
     public void OpenProfile() {
-        Push(new ProfileScreen(this));
+        Push(Warm("profile", () => new ProfileScreen(this)));
     }
 
     public void OpenOptions() {
-        Push(new OptionsScreen(this));
+        Push(Warm("options", () => new OptionsScreen(this)));
     }
 
     public void OpenCredits() {
-        Push(new CreditsScreen(this));
+        Push(Warm("credits", () => new CreditsScreen(this)));
     }
 
     public void OpenIntel() {
-        Push(new IntelScreen(this));
+        Push(Warm("intel", () => new IntelScreen(this)));
     }
 
     public void OpenQuitConfirm() {
@@ -281,6 +308,10 @@ public sealed class MenuHost {
             return true;
         }
 
+        if (UiLocalePicker.Open is not null) {
+            return LocalePicker.UpdateOpen(context, input, previous);
+        }
+
         if (UiCycleField.Open is null) {
             return false;
         }
@@ -289,6 +320,7 @@ public sealed class MenuHost {
     }
 
     public void DrawOverlays(UiContext context) {
+        LocalePicker.DrawOpen(context);
         UiCycleField.Open?.DrawOpen(context);
         Modal.Draw(context);
     }
@@ -299,12 +331,12 @@ public sealed class MenuHost {
         }
 
         CampaignFaction = faction;
-        Push(new MissionListScreen(this));
+        Push(Warm("missions", () => new MissionListScreen(this)));
     }
 
     public void OpenBriefing(MissionDef mission) {
         CampaignMissionId = mission.Id;
-        Push(new BriefingScreen(this, mission));
+        Push(Warm("briefing:" + mission.Id, () => new BriefingScreen(this, mission)));
     }
 
     public void RequestEditor() {
@@ -408,9 +440,20 @@ public sealed class MenuHost {
             case "crisp":
             case "ui_crisp":
             case "uicrisp":
-                Push(new UiCrispScreen(this));
+                Push(Warm("crisp", () => new UiCrispScreen(this)));
                 break;
         }
+    }
+
+    public void SetLocale(string localeCode) {
+        if (!UiLocalizationBridge.TrySetLocale(localeCode)) {
+            return;
+        }
+
+        Prefs.Locale = localeCode;
+        PersistPrefs?.Invoke();
+        var info = LocaleCatalog.Find(localeCode);
+        FooterHint = T("ui.menu.current_locale", info?.NativeName ?? localeCode);
     }
 
     public void CycleLocale() {
@@ -424,14 +467,7 @@ public sealed class MenuHost {
             }
         }
 
-        var next = all[(index + 1) % all.Count];
-        if (!UiLocalizationBridge.TrySetLocale(next.Code)) {
-            return;
-        }
-
-        Prefs.Locale = next.Code;
-        PersistPrefs?.Invoke();
-        FooterHint = T("ui.menu.current_locale", next.NativeName);
+        SetLocale(all[(index + 1) % all.Count].Code);
     }
 
     public void SavePrefs() {
@@ -487,7 +523,7 @@ public sealed class MenuHost {
 
                 break;
             case BattleReturn.CustomHub:
-                Push(new CustomMatchHubScreen(this));
+                Push(Warm("custom-hub", () => new CustomMatchHubScreen(this)));
                 break;
         }
     }

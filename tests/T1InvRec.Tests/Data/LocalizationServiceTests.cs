@@ -53,7 +53,7 @@ public sealed class LocalizationServiceTests {
 
     [Fact] public void TrySetLocale_RejectsUnsupportedLocale() {
         var service = CreateService();
-        Assert.False(service.TrySetLocale("ja"));
+        Assert.False(service.TrySetLocale("ar"));
         Assert.Equal(LocaleCatalog.English, service.CurrentLocale);
     }
 
@@ -65,8 +65,16 @@ public sealed class LocalizationServiceTests {
         Assert.Contains(LocaleCatalog.ChineseSimplified, codes);
         Assert.Contains(LocaleCatalog.Russian, codes);
         Assert.Contains(LocaleCatalog.German, codes);
-        Assert.Contains(LocaleCatalog.Portuguese, codes);
         Assert.Contains(LocaleCatalog.Spanish, codes);
+        Assert.Contains(LocaleCatalog.Portuguese, codes);
         Assert.Contains(LocaleCatalog.French, codes);
+        Assert.Contains(LocaleCatalog.Japanese, codes);
+        Assert.Contains(LocaleCatalog.Korean, codes);
+        Assert.Contains(LocaleCatalog.Polish, codes);
+        Assert.Contains(LocaleCatalog.Italian, codes);
+        Assert.Contains(LocaleCatalog.Turkish, codes);
+        Assert.Contains(LocaleCatalog.Czech, codes);
+        Assert.Contains(LocaleCatalog.Ukrainian, codes);
+        Assert.Equal(14, LocaleCatalog.All.Count);
     }
 }

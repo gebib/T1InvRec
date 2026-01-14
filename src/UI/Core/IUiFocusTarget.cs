@@ -8,6 +8,14 @@ public interface IUiFocusTarget {
     bool Focused { get; set; }
     bool CaptureHorizontalArrows { get; }
 
+    /// <summary>
+    ///     Shared token for a table or dropdown. Pointer over this group keeps the wheel inside it.
+    /// </summary>
+    object? WheelScope => null;
+
+    /// <summary>When focused, up/down (and the vertical mouse wheel) stay inside this control.</summary>
+    bool CaptureVerticalArrows => false;
+
     /// <summary>When focused, frozen text-edit chords own arrows / Home / End / Delete; Tab still leaves the field.</summary>
     bool CaptureTextEdit => false;
 }

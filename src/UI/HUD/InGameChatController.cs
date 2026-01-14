@@ -50,7 +50,9 @@ public sealed class InGameChatController {
         _log.Bounds = log;
         _log.Origin = new Vector2(log.X, log.Y);
         _log.Scale = UiType.Caption;
-        _log.LineHeight = UiTypeface.LineBox(_log.Scale);
+        _log.LineHeight = _lines.Count == 0
+            ? UiTypeface.LineBox(_log.Scale)
+            : UiTypeface.LineBox(_log.Scale, string.Join('\n', _lines));
         _log.MaxVisible = MaxLines;
         _log.ViewStart = 0;
         _log.SetLines(_lines);

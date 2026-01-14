@@ -21,10 +21,11 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         var bar = BarRect();
         Hovered = bar.Contains(input.DesignPosition) || _dragging;
-        if (Focused && input.LeftPressed(previousInput)) {
-            Nudge(-5);
-        } else if (Focused && input.RightPressed(previousInput)) {
-            Nudge(5);
+        if (Focused) {
+            var steps = UiNav.HorizontalSteps(input, previousInput);
+            if (steps != 0) {
+                Nudge(steps * 5);
+            }
         }
 
         if (input.PrimaryDown && (bar.Contains(input.DesignPosition) || _dragging)) {

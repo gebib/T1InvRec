@@ -131,6 +131,10 @@ public class Game1 : Game {
         UiCursor.BeginFrame();
         _terminal.Session.Runtime.InMatch = _shell.InMatch;
         _terminal.Session.Runtime.UnlockCampaigns = _campaign.UnlockCampaigns;
+        if (_ui.Host is { } host) {
+            _input.InvertScrollVertical = host.Prefs.InvertScrollVertical;
+            _input.InvertScrollHorizontal = host.Prefs.InvertScrollHorizontal;
+        }
 
         foreach (var evt in _input.Update(gameTime)) {
             if (evt.Kind != InputEventKind.Pressed) {
@@ -163,6 +167,11 @@ public class Game1 : Game {
 
             if (evt.Action == InputAction.PauseOrBack) {
                 HandlePauseOrBack();
+                continue;
+            }
+
+            if (evt.Action == InputAction.MenuForward) {
+                HandleMenuForward();
             }
         }
 
@@ -281,6 +290,21 @@ public class Game1 : Game {
                 }
 
                 break;
+        }
+    }
+
+    private void HandleMenuForward() {
+        if (_input.Stack.TerminalOpen || _input.Stack.TextOpen) {
+            return;
+        }
+
+        if (_input.Stack.Top == InputContext.Pause) {
+            _ui.TryPauseForward();
+            return;
+        }
+
+        if (_input.Stack.Top == InputContext.Menu) {
+            _ui.Host?.TryForward();
         }
     }
 

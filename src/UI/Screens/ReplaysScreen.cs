@@ -15,6 +15,7 @@ public sealed class ReplaysScreen : UiScreen {
     private readonly UiFocusList _focus = new();
     private readonly UiButton _watch = new();
     private readonly UiHotspot[] _rowSpots = Enumerable.Range(0, 20).Select(_ => new UiHotspot()).ToArray();
+    private readonly object _replayWheel = new();
     private IReadOnlyList<MenuReplayRow> _rows = [];
     private int _selected;
     private bool _wired;
@@ -57,13 +58,10 @@ public sealed class ReplaysScreen : UiScreen {
         _export.Disabled = _rows.Count == 0;
         _delete.Disabled = _rows.Count == 0;
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        if (_rows.Count > 0 && input.WheelDelta != 0) {
-            _selected = Math.Clamp(_selected - Math.Sign(input.WheelDelta), 0, _rows.Count - 1);
-        }
-
         var targets = new List<IUiFocusTarget>();
         for (var i = 0; i < _rowSpots.Length; i++) {
             _rowSpots[i].Bounds = new Rectangle(80, 144 + i * 32, 1100, 30);
+            _rowSpots[i].WheelScope = _replayWheel;
             _rowSpots[i].Visible = i < _rows.Count;
             if (_rowSpots[i].Visible) {
                 targets.Add(_rowSpots[i]);
@@ -73,6 +71,11 @@ public sealed class ReplaysScreen : UiScreen {
         targets.AddRange([_watch, _export, _delete, _back]);
         _focus.Set(_host, [.. targets]);
         _focus.Update(input, previousInput);
+        for (var i = 0; i < _rowSpots.Length; i++) {
+            if (_rowSpots[i].Focused && i < _rows.Count) {
+                _selected = i;
+            }
+        }
 
         _watch.Update(context, input, previousInput);
         _export.Update(context, input, previousInput);

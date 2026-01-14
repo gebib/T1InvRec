@@ -67,6 +67,36 @@ public sealed class InputRouterTests {
     }
 
     [Fact]
+    public void MouseBack_OnMenu_IsPauseOrBack() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Menu);
+        matcher.Poll(stack, [], false, false, false, [], TimeSpan.Zero);
+        var pressed = matcher.Poll(stack, [], false, false, false, ["XButton1"], TimeSpan.FromMilliseconds(10));
+        Assert.Contains(pressed, e => e.Action == InputAction.PauseOrBack && e.Kind == InputEventKind.Pressed);
+    }
+
+    [Fact]
+    public void MouseBack_OnGameplay_DoesNotPause() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        matcher.Poll(stack, [], false, false, false, [], TimeSpan.Zero);
+        var pressed = matcher.Poll(stack, [], false, false, false, ["XButton1"], TimeSpan.FromMilliseconds(10));
+        Assert.DoesNotContain(pressed, e => e.Action == InputAction.PauseOrBack);
+    }
+
+    [Fact]
+    public void MouseForward_OnMenu_IsMenuForward() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Menu);
+        matcher.Poll(stack, [], false, false, false, [], TimeSpan.Zero);
+        var pressed = matcher.Poll(stack, [], false, false, false, ["XButton2"], TimeSpan.FromMilliseconds(10));
+        Assert.Contains(pressed, e => e.Action == InputAction.MenuForward && e.Kind == InputEventKind.Pressed);
+    }
+
+    [Fact]
     public void ToggleTerminal_FiresInEveryContext() {
         foreach (var context in new[] { InputContext.Menu, InputContext.Gameplay, InputContext.Pause, InputContext.Terminal, InputContext.Text }) {
             var matcher = new InputMatcher(DefaultInputLayout.Create());

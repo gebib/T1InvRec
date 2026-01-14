@@ -117,9 +117,9 @@ export const PHASE_PT00: Phase = {
         ),
         confirm(
           "pt00-f4",
-          "English UI only. Keep one string-table shape so locales can be filled later.",
-          H,
-          "Do not block on de/fr/ru/zh. Other locale folders may stay empty. Every label you show still has an English key.",
+          "Fourteen UI languages on the globe. English remains the development default and missing-key fallback.",
+          C,
+          "en, zh-Hans, ru, de, es, pt-BR, fr, ja, ko, pl, it, tr, cs, uk. Every label still has an English key. Arabic, Amharic, and other shipped OFL faces stay chat/nickname fallbacks — not extra globe locales. Do not add more languages without updating this freeze.",
         ),
         confirm(
           "pt00-f5",

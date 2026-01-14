@@ -32,7 +32,7 @@ public sealed class UiCrispScreen : UiScreen {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Update(context, input, previousInput);
-        if (_back.Focused && input.ConfirmPressed(previousInput)) {
+        if (_back.Focused && input.ActivatePressed(previousInput)) {
             _host.TryBack();
         }
     }
@@ -72,6 +72,20 @@ public sealed class UiCrispScreen : UiScreen {
             new Vector2(56, textY),
             UiTheme.CyanSoft,
             UiType.Small);
+        textY += UiTypeface.LineBox(UiType.Small);
+        UiDraw.Text(
+            context,
+            $"cyr size {UiType.Cyrillic.SizeEm:0.###}  track {UiType.Cyrillic.TrackingEm:0.###}em  lead {UiType.Cyrillic.LineHeightEm:0.##}    cjk size {UiType.Cjk.SizeEm:0.###}  track {UiType.Cjk.TrackingEm:0.###}em  lead {UiType.Cjk.LineHeightEm:0.##}",
+            new Vector2(56, textY),
+            UiTheme.CyanSoft,
+            UiType.Small);
+        textY += UiTypeface.LineBox(UiType.Small);
+        UiDraw.Text(
+            context,
+            "こんにちは  한글  مرحبا  ሰላም  单人  Русский",
+            new Vector2(56, textY),
+            UiTheme.Orange,
+            UiType.Body);
         textY += UiTypeface.LineBox(UiType.Small) + 12;
         foreach (var px in sizes) {
             var scale = px / UiType.ReferenceSize;

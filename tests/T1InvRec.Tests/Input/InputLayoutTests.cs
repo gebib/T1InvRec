@@ -20,6 +20,8 @@ public sealed class InputLayoutTests {
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectTypeAll && b.Key == "T" && b.Taps == 2);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.SelectAllMap && b.Key == "P" && b.Taps == 2);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.PauseOrBack && b.Key == "Escape" && b.Contexts.Contains(InputContext.Text));
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.PauseOrBack && b.Mouse == "XButton1" && !b.Contexts.Contains(InputContext.Gameplay));
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.MenuForward && b.Mouse == "XButton2");
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "OemTilde" && !b.Ctrl && !b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "OemTilde" && b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Key == "T" && b.Ctrl && b.Alt);
@@ -42,6 +44,16 @@ public sealed class InputLayoutTests {
         });
         InputLayoutStore.EnsurePauseOrBackText(layout);
         Assert.Contains(layout.Bindings[0].Contexts, c => c == InputContext.Text);
+    }
+
+    [Fact]
+    public void EnsureMouseBrowseButtons_AddsFrozenSideButtons() {
+        var layout = new InputLayout();
+        InputLayoutStore.EnsureMouseBrowseButtons(layout);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.PauseOrBack && b.Mouse == "XButton1");
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.MenuForward && b.Mouse == "XButton2");
+        var back = layout.Bindings.Single(b => b.Mouse == "XButton1");
+        Assert.DoesNotContain(InputContext.Gameplay, back.Contexts);
     }
 
     [Fact]

@@ -43,6 +43,8 @@ public static class UiTheme {
     public const int FooterHeight = 56;
     public const int ButtonWidth = 480;
     public const int ButtonHeight = 56;
+    public const int AtlasButtonWidth = 320;
+    public const int AtlasButtonHeight = 72;
     public const int ButtonGap = 10;
     public const int IconSize = 44;
     public const int EmblemSize = 280;

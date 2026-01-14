@@ -41,10 +41,24 @@ public sealed class UiContext {
     public UiContent? MenuContent { get; set; }
     public MenuKeyLayout? MenuKeys { get; set; }
     public bool Typing { get; set; }
+    public bool InvertScrollVertical { get; set; }
+    public bool InvertScrollHorizontal { get; set; }
     public float MenuTime { get; set; }
     public Point Pointer { get; private set; }
     private int _wheelValue;
+    private int _horizontalWheelValue;
     private bool _wheelPrimed;
+    private float _lastCaptureTime = -1f;
+    private readonly HoldRepeat _repeatUp = new();
+    private readonly HoldRepeat _repeatDown = new();
+    private readonly HoldRepeat _repeatLeft = new();
+    private readonly HoldRepeat _repeatRight = new();
+    private readonly HoldRepeat _repeatTab = new();
+    private readonly HoldRepeat _repeatFocusPrev = new();
+    private readonly HoldRepeat _repeatPageUp = new();
+    private readonly HoldRepeat _repeatPageDown = new();
+    private readonly HoldRepeat _repeatNextTab = new();
+    private readonly HoldRepeat _repeatPrevTab = new();
     private bool _primaryWasDown;
     private float _lastClickTime = -1f;
     private Point _lastClickPos;
@@ -99,13 +113,26 @@ public sealed class UiContext {
         var (dx, dy) = fit.ScreenToDesign(mouse.X, mouse.Y);
         var pos = new Point(dx, dy);
         var wheel = mouse.ScrollWheelValue;
+        var horizontalWheel = mouse.HorizontalScrollWheelValue;
         var wheelDelta = 0;
+        var horizontalWheelDelta = 0;
         if (!_wheelPrimed) {
             _wheelValue = wheel;
+            _horizontalWheelValue = horizontalWheel;
             _wheelPrimed = true;
         } else {
             wheelDelta = wheel - _wheelValue;
+            horizontalWheelDelta = horizontalWheel - _horizontalWheelValue;
             _wheelValue = wheel;
+            _horizontalWheelValue = horizontalWheel;
+        }
+
+        if (InvertScrollVertical) {
+            wheelDelta = -wheelDelta;
+        }
+
+        if (InvertScrollHorizontal) {
+            horizontalWheelDelta = -horizontalWheelDelta;
         }
 
         var primary = mouse.LeftButton == ButtonState.Pressed;
@@ -128,6 +155,49 @@ public sealed class UiContext {
         var nav = MenuMatcher.Read(MenuKeys ?? DefaultMenuLayout.Create(), pressedNames, ctrl, shift, alt);
         if (Typing) {
             nav = new MenuNavHeld(nav.Confirm, nav.FocusNext, nav.FocusPrev);
+        }
+
+        var captureDt = _lastCaptureTime < 0f ? 0f : Math.Max(0f, MenuTime - _lastCaptureTime);
+        _lastCaptureTime = MenuTime;
+        var repeat = UiNavRepeat.None;
+        if (_repeatUp.Extra(nav.Up, captureDt) > 0) {
+            repeat |= UiNavRepeat.Up;
+        }
+
+        if (_repeatDown.Extra(nav.Down, captureDt) > 0) {
+            repeat |= UiNavRepeat.Down;
+        }
+
+        if (_repeatLeft.Extra(nav.Left, captureDt) > 0) {
+            repeat |= UiNavRepeat.Left;
+        }
+
+        if (_repeatRight.Extra(nav.Right, captureDt) > 0) {
+            repeat |= UiNavRepeat.Right;
+        }
+
+        if (_repeatTab.Extra(nav.FocusNext, captureDt) > 0) {
+            repeat |= UiNavRepeat.Tab;
+        }
+
+        if (_repeatFocusPrev.Extra(nav.FocusPrev, captureDt) > 0) {
+            repeat |= UiNavRepeat.FocusPrev;
+        }
+
+        if (_repeatPageUp.Extra(nav.PageUp, captureDt) > 0) {
+            repeat |= UiNavRepeat.PageUp;
+        }
+
+        if (_repeatPageDown.Extra(nav.PageDown, captureDt) > 0) {
+            repeat |= UiNavRepeat.PageDown;
+        }
+
+        if (_repeatNextTab.Extra(nav.NextTab, captureDt) > 0) {
+            repeat |= UiNavRepeat.NextTab;
+        }
+
+        if (_repeatPrevTab.Extra(nav.PrevTab, captureDt) > 0) {
+            repeat |= UiNavRepeat.PrevTab;
         }
 
         return new UiInputSnapshot(
@@ -159,7 +229,9 @@ public sealed class UiContext {
             nav.PageUp,
             nav.PageDown,
             nav.JumpStart,
-            nav.JumpEnd);
+            nav.JumpEnd,
+            horizontalWheelDelta,
+            repeat);
     }
 }
 
@@ -192,7 +264,9 @@ public readonly record struct UiInputSnapshot(
     bool PageUpDown = false,
     bool PageDownDown = false,
     bool JumpStartDown = false,
-    bool JumpEndDown = false) {
+    bool JumpEndDown = false,
+    int HorizontalWheelDelta = 0,
+    UiNavRepeat Repeat = UiNavRepeat.None) {
     public bool PrimaryPressed(UiInputSnapshot previous) {
         return PrimaryDown && !previous.PrimaryDown;
     }
@@ -205,32 +279,36 @@ public readonly record struct UiInputSnapshot(
         return MiddleDown && !previous.MiddleDown;
     }
 
+    public bool ActivatePressed(UiInputSnapshot previous) {
+        return ConfirmPressed(previous) || MiddlePressed(previous);
+    }
+
     public bool ConfirmPressed(UiInputSnapshot previous) {
         return ConfirmDown && !previous.ConfirmDown;
     }
 
     public bool UpPressed(UiInputSnapshot previous) {
-        return UpDown && !previous.UpDown;
+        return Edge(UpDown, previous.UpDown) || Repeat.Has(UiNavRepeat.Up);
     }
 
     public bool DownPressed(UiInputSnapshot previous) {
-        return DownDown && !previous.DownDown;
+        return Edge(DownDown, previous.DownDown) || Repeat.Has(UiNavRepeat.Down);
     }
 
     public bool LeftPressed(UiInputSnapshot previous) {
-        return LeftDown && !previous.LeftDown;
+        return Edge(LeftDown, previous.LeftDown) || Repeat.Has(UiNavRepeat.Left);
     }
 
     public bool RightPressed(UiInputSnapshot previous) {
-        return RightDown && !previous.RightDown;
+        return Edge(RightDown, previous.RightDown) || Repeat.Has(UiNavRepeat.Right);
     }
 
     public bool TabPressed(UiInputSnapshot previous) {
-        return TabDown && !previous.TabDown;
+        return Edge(TabDown, previous.TabDown) || Repeat.Has(UiNavRepeat.Tab);
     }
 
     public bool FocusPrevPressed(UiInputSnapshot previous) {
-        return FocusPrevDown && !previous.FocusPrevDown;
+        return Edge(FocusPrevDown, previous.FocusPrevDown) || Repeat.Has(UiNavRepeat.FocusPrev);
     }
 
     public bool CloseTabPressed(UiInputSnapshot previous) {
@@ -242,11 +320,11 @@ public readonly record struct UiInputSnapshot(
     }
 
     public bool NextTabPressed(UiInputSnapshot previous) {
-        return NextTabDown && !previous.NextTabDown;
+        return Edge(NextTabDown, previous.NextTabDown) || Repeat.Has(UiNavRepeat.NextTab);
     }
 
     public bool PrevTabPressed(UiInputSnapshot previous) {
-        return PrevTabDown && !previous.PrevTabDown;
+        return Edge(PrevTabDown, previous.PrevTabDown) || Repeat.Has(UiNavRepeat.PrevTab);
     }
 
     public bool RefreshPressed(UiInputSnapshot previous) {
@@ -282,11 +360,11 @@ public readonly record struct UiInputSnapshot(
     }
 
     public bool PageUpPressed(UiInputSnapshot previous) {
-        return PageUpDown && !previous.PageUpDown;
+        return Edge(PageUpDown, previous.PageUpDown) || Repeat.Has(UiNavRepeat.PageUp);
     }
 
     public bool PageDownPressed(UiInputSnapshot previous) {
-        return PageDownDown && !previous.PageDownDown;
+        return Edge(PageDownDown, previous.PageDownDown) || Repeat.Has(UiNavRepeat.PageDown);
     }
 
     public bool JumpStartPressed(UiInputSnapshot previous) {
@@ -296,4 +374,30 @@ public readonly record struct UiInputSnapshot(
     public bool JumpEndPressed(UiInputSnapshot previous) {
         return JumpEndDown && !previous.JumpEndDown;
     }
+
+    private static bool Edge(bool down, bool previousDown) {
+        return down && !previousDown;
+    }
 }
+
+[Flags]
+public enum UiNavRepeat {
+    None = 0,
+    Up = 1,
+    Down = 2,
+    Left = 4,
+    Right = 8,
+    Tab = 16,
+    FocusPrev = 32,
+    PageUp = 64,
+    PageDown = 128,
+    NextTab = 256,
+    PrevTab = 512
+}
+
+public static class UiNavRepeatExtensions {
+    public static bool Has(this UiNavRepeat flags, UiNavRepeat bit) {
+        return (flags & bit) != 0;
+    }
+}
+

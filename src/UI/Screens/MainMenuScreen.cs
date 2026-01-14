@@ -7,7 +7,7 @@ using T1InvRec.UI.Widgets;
 namespace T1InvRec.UI.Screens;
 
 /// <summary>
-///     Main menu: four commands plus Intel / Replays / Options. Decorative mock chrome is omitted.
+///     Main menu: four commands plus Intel / Replays / Options. Brand lockups stay untranslated.
 /// </summary>
 public sealed class MainMenuScreen : UiScreen {
     private readonly UiButton _editor = new();
@@ -30,9 +30,9 @@ public sealed class MainMenuScreen : UiScreen {
         _multiplayer.Bounds = MenuLayout.MainButtons(1);
         _editor.Bounds = MenuLayout.MainButtons(2);
         _quit.Bounds = MenuLayout.MainButtons(3);
-        _intel.Bounds = new Rectangle(820, 558, UiTheme.IconSize, UiTheme.IconSize);
+        _intel.Bounds = new Rectangle(870, 558, UiTheme.IconSize, UiTheme.IconSize);
         _replays.Bounds = new Rectangle(938, 558, UiTheme.IconSize, UiTheme.IconSize);
-        _options.Bounds = new Rectangle(1056, 558, UiTheme.IconSize, UiTheme.IconSize);
+        _options.Bounds = new Rectangle(1006, 558, UiTheme.IconSize, UiTheme.IconSize);
         foreach (var icon in new[] { _intel, _replays, _options }) {
             icon.Style = UiButtonStyle.Compact;
             icon.UseAtlas = false;
@@ -71,7 +71,7 @@ public sealed class MainMenuScreen : UiScreen {
         UiDraw.Soldier(context, UiDraw.Inflate(_intel.Bounds, -8, -8), _intel.Hovered || _intel.Focused ? UiTheme.Orange : UiTheme.Cyan);
         UiDraw.Film(context, UiDraw.Inflate(_replays.Bounds, -8, -8), _replays.Hovered || _replays.Focused ? UiTheme.Orange : UiTheme.Cyan);
         UiDraw.Gear(context, UiDraw.Inflate(_options.Bounds, -8, -8), _options.Hovered || _options.Focused ? UiTheme.Orange : UiTheme.Cyan);
-        MenuChrome.Draw(context, _host, _host.T("ui.menu.title"), _focus.Hint);
+        MenuChrome.Draw(context, _host, "", _focus.Hint);
     }
 
     private void RefreshLabels() {

@@ -39,6 +39,6 @@ UI/
 World overlays (minimap, selection, health bars) → `src/Render/`.  
 Editor / debug → `src/UI.ImGui/`. The always-on **debug terminal** is Client overlay + `T1InvRec.Data.Debug` registry.
 
-**Menus (PT-05):** production-shaped widgets. Swap `content/T1InvRec/UI/Menus/atl_ui_*.png` later; labels stay from `strings.json`. Language is a single globe in the header. Esc is Back. Quit is the confirmation button only. `credits` in the debug terminal opens the credits screen.
+**Menus (PT-05):** production-shaped widgets. Swap `content/T1InvRec/UI/Menus/atl_ui_*.png` later; labels stay from `strings.json`. Language is a flag button in the header (dropdown of native names). Esc is Back. Quit is the confirmation button only. `credits` in the debug terminal opens the credits screen.
 
 **Workflow:** edit `Screens/` + `Widgets/` → `dotnet build` (MGCB font) → `dotnet run`.

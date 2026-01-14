@@ -63,9 +63,9 @@ export const PHASE_PT02: Phase = {
       ),
       todo(
         "pt02-c4",
-        "English strings.json for menus, HUD, briefings, alerts.",
-        H,
-        "content/T1InvRec/Localization/en/strings.json. Other locales may stay empty. Every PT-05/06 label needs a key now so UI never hard-codes English.",
+          "English strings.json for menus, HUD, briefings, alerts. Fill every globe locale from LocaleCatalog.",
+          H,
+          "content/T1InvRec/Localization/{locale}/strings.json. English is default and fallback. Globe locales: en, zh-Hans, ru, de, es, pt-BR, fr, ja, ko, pl, it, tr, cs, uk. Every PT-05/06 label needs a key so UI never hard-codes English.",
       ),
       todo(
         "pt02-c5",
@@ -116,7 +116,7 @@ export const PHASE_PT03: Phase = {
         ),
         todo(
           "pt03-a3",
-          "Esc: close terminal if open; else pause in gameplay; else Back on menus. Never quit the app.",
+          "Esc / mouse back: close terminal if open; else pause in gameplay; else Back on menus. Mouse forward restores the menu screen you just left. Never quit the app.",
           C,
           "Quit is a button on the main menu. Today's shell may exit on Esc — replace that. Credits skip with Esc is Back (leave credits), not process exit.",
         ),
@@ -335,7 +335,7 @@ export const PHASE_PT05: Phase = {
         "Graphics / audio / controls screens. Controls shows GDD defaults (read-only OK).",
         C,
       ),
-      todo("pt05-p2", "Save user prefs (volume, resolution, fog, language=en).", H),
+      todo("pt05-p2", "Save user prefs (volume, resolution, fog, language from LocaleCatalog).", H),
       todo(
         "pt05-p3",
         "Credits: scroll, studio, post-credits line from GDD, skip with Esc/click.",
