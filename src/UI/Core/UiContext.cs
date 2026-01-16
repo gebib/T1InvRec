@@ -45,6 +45,10 @@ public sealed class UiContext {
     public bool InvertScrollHorizontal { get; set; }
     public float MenuTime { get; set; }
     public Point Pointer { get; private set; }
+    public bool PointerLive { get; private set; } = true;
+    private UiInputSnapshot _lastInput;
+    private bool _pointerLive = true;
+    private Point _pointerAnchor;
     private int _wheelValue;
     private int _horizontalWheelValue;
     private bool _wheelPrimed;
@@ -200,7 +204,7 @@ public sealed class UiContext {
             repeat |= UiNavRepeat.PrevTab;
         }
 
-        return new UiInputSnapshot(
+        var snapshot = new UiInputSnapshot(
             pos,
             primary,
             nav.Confirm,
@@ -232,6 +236,11 @@ public sealed class UiContext {
             nav.JumpEnd,
             horizontalWheelDelta,
             repeat);
+        _pointerLive = UiNav.NextPointerLive(_pointerLive, snapshot, _lastInput, ref _pointerAnchor);
+        PointerLive = _pointerLive;
+        snapshot = snapshot with { PointerLive = _pointerLive };
+        _lastInput = snapshot;
+        return snapshot;
     }
 }
 
@@ -266,7 +275,11 @@ public readonly record struct UiInputSnapshot(
     bool JumpStartDown = false,
     bool JumpEndDown = false,
     int HorizontalWheelDelta = 0,
-    UiNavRepeat Repeat = UiNavRepeat.None) {
+    UiNavRepeat Repeat = UiNavRepeat.None,
+    bool PointerLive = true) {
+    public bool PointerOver(Rectangle bounds) {
+        return PointerLive && bounds.Contains(DesignPosition);
+    }
     public bool PrimaryPressed(UiInputSnapshot previous) {
         return PrimaryDown && !previous.PrimaryDown;
     }

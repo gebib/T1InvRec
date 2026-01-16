@@ -167,15 +167,36 @@ public sealed class OptionsScreen : UiScreen {
                 }
             }
 
-            var steps = UiNav.VerticalSteps(input, previousInput);
-            var stayInList = UiNav.TryStepVisible(
-                focusedVisible,
-                _bindScroll,
-                _bindSpots.Length,
-                count,
-                steps,
-                out var nextIndex,
-                out var nextScroll);
+            var keySteps = UiNav.ArrowVerticalSteps(input, previousInput);
+            var wheelSteps = -UiNav.Notches(input.WheelDelta);
+            if (wheelSteps == 0) {
+                wheelSteps = UiNav.Notches(input.HorizontalWheelDelta);
+            }
+
+            var stayInList = false;
+            var nextIndex = 0;
+            var nextScroll = _bindScroll;
+            if (focusedVisible >= 0 && keySteps != 0) {
+                stayInList = UiNav.TryStepVisible(
+                    focusedVisible,
+                    _bindScroll,
+                    _bindSpots.Length,
+                    count,
+                    keySteps,
+                    out nextIndex,
+                    out nextScroll,
+                    wrap: false);
+            } else if (focusedVisible >= 0 && wheelSteps != 0) {
+                stayInList = UiNav.TryStepVisible(
+                    focusedVisible,
+                    _bindScroll,
+                    _bindSpots.Length,
+                    count,
+                    wheelSteps,
+                    out nextIndex,
+                    out nextScroll);
+            }
+
             if (stayInList) {
                 _bindScroll = nextScroll;
             }
@@ -461,7 +482,7 @@ public sealed class OptionsScreen : UiScreen {
             }
 
             var row = BindRow(i);
-            var hover = row.Contains(context.Pointer) || index == _captureIndex || _bindSpots[i].Focused;
+            var hover = (context.PointerLive && row.Contains(context.Pointer)) || index == _captureIndex || _bindSpots[i].Focused;
             UiDraw.Fill(context, row, UiTheme.BgRaised);
             if (hover) {
                 UiDraw.OrangeEdge(context, row);

@@ -42,7 +42,7 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
             return;
         }
 
-        _hover = Bounds.Contains(input.DesignPosition);
+        _hover = input.PointerOver(Bounds);
         var mouseDown = _hover && input.PrimaryDown && CanActivate;
         var keyDown = Focused && input.ConfirmDown && CanActivate;
         if (_mousePressed && !input.PrimaryDown && _hover && CanActivate) {

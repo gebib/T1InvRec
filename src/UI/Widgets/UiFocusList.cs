@@ -56,7 +56,7 @@ public sealed class UiFocusList {
             return;
         }
 
-        if (input.DesignPosition != previous.DesignPosition || input.PrimaryPressed(previous)) {
+        if (UiNav.PointerSelects(input, previous)) {
             var hover = UiSpatialNav.AtPoint(_items, input.DesignPosition);
             if (hover is int hoverIndex) {
                 Index = hoverIndex;
@@ -77,7 +77,7 @@ public sealed class UiFocusList {
             }
 
             if (!typing) {
-                ApplyPointerWheel(input, holdHorizontal, holdVertical);
+                ApplyPointerWheel(input, previous, holdHorizontal, holdVertical);
             }
         }
 
@@ -97,14 +97,18 @@ public sealed class UiFocusList {
         }
 
         if (Current is UiHotspot spot && spot.CanFocus &&
-            (input.ActivatePressed(previous) || (input.PrimaryPressed(previous) && spot.FocusBounds.Contains(input.DesignPosition)))) {
+            (input.ActivatePressed(previous) || (input.PrimaryPressed(previous) && input.PointerOver(spot.FocusBounds)))) {
             spot.Confirm();
         }
 
         Apply();
     }
 
-    private void ApplyPointerWheel(UiInputSnapshot input, bool holdHorizontal, bool holdVertical) {
+    private void ApplyPointerWheel(UiInputSnapshot input, UiInputSnapshot previous, bool holdHorizontal, bool holdVertical) {
+        if (UiNav.Notches(input.WheelDelta) == 0 && UiNav.Notches(input.HorizontalWheelDelta) == 0) {
+            return;
+        }
+
         var hover = UiSpatialNav.AtPoint(_items, input.DesignPosition);
         if (hover is int hoverIndex && _items[hoverIndex].CaptureVerticalArrows) {
             return;
@@ -134,7 +138,7 @@ public sealed class UiFocusList {
             return;
         }
 
-        if (hover is int inside && !ReferenceEquals(Current?.WheelScope, scope)) {
+        if (hover is int inside && !ReferenceEquals(Current?.WheelScope, scope) && !UiNav.KeySelects(input, previous)) {
             Index = inside;
         }
 

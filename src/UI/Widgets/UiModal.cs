@@ -199,7 +199,7 @@ public sealed class UiModal {
             var last = Math.Min(List.Count, _scroll + VisibleRows());
             for (var i = _scroll; i < last; i++) {
                 var row = ListRow(i);
-                var hover = row.Contains(context.Pointer);
+                var hover = context.PointerLive && row.Contains(context.Pointer);
                 var on = i == ListIndex || (i < _listSpots.Count && _listSpots[i].Focused);
                 UiDraw.Fill(context, row, UiTheme.BgRaised);
                 if (on) {

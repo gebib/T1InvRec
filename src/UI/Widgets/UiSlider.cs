@@ -20,7 +20,7 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         var bar = BarRect();
-        Hovered = bar.Contains(input.DesignPosition) || _dragging;
+        Hovered = input.PointerOver(bar) || _dragging;
         if (Focused) {
             var steps = UiNav.HorizontalSteps(input, previousInput);
             if (steps != 0) {
@@ -28,7 +28,7 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
             }
         }
 
-        if (input.PrimaryDown && (bar.Contains(input.DesignPosition) || _dragging)) {
+        if (input.PrimaryDown && (input.PointerOver(bar) || _dragging)) {
             _dragging = true;
             var t = Math.Clamp((input.DesignPosition.X - bar.X) / (float)Math.Max(1, bar.Width), 0f, 1f);
             var next = Min + (int)Math.Round(t * (Max - Min));

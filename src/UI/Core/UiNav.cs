@@ -1,3 +1,5 @@
+using Microsoft.Xna.Framework;
+
 namespace T1InvRec.UI.Core;
 
 /// <summary>
@@ -62,6 +64,71 @@ public static class UiNav {
         return vertical != 0 ? vertical : HorizontalSteps(input, previous);
     }
 
+    public static bool PointerMoved(UiInputSnapshot input, UiInputSnapshot previous) {
+        return input.DesignPosition != previous.DesignPosition;
+    }
+
+    /// <summary>
+    ///     Keyboard is moving selection this frame. Idle mouse hover must not steal highlight.
+    /// </summary>
+    public static bool KeySelects(UiInputSnapshot input, UiInputSnapshot previous) {
+        return input.UpPressed(previous)
+               || input.DownPressed(previous)
+               || input.LeftPressed(previous)
+               || input.RightPressed(previous)
+               || input.TabPressed(previous)
+               || input.FocusPrevPressed(previous)
+               || input.HomePressed(previous)
+               || input.EndPressed(previous)
+               || input.PageUpPressed(previous)
+               || input.PageDownPressed(previous)
+               || input.NextTabPressed(previous)
+               || input.PrevTabPressed(previous);
+    }
+
+    public const int PointerArmPixels = 8;
+
+    public static bool PointerActivity(UiInputSnapshot input, UiInputSnapshot previous) {
+        return input.PrimaryPressed(previous)
+               || input.SecondaryPressed(previous)
+               || input.MiddlePressed(previous);
+    }
+
+    /// <summary>
+    ///     Hover is live only after a click or a real mouse move. Arrows and wheel freeze hover
+    ///     so exactly one control stays active.
+    /// </summary>
+    public static bool NextPointerLive(bool live, UiInputSnapshot input, UiInputSnapshot previous, ref Point anchor) {
+        if (KeySelects(input, previous) || Notches(input.WheelDelta) != 0 || Notches(input.HorizontalWheelDelta) != 0) {
+            anchor = input.DesignPosition;
+            return false;
+        }
+
+        if (PointerActivity(input, previous)) {
+            return true;
+        }
+
+        if (!live) {
+            var dist = Math.Abs(input.DesignPosition.X - anchor.X) + Math.Abs(input.DesignPosition.Y - anchor.Y);
+            if (dist >= PointerArmPixels) {
+                return true;
+            }
+        }
+
+        return live;
+    }
+
+    /// <summary>
+    ///     Pointer should take over highlight: hover is live and the mouse clicked or moved.
+    /// </summary>
+    public static bool PointerSelects(UiInputSnapshot input, UiInputSnapshot previous) {
+        if (!input.PointerLive || KeySelects(input, previous)) {
+            return false;
+        }
+
+        return PointerActivity(input, previous) || PointerMoved(input, previous);
+    }
+
     public static int WrapIndex(int index, int count, int steps) {
         if (count <= 0) {
             return 0;
@@ -98,7 +165,8 @@ public static class UiNav {
     }
 
     /// <summary>
-    ///     Steps a virtualized list from the focused visible row, wrapping at both ends.
+    ///     Steps a virtualized list from the focused visible row.
+    ///     When <paramref name="wrap"/> is false, a step off either end returns false so focus can leave.
     /// </summary>
     public static bool TryStepVisible(
         int focusedVisible,
@@ -107,14 +175,26 @@ public static class UiNav {
         int totalCount,
         int steps,
         out int nextIndex,
-        out int nextScroll) {
+        out int nextScroll,
+        bool wrap = true) {
         nextIndex = scroll + focusedVisible;
         nextScroll = scroll;
         if (steps == 0 || totalCount <= 0 || focusedVisible < 0) {
             return false;
         }
 
-        nextIndex = WrapIndex(nextIndex, totalCount, steps);
+        if (wrap) {
+            nextIndex = WrapIndex(nextIndex, totalCount, steps);
+            KeepVisible(nextIndex, ref nextScroll, visibleCount, totalCount);
+            return true;
+        }
+
+        var candidate = nextIndex + steps;
+        if (candidate < 0 || candidate >= totalCount) {
+            return false;
+        }
+
+        nextIndex = candidate;
         KeepVisible(nextIndex, ref nextScroll, visibleCount, totalCount);
         return true;
     }

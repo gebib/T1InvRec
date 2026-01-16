@@ -57,11 +57,11 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         if (ReferenceEquals(Open, this)) {
-            Hovered = ValueRect().Contains(input.DesignPosition);
+            Hovered = input.PointerOver(ValueRect());
             return;
         }
 
-        Hovered = ValueRect().Contains(input.DesignPosition);
+        Hovered = input.PointerOver(ValueRect());
         if (Disabled || Options.Count == 0 || !Visible) {
             return;
         }
@@ -102,13 +102,11 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
         }
 
         _highlight = Math.Clamp(_highlight, 0, Options.Count - 1);
-        var moved = !_pointerPrimed || input.DesignPosition != _lastPointer;
+        var moved = !_pointerPrimed || UiNav.PointerMoved(input, previous);
         _lastPointer = input.DesignPosition;
         _pointerPrimed = true;
         var listDelta = UiNav.ListSteps(input, previous);
-        var keyed = listDelta != 0
-                    || input.HomePressed(previous) || input.EndPressed(previous);
-        if (moved && !keyed) {
+        if (moved && UiNav.PointerSelects(input, previous)) {
             for (var i = 0; i < Options.Count; i++) {
                 if (ItemRect(i).Contains(input.DesignPosition) && OptionOk(i)) {
                     _highlight = i;

@@ -305,7 +305,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
         _filter.Draw(context);
         for (var i = 0; i < _commanders.Count; i++) {
             var row = CommanderRow(i);
-            var color = i == _selectedCommander || _commanderSpots[i].Focused ? UiTheme.Orange : (_commanders[i].Online ? UiTheme.Text : UiTheme.TextMuted);
+            var color = _commanderSpots[i].Focused ? UiTheme.Orange : (_commanders[i].Online ? UiTheme.Text : UiTheme.TextMuted);
             var mark = _commanders[i].Online ? "● " : "○ ";
             UiDraw.Text(context, mark + _commanders[i].Name, new Vector2(row.X, row.Y), color, UiType.Caption);
         }
@@ -339,7 +339,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
 
         for (var i = 0; i < _lobbies.Count; i++) {
             var lobby = _lobbies[i];
-            var color = i == _selectedLobby || _lobbySpots[i].Focused ? UiTheme.Orange : UiTheme.Text;
+            var color = _lobbySpots[i].Focused ? UiTheme.Orange : UiTheme.Text;
             UiDraw.Text(context, $"{lobby.Name}  {lobby.MapId}  {lobby.Players}/{lobby.MaxPlayers}  {lobby.Host}", new Vector2(504, 220 + i * 28), color, UiType.Caption);
         }
 

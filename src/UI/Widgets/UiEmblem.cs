@@ -21,7 +21,7 @@ public sealed class UiEmblem : IUiFocusTarget {
     public bool CaptureHorizontalArrows => false;
 
     public void Update(UiInputSnapshot input) {
-        Hovered = Bounds.Contains(input.DesignPosition);
+        Hovered = input.PointerOver(Bounds);
     }
 
     public bool Clicked(UiInputSnapshot input, UiInputSnapshot previous) {

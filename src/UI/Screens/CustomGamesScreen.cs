@@ -100,11 +100,11 @@ public sealed class CustomGamesScreen : UiScreen {
         for (var i = 0; i < _lobbies.Count; i++) {
             var row = Row(i);
             var lobby = _lobbies[i];
-            if (i == _selected || _lobbySpots[i].Focused) {
+            if (_lobbySpots[i].Focused) {
                 UiDraw.GlowBorder(context, row, UiTheme.Orange, 2);
             }
 
-            UiDraw.Text(context, $"{lobby.Name,-16} {lobby.MapId,-16} {lobby.Players}/{lobby.MaxPlayers}    {lobby.Privacy,-10} {lobby.Host}", new Vector2(row.X + 8, row.Y + 10), i == _selected || _lobbySpots[i].Focused ? UiTheme.Orange : UiTheme.Text, UiType.Caption);
+            UiDraw.Text(context, $"{lobby.Name,-16} {lobby.MapId,-16} {lobby.Players}/{lobby.MaxPlayers}    {lobby.Privacy,-10} {lobby.Host}", new Vector2(row.X + 8, row.Y + 10), _lobbySpots[i].Focused ? UiTheme.Orange : UiTheme.Text, UiType.Caption);
         }
 
         _back.Draw(context);

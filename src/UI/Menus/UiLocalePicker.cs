@@ -59,13 +59,11 @@ public sealed class UiLocalePicker {
 
         var list = ListBounds(context);
         var button = MenuChrome.GlobeBounds;
-        var moved = !_pointerPrimed || input.DesignPosition != _lastPointer;
+        var moved = !_pointerPrimed || UiNav.PointerMoved(input, previous);
         _lastPointer = input.DesignPosition;
         _pointerPrimed = true;
         var listDelta = UiNav.ListSteps(input, previous);
-        var keyed = listDelta != 0
-                    || input.HomePressed(previous) || input.EndPressed(previous);
-        if (moved && !keyed) {
+        if (moved && UiNav.PointerSelects(input, previous)) {
             for (var i = 0; i < LocaleCatalog.All.Count; i++) {
                 if (RowBounds(list, i).Contains(input.DesignPosition)) {
                     _highlight = i;

@@ -110,7 +110,7 @@ public sealed class SkirmishSetupScreen : UiScreen {
         BindToShownMap();
         var mapRect = MapRect();
         _mapSpot.Bounds = mapRect;
-        _mapHover = mapRect.Contains(input.DesignPosition);
+        _mapHover = input.PointerOver(mapRect);
         RefreshPosOptions();
         var visible = VisibleSlots();
         _selectedRow = visible == 0 ? 0 : Math.Clamp(_selectedRow, 0, visible - 1);

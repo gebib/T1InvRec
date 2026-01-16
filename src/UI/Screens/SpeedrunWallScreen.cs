@@ -54,7 +54,7 @@ public sealed class SpeedrunWallScreen : UiScreen {
         for (var i = 0; i < 3; i++) {
             var tab = Tab(i);
             var faction = CampaignLocks.PlayableEmblems[i];
-            var hover = tab.Contains(context.Pointer);
+            var hover = context.PointerLive && tab.Contains(context.Pointer);
             UiDraw.Fill(context, tab, UiTheme.BgRaised);
             if (hover || i == _filter || _tabs[i].Focused) {
                 UiDraw.OrangeEdge(context, tab);

@@ -65,7 +65,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
             return;
         }
 
-        Hovered = Bounds.Contains(input.DesignPosition);
+        Hovered = input.PointerOver(Bounds);
         if (Hovered || _dragging) {
             UiCursor.RequestText();
         }

@@ -61,41 +61,58 @@ public sealed class MissionListScreen : UiScreen {
             }
         }
 
-        var hoverVisible = -1;
+        var focusedVisible = -1;
+        for (var i = 0; i < _missionSpots.Length; i++) {
+            if (_missionSpots[i].Focused) {
+                focusedVisible = i;
+            }
+        }
+
+        var pointerOnList = false;
         for (var i = 0; i < _missionSpots.Length; i++) {
             if (_missionSpots[i].Visible && _missionSpots[i].Bounds.Contains(input.DesignPosition)) {
-                hoverVisible = i;
+                pointerOnList = true;
+                break;
             }
         }
 
-        var focusedVisible = hoverVisible;
-        if (focusedVisible < 0) {
-            for (var i = 0; i < _missionSpots.Length; i++) {
-                if (_missionSpots[i].Focused) {
-                    focusedVisible = i;
-                }
-            }
+        var keySteps = UiNav.ArrowVerticalSteps(input, previousInput);
+        var wheelSteps = pointerOnList ? -UiNav.Notches(input.WheelDelta) : 0;
+        if (wheelSteps == 0 && pointerOnList) {
+            wheelSteps = UiNav.Notches(input.HorizontalWheelDelta);
         }
 
-        var pointerOnList = hoverVisible >= 0;
-        var steps = pointerOnList
-            ? UiNav.VerticalSteps(input, previousInput)
-            : UiNav.ArrowVerticalSteps(input, previousInput);
-        var stayInList = UiNav.TryStepVisible(
-            focusedVisible,
-            _scroll,
-            _missionSpots.Length,
-            missions.Count,
-            steps,
-            out var nextIndex,
-            out var nextScroll);
+        var stayInList = false;
+        var nextIndex = _index;
+        var nextScroll = _scroll;
+        if (focusedVisible >= 0 && keySteps != 0) {
+            stayInList = UiNav.TryStepVisible(
+                focusedVisible,
+                _scroll,
+                _missionSpots.Length,
+                missions.Count,
+                keySteps,
+                out nextIndex,
+                out nextScroll,
+                wrap: false);
+        } else if (focusedVisible >= 0 && wheelSteps != 0) {
+            stayInList = UiNav.TryStepVisible(
+                focusedVisible,
+                _scroll,
+                _missionSpots.Length,
+                missions.Count,
+                wheelSteps,
+                out nextIndex,
+                out nextScroll);
+        }
+
         if (stayInList) {
             _index = nextIndex;
             _scroll = nextScroll;
         }
 
         for (var i = 0; i < _missionSpots.Length; i++) {
-            _missionSpots[i].CaptureVerticalArrows = pointerOnList || stayInList;
+            _missionSpots[i].CaptureVerticalArrows = stayInList;
         }
 
         targets.Add(_back);
@@ -131,8 +148,9 @@ public sealed class MissionListScreen : UiScreen {
             var mission = missions[i];
             var row = Row(visible);
             var locked = !CampaignLocks.MissionUnlocked(_host.Flags, mission.Faction, mission.MissionIndex);
-            UiDraw.Panel(context, row, UiTheme.PanelSolid, i == _index ? accent : UiTheme.Border);
-            if (i == _index || _missionSpots[visible].Focused) {
+            var on = visible < _missionSpots.Length && _missionSpots[visible].Focused;
+            UiDraw.Panel(context, row, UiTheme.PanelSolid, on ? accent : UiTheme.Border);
+            if (on) {
                 UiDraw.GlowBorder(context, row, accent, 2);
             }
 

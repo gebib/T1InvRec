@@ -47,6 +47,7 @@ public sealed class UiNavTests {
         Assert.True(UiNav.TryStepVisible(3, 6, 4, 10, 1, out next, out scroll));
         Assert.Equal(0, next);
         Assert.Equal(0, scroll);
+        Assert.False(UiNav.TryStepVisible(0, 0, 4, 10, -1, out _, out _, wrap: false));
     }
 
     [Fact]
@@ -145,6 +146,116 @@ public sealed class UiNavTests {
         list.Update(onB, prevB);
         Assert.True(cellA.Focused);
         Assert.False(back.Focused);
+    }
+
+    [Fact]
+    public void FocusList_IdlePointerOverTableDoesNotStealFromOtherControl() {
+        var table = new object();
+        var cell = Spot(0, 0);
+        var globe = Spot(400, 0);
+        cell.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cell, globe);
+        list.Focus(globe);
+
+        var overCell = new UiInputSnapshot(new Point(10, 10), false);
+        var previous = new UiInputSnapshot(new Point(10, 10), false);
+        list.Update(overCell, previous);
+        Assert.True(globe.Focused);
+        Assert.False(cell.Focused);
+    }
+
+    [Fact]
+    public void FocusList_ArrowOffListSticksWhilePointerRestsOnRow() {
+        var table = new object();
+        var cell = Spot(0, 80);
+        var globe = Spot(400, 0);
+        cell.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cell, globe);
+        list.Focus(cell);
+
+        var overCell = new Point(10, 90);
+        var right = new UiInputSnapshot(overCell, false, RightDown: true);
+        var idle = new UiInputSnapshot(overCell, false);
+        list.Update(right, idle);
+        Assert.True(globe.Focused);
+
+        list.Update(idle, right);
+        Assert.True(globe.Focused);
+        Assert.False(cell.Focused);
+    }
+
+    [Fact]
+    public void FocusList_IdleHoverDoesNotStealKeyboardSelection() {
+        var top = Spot(0, 0);
+        var mid = Spot(0, 80);
+        var bottom = Spot(0, 160);
+        var list = new UiFocusList();
+        list.Set(top, mid, bottom);
+        list.Focus(mid);
+
+        var overTop = new Point(10, 10);
+        var down = new UiInputSnapshot(overTop, false, DownDown: true);
+        var idle = new UiInputSnapshot(overTop, false);
+        list.Update(down, idle);
+        Assert.True(bottom.Focused);
+        Assert.False(top.Focused);
+        Assert.False(mid.Focused);
+    }
+
+    [Fact]
+    public void FocusList_PointerMoveTakesOverFromKeyboard() {
+        var top = Spot(0, 0);
+        var bottom = Spot(0, 80);
+        var list = new UiFocusList();
+        list.Set(top, bottom);
+        list.Focus(bottom);
+
+        var moved = new UiInputSnapshot(new Point(10, 10), false);
+        var previous = new UiInputSnapshot(new Point(400, 400), false);
+        list.Update(moved, previous);
+        Assert.True(top.Focused);
+        Assert.False(bottom.Focused);
+    }
+
+    [Fact]
+    public void NextPointerLive_KeysFreezeHoverUntilMouseMoves() {
+        var anchor = new Point(100, 100);
+        var idle = new UiInputSnapshot(anchor, false);
+        var down = new UiInputSnapshot(anchor, false, DownDown: true);
+        Assert.False(UiNav.NextPointerLive(true, down, idle, ref anchor));
+        Assert.Equal(new Point(100, 100), anchor);
+
+        var jitter = new UiInputSnapshot(new Point(101, 101), false);
+        Assert.False(UiNav.NextPointerLive(false, jitter, down, ref anchor));
+
+        var moved = new UiInputSnapshot(new Point(120, 100), false);
+        Assert.True(UiNav.NextPointerLive(false, moved, jitter, ref anchor));
+    }
+
+    [Fact]
+    public void NextPointerLive_ClickReArmsHover() {
+        var anchor = new Point(50, 50);
+        var previous = new UiInputSnapshot(anchor, false, PointerLive: false);
+        var click = new UiInputSnapshot(anchor, true, PointerLive: false);
+        Assert.True(UiNav.NextPointerLive(false, click, previous, ref anchor));
+    }
+
+    [Fact]
+    public void FocusList_FrozenPointerJitterDoesNotStealArrows() {
+        var top = Spot(0, 0);
+        var mid = Spot(0, 80);
+        var bottom = Spot(0, 160);
+        var list = new UiFocusList();
+        list.Set(top, mid, bottom);
+        list.Focus(mid);
+
+        var down = new UiInputSnapshot(new Point(11, 10), false, DownDown: true, PointerLive: false);
+        var previous = new UiInputSnapshot(new Point(10, 10), false, PointerLive: false);
+        list.Update(down, previous);
+        Assert.True(bottom.Focused);
+        Assert.False(top.Focused);
     }
 
     [Fact]
