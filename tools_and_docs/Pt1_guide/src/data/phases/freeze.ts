@@ -31,7 +31,7 @@ export const PHASE_PT00: Phase = {
     "Read and agree the contract before any prototype code. This web app is the only Prototype 1 roadmap. GDD a5 is full production — do not use it as the daily order. Tick Read/Confirm rows after you absorb them. Do-this rows are the few actions this freeze actually needs.",
   exitCriteria: [
     "You agree the tables in this phase are the prototype contract.",
-    "Daily game work is on a3_patch_and_feature; merge toward a2_minor / a1_major by version kind.",
+    "Daily work is on a3_patch_and_feature (newest). Collect onto a2_minor, then combine into a1_major when that set is the new stable.",
     "Nothing later expands catalog (extra missions, factions, languages) without updating this freeze first.",
   ],
   subphases: [
@@ -48,9 +48,9 @@ export const PHASE_PT00: Phase = {
         ),
         read(
           "pt00-c2",
-          "Game lanes: a3_patch_and_feature daily; merge toward a2_minor / a1_major. Tools a5/a6/a7 never merge into the game.",
+          "Game lanes: only a1 / a2 / a3. a3 daily; a2 collects; a1 is last big stable.",
           C,
-          "a1/a2 currently hold the boilerplate squash until features merge up. Inside the game project, the same kind of change still maps to patch / minor / major versioning.",
+          "There are only three branches. a3_patch_and_feature is where new work lands (game, Pt1_guide, T1_Infrastructure, docs). a2_minor collects finished features from a3. a1_major is the last big stable version — merge a2 into it when that collector is ready to become the new stable.",
         ),
         read(
           "pt00-c3",
@@ -75,12 +75,9 @@ export const PHASE_PT00: Phase = {
         intro:
           "Studio HTTP is tools_and_docs/T1_Infrastructure (same git, not the game, not in T1InvRec.sln). Steam stays in src/Platform (DevAccount now). The client must not care whether the host is local or production.",
         ascii: [
-          "  a1_major / a2_minor            game merge targets (boilerplate until features merge up)",
-          "  a3_patch_and_feature          ◄── YOU ARE HERE (daily game work)",
-          "  a5_tool_pt1_guide             this web app (never merges into the game)",
-          "  a6_tool_backend_services      T1_Infrastructure (never merges into the game)",
-          "  a7_docs                       GDD / docs (never merges into the game)",
-          "  a8_temp_test                  experiments / old skirmish demo",
+          "  a1_major                      last big stable version",
+          "  a2_minor                      collector of finished features from a3",
+          "  a3_patch_and_feature          ◄── YOU ARE HERE (newest work)",
           "",
           "  tools_and_docs/",
           "    docs/                 GDD a0–a5, ADRs, overview",
@@ -245,13 +242,13 @@ export const PHASE_PT00: Phase = {
           "pt00-s0",
           "Day-one order: confirm lane → copy backend.json → build → test → start Infrastructure → run App.",
           C,
-          "The shell runs if studio HTTP is down (shows unreachable). Infrastructure is required to see Connected. You are not on frozen patch: do not use tools_and_docs/Cli or Skirmish→Start as the prototype path.",
+          "The shell runs if studio HTTP is down (shows unreachable). Infrastructure is required to see Connected. Start it with tools_and_docs/T1_Infrastructure/run.cmd.",
         ),
         todo(
           "pt00-s1",
           "Confirm git branch is a3_patch_and_feature.",
           C,
-          "In a terminal: git branch. Daily game work stays on a3_patch_and_feature. Merge toward a2_minor / a1_major when the change is that kind of version.",
+          "In a terminal: git branch. New work stays on a3_patch_and_feature. Collect onto a2_minor when a feature set is ready; combine into a1_major when that set should become the new stable.",
         ),
         todo(
           "pt00-s2",
@@ -267,9 +264,9 @@ export const PHASE_PT00: Phase = {
         ),
         todo(
           "pt00-s4",
-          "Start T1_Infrastructure with python run.py (or the Rider config). It boots the API immediately.",
+          "Start T1_Infrastructure with run.cmd (or the Rider config). It boots the API immediately.",
           H,
-          "Python 3.11+. Default listen 0.0.0.0:5055. Main menu should show Studio services: connected. If Infrastructure is off, unreachable is OK.",
+          "Java 21 + Maven. Default listen 0.0.0.0:5055. Main menu should show Studio services: connected. If Infrastructure is off, unreachable is OK.",
         ),
       ],
     ),
@@ -293,9 +290,9 @@ export const PHASE_PT01: Phase = {
     sub("pt01-branch", "🌿", "Branch hygiene", [
       confirm(
         "pt01-b1",
-        "HEAD is a3_patch_and_feature (game lane, not a8_temp_test).",
+        "HEAD is a3_patch_and_feature (daily / newest).",
         C,
-        "Already true after the kickoff squash. Tick after you run git branch and see * pt1_Patch.",
+        "Already true after the kickoff squash. Tick after you run git branch and see * a3_patch_and_feature.",
       ),
       confirm(
         "pt01-b2",
@@ -304,7 +301,7 @@ export const PHASE_PT01: Phase = {
       ),
       confirm(
         "pt01-b3",
-        "Keep major / minor / patch frozen. Do not mix histories.",
+        "Only a1_major / a2_minor / a3_patch_and_feature exist. Merge a3 → a2 when a set is ready; a2 → a1 when it becomes the new stable.",
         H,
       ),
     ]),
@@ -333,9 +330,9 @@ export const PHASE_PT01: Phase = {
         ),
         todo(
           "pt01-h4",
-          "Once: python run.py, confirm menu shows Studio services: connected.",
+          "Once: run.cmd, confirm menu shows Studio services: connected.",
           H,
-          "tools_and_docs/T1_Infrastructure/run.py. platform SDK is not this process — identity/friends/P2P stay in src/Platform.",
+          "tools_and_docs/T1_Infrastructure/run.cmd. platform SDK is not this process — identity/friends/P2P stay in src/Platform.",
         ),
       ],
       {

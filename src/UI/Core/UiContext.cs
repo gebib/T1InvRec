@@ -104,16 +104,20 @@ public sealed class UiContext {
     public Point ReadDesignPointer() {
         var viewport = GraphicsDevice.Viewport;
         var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
-        var mouse = Mouse.GetState();
+        var mouse = DeviceInput.Mouse();
         var (dx, dy) = fit.ScreenToDesign(mouse.X, mouse.Y);
         return new Point(dx, dy);
     }
 
     public UiInputSnapshot CaptureInput() {
+        if (!InputListen.WindowActive) {
+            return CaptureIdle();
+        }
+
         var viewport = GraphicsDevice.Viewport;
         var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
-        var mouse = Mouse.GetState();
-        var keys = Keyboard.GetState();
+        var mouse = DeviceInput.Mouse();
+        var keys = DeviceInput.Keyboard();
         var (dx, dy) = fit.ScreenToDesign(mouse.X, mouse.Y);
         var pos = new Point(dx, dy);
         var wheel = mouse.ScrollWheelValue;
@@ -135,7 +139,7 @@ public sealed class UiContext {
             wheelDelta = -wheelDelta;
         }
 
-        if (InvertScrollHorizontal) {
+        if (!InvertScrollHorizontal) {
             horizontalWheelDelta = -horizontalWheelDelta;
         }
 
@@ -241,6 +245,27 @@ public sealed class UiContext {
         snapshot = snapshot with { PointerLive = _pointerLive };
         _lastInput = snapshot;
         return snapshot;
+    }
+
+    private UiInputSnapshot CaptureIdle() {
+        var mouse = Mouse.GetState();
+        _wheelValue = mouse.ScrollWheelValue;
+        _horizontalWheelValue = mouse.HorizontalScrollWheelValue;
+        _wheelPrimed = true;
+        _primaryWasDown = false;
+        _repeatUp.Reset();
+        _repeatDown.Reset();
+        _repeatLeft.Reset();
+        _repeatRight.Reset();
+        _repeatTab.Reset();
+        _repeatFocusPrev.Reset();
+        _repeatPageUp.Reset();
+        _repeatPageDown.Reset();
+        _repeatNextTab.Reset();
+        _repeatPrevTab.Reset();
+        var idle = new UiInputSnapshot(Pointer, false, PointerLive: _pointerLive);
+        _lastInput = idle;
+        return idle;
     }
 }
 

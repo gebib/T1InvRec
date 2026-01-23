@@ -434,7 +434,7 @@ public sealed class OptionsScreen : UiScreen {
 
     private bool TryReadChord(out string key, out bool ctrl, out bool shift, out bool alt) {
         key = "";
-        var keys = Keyboard.GetState();
+        var keys = DeviceInput.Keyboard();
         ctrl = keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl);
         shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
         alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);

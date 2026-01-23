@@ -85,7 +85,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
             _edit.SelectWordAt(CaretFromX(context, input.DesignPosition.X));
             _dragging = false;
         } else if (Hovered && input.PrimaryPressed(previousInput)) {
-            var keys = Keyboard.GetState();
+            var keys = DeviceInput.Keyboard();
             var extend = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
             _edit.SetCaret(CaretFromX(context, input.DesignPosition.X), extend);
             _dragging = true;
@@ -97,7 +97,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
 
         var dt = _lastMenuTime < 0 ? 0f : Math.Max(0f, context.MenuTime - _lastMenuTime);
         _lastMenuTime = context.MenuTime;
-        var keyboard = Keyboard.GetState();
+        var keyboard = DeviceInput.Keyboard();
         var names = keyboard.GetPressedKeys().Select(k => k.ToString()).ToArray();
         var ctrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
         var shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);

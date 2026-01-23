@@ -128,6 +128,7 @@ public class Game1 : Game {
     }
 
     protected override void Update(GameTime gameTime) {
+        InputListen.WindowActive = IsActive;
         UiCursor.BeginFrame();
         _terminal.Session.Runtime.InMatch = _shell.InMatch;
         _terminal.Session.Runtime.UnlockCampaigns = _campaign.UnlockCampaigns;
@@ -226,7 +227,7 @@ public class Game1 : Game {
             _ui.Draw();
         } else if (_shell.ShowsEditor) {
             _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-            if (_editor.Draw(gameTime, _spriteBatch, updateInput: !_input.Stack.TerminalOpen)) {
+            if (_editor.Draw(gameTime, _spriteBatch, updateInput: IsActive && !_input.Stack.TerminalOpen)) {
                 EnterMenu();
             }
 
@@ -539,8 +540,12 @@ public class Game1 : Game {
     }
 
     private void OnWindowTextInput(object? sender, TextInputEventArgs e) {
+        if (!IsActive) {
+            return;
+        }
+
         if (_input.Stack.TerminalOpen) {
-            var keyboard = Keyboard.GetState();
+            var keyboard = DeviceInput.Keyboard();
             var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
                             || keyboard.IsKeyDown(Keys.RightControl)
                             || keyboard.IsKeyDown(Keys.LeftAlt)

@@ -30,10 +30,10 @@ T1InvRec/
 └── VFX/
 ```
 
-**MGCB vs copy-to-output:** UI `SpriteFont` goes through MGCB. Most of `content/T1InvRec/` is **copied** next to the exe (see `Client.csproj` / `App.csproj`). Validate JSON on **`patch`** with:
+**MGCB vs copy-to-output:** UI `SpriteFont` goes through MGCB. Most of `content/T1InvRec/` is **copied** next to the exe (see `Client.csproj` / `App.csproj`). After editing localization strings, rebuild the glyphset with:
 
 ```powershell
-dotnet run --project tools_and_docs/Cli -- validate
+python tools_and_docs/tmp/sync_ui_font_glyphset.py
 ```
 
 Faction **folder** codes: `NAAF`, `ACF`, `UFO_Kethrani` (display name Keth'rani is UI-only).

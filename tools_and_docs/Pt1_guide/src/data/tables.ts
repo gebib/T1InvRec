@@ -5,7 +5,7 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
   "Topic",
   "Decision",
 ], [
-  ["Lanes", "a3_patch_and_feature daily (game). Merge toward a2_minor / a1_major. a5/a6/a7 are separate tools."],
+  ["Lanes", "Only a1 / a2 / a3. a3_patch_and_feature is daily (newest). a2_minor collects finished features. a1_major is the last big stable. Merge a3 → a2 when a set is ready to collect, then a2 → a1 when it becomes the new stable."],
   ["Order", "This guide PT-00 → PT-18. Data before menus. Menus still use production technique."],
   ["Art", "Blender → isometric on the real pipeline (ugly OK). Missing a system is not OK."],
   ["Facings", "LOD 32 / 16 / 8. Author 32 dirs in Blender; derive 16 and 8."],

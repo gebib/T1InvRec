@@ -79,7 +79,7 @@ public sealed class UiTextPick {
             UiCursor.RequestText();
         }
 
-        var shift = Keyboard.GetState().IsKeyDown(Keys.LeftShift) || Keyboard.GetState().IsKeyDown(Keys.RightShift);
+        var shift = DeviceInput.Keyboard().IsKeyDown(Keys.LeftShift) || DeviceInput.Keyboard().IsKeyDown(Keys.RightShift);
         if (onGlyph && primaryPressed) {
             var dist = Math.Abs(pointer.X - _lastClickPos.X) + Math.Abs(pointer.Y - _lastClickPos.Y);
             if (doubleClick || (_lastClickTime >= 0 && time - _lastClickTime <= 0.4f && dist <= 16)) {
@@ -114,7 +114,7 @@ public sealed class UiTextPick {
 
         var dt = _lastTime < 0 ? 0f : Math.Max(0f, time - _lastTime);
         _lastTime = time;
-        var keys = Keyboard.GetState();
+        var keys = DeviceInput.Keyboard();
         var names = keys.GetPressedKeys().Select(k => k.ToString()).ToArray();
         var ctrl = keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl);
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);

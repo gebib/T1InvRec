@@ -27,27 +27,33 @@ public sealed class InputMap {
     public bool InvertScrollHorizontal { get; set; }
 
     public IReadOnlyList<InputEvent> Update(GameTime gameTime) {
+        if (!InputListen.WindowActive) {
+            var mouse = Mouse.GetState();
+            _previousWheel = mouse.ScrollWheelValue;
+            return _matcher.Poll(Stack, [], false, false, false, [], gameTime.TotalGameTime);
+        }
+
         var keyboard = Keyboard.GetState();
-        var mouse = Mouse.GetState();
+        var mouseActive = Mouse.GetState();
         var keys = keyboard.GetPressedKeys().Select(k => k.ToString()).ToArray();
         var mouseDown = new List<string>();
-        if (mouse.LeftButton == ButtonState.Pressed) {
+        if (mouseActive.LeftButton == ButtonState.Pressed) {
             mouseDown.Add("Left");
         }
 
-        if (mouse.RightButton == ButtonState.Pressed) {
+        if (mouseActive.RightButton == ButtonState.Pressed) {
             mouseDown.Add("Right");
         }
 
-        if (mouse.MiddleButton == ButtonState.Pressed) {
+        if (mouseActive.MiddleButton == ButtonState.Pressed) {
             mouseDown.Add("Middle");
         }
 
-        if (mouse.XButton1 == ButtonState.Pressed) {
+        if (mouseActive.XButton1 == ButtonState.Pressed) {
             mouseDown.Add("XButton1");
         }
 
-        if (mouse.XButton2 == ButtonState.Pressed) {
+        if (mouseActive.XButton2 == ButtonState.Pressed) {
             mouseDown.Add("XButton2");
         }
 
@@ -55,7 +61,7 @@ public sealed class InputMap {
         var shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
         var alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
         var events = _matcher.Poll(Stack, keys, ctrl, shift, alt, mouseDown, gameTime.TotalGameTime).ToList();
-        var wheel = mouse.ScrollWheelValue;
+        var wheel = mouseActive.ScrollWheelValue;
         if (wheel != _previousWheel && Stack.Top == InputContext.Gameplay) {
             var delta = wheel - _previousWheel;
             if (InvertScrollVertical) {

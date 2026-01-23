@@ -3,6 +3,7 @@ using ImGuiNET;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using T1InvRec.Data.Input;
 using Vector2 = System.Numerics.Vector2;
 using XnaVector2 = Microsoft.Xna.Framework.Vector2;
 using XnaColor = Microsoft.Xna.Framework.Color;
@@ -76,6 +77,22 @@ public sealed class ImGuiMonoGameRenderer : IDisposable {
 
     private void UpdateInput(ImGuiIOPtr io) {
         var mouse = Mouse.GetState();
+        if (!InputListen.WindowActive) {
+            io.MouseDown[0] = false;
+            io.MouseDown[1] = false;
+            io.MouseDown[2] = false;
+            io.MouseDown[3] = false;
+            io.MouseDown[4] = false;
+            io.MouseWheel = 0;
+            io.MouseWheelH = 0;
+            io.KeyCtrl = false;
+            io.KeyShift = false;
+            io.KeyAlt = false;
+            _previousScrollWheel = mouse.ScrollWheelValue;
+            _previousHorizontalWheel = mouse.HorizontalScrollWheelValue;
+            return;
+        }
+
         var keyboard = Keyboard.GetState();
 
         io.MousePos = new Vector2(mouse.X, mouse.Y);

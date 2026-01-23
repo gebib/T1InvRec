@@ -63,8 +63,8 @@ public sealed class DebugTerminalOverlay {
 
     public void Update(GameTime gameTime, Point designPointer) {
         _caretSeconds += gameTime.ElapsedGameTime.TotalSeconds;
-        var keyboard = Keyboard.GetState();
-        var mouse = Mouse.GetState();
+        var keyboard = DeviceInput.Keyboard();
+        var mouse = DeviceInput.Mouse();
         ApplyWheel(mouse.ScrollWheelValue);
         LayoutLog(out var logTop, out var pad);
         UpdateLogPick(gameTime, designPointer, mouse, logTop, pad);
@@ -259,7 +259,7 @@ public sealed class DebugTerminalOverlay {
         if (Font is not null && hover && pressed) {
             var now = gameTime.TotalGameTime.TotalSeconds;
             var dist = Math.Abs(designPointer.X - _lastClickPos.X) + Math.Abs(designPointer.Y - _lastClickPos.Y);
-            var shift = Keyboard.GetState().IsKeyDown(Keys.LeftShift) || Keyboard.GetState().IsKeyDown(Keys.RightShift);
+            var shift = DeviceInput.Keyboard().IsKeyDown(Keys.LeftShift) || DeviceInput.Keyboard().IsKeyDown(Keys.RightShift);
             if (_lastClickSeconds >= 0 && now - _lastClickSeconds <= 0.4 && dist <= 16) {
                 Session.SelectWordAt(CaretFromX(designPointer.X));
                 _dragging = false;
