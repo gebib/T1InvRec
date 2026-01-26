@@ -87,7 +87,7 @@ export const PHASE_PT03: Phase = {
     "Full GDD default keyboard/mouse map behind an action map. Remap UI is production — action names must already exist so remap is data later, not a rewrite.",
   exitCriteria: [
     "Every GDD §9 binding has an action id and a default chord.",
-    "Contexts: Menu, Gameplay, Pause, Terminal — Esc and Ctrl+Shift+T obey the stack.",
+    "Contexts: Menu, Gameplay, Pause, Terminal, Text — Esc and grave/`~` obey the stack.",
     "No raw Key.Escape checks scattered in screens (go through the map).",
   ],
   subphases: [
@@ -122,7 +122,7 @@ export const PHASE_PT03: Phase = {
         ),
         todo(
           "pt03-a4",
-          "Ctrl+Shift+T toggles the debug terminal in every context, including menus and mid-match.",
+          "Grave / ~, Ctrl+grave, or Ctrl+Alt+T toggles the debug terminal in every context, including menus and mid-match. Ctrl+Shift+T is the frozen reopen-tab chord, not the terminal.",
           C,
         ),
         todo(
@@ -139,7 +139,7 @@ export const PHASE_PT03: Phase = {
       ],
       {
         ascii: [
-          "  [Ctrl+Shift+T] ── always ──► Terminal overlay",
+          "  [` / ~ / Ctrl+` / Ctrl+Alt+T] ── always ──► Terminal overlay",
           "  [Esc]",
           "     if Terminal open ──► close Terminal",
           "     else if Gameplay ──► Pause menu",
@@ -162,7 +162,7 @@ export const PHASE_PT04: Phase = {
     "One exe, view modes, and a typed debug terminal that works even before the world exists. Expand commands as systems come online; register them from modules, do not hard-code a giant switch in Game1.",
   exitCriteria: [
     "App boots to main menu (placeholder art OK).",
-    "Ctrl+Shift+T opens a terminal; help lists commands; Esc closes it.",
+    "Grave / ~ / Ctrl+grave / Ctrl+Alt+T opens a terminal; help lists commands; Esc closes it.",
     "Terminal still works after entering a match.",
   ],
   subphases: [
@@ -244,6 +244,7 @@ export const PHASE_PT05: Phase = {
           "pt05-m1",
           "Screen stack + focus + keyboard/mouse-first button widgets (gamepad-ready, not required).",
           C,
+          "Last-input-wins: keyboard and wheel freeze hover; mouse re-arms on click or ~8px move. Enter / middle-click confirm the focused control (Enter does not repeat). Wheel notches = arrows. Esc / mouse back never quit. Full chords: GDD a0 §9.3.",
         ),
         todo(
           "pt05-m2",

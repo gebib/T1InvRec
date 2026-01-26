@@ -210,4 +210,5 @@ export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as 
   ["Orders", "S stop, G guard, Z waypoints, X scatter, D deploy, attack-move / force / crush"],
   ["Build / economy", "Q W E R tabs, K repair, L sell"],
   ["Meta", "Tab diplomacy, Enter chat, Backspace team chat, Cheer/C (no-op is OK)"],
+  ["Frozen shell", "Esc / mouse back = Back (never quit); mouse forward = history; Enter / middle-click confirm; ` terminal (not Ctrl+Shift+T)"],
 ]);

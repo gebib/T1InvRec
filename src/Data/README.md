@@ -6,7 +6,7 @@
 |--------------------------|------------------------------------------------|
 | **Namespace / assembly** | `T1InvRec.Data`                                |
 | **Depends on**           | (none in `src/`)                               |
-| **Used by**              | almost every module + `Cli` validate (`patch`) |
+| **Used by**              | almost every module |
 
 ```text
 Data/
@@ -24,6 +24,6 @@ Data/
 
 **On disk:** shipped JSON/maps/locales live under `content/T1InvRec/`. This project is the **C# shape + loaders**, not the files themselves.
 
-Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`, `DebugTerminalTests`, `LetterboxMathTests`.
+Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`, `DebugTerminalTests`, `LetterboxMathTests`. Input layouts (gameplay remap shape, frozen menu chords, frozen text-edit) live in `Input/` — see GDD `a0` §9.
 
 **Why separate from Sim?** So tools can validate a data pack without spinning a full match, and so UI can look up strings without referencing Sim internals.
