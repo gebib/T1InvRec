@@ -47,7 +47,7 @@ public static class UiDraw {
     }
 
     public static void OrangeEdge(UiContext context, Rectangle bounds) {
-        GlowBorder(context, bounds, UiTheme.Orange, 2);
+        GlowBorder(context, bounds, UiTheme.Cyan, 2);
     }
 
     public static void BreathingGlow(UiContext context, Rectangle bounds, Color color, float time) {

@@ -80,14 +80,18 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
         if (usedAtlas) {
             var color = frameName == "normal" ? tint : Color.White;
             atlas!.Draw(context.SpriteBatch, frameName, Bounds, color);
+        } else if (Selected) {
+            UiDraw.Fill(context, Bounds, UiTheme.TabOn);
         } else {
             UiDraw.Fill(context, Bounds, UiControlTint.Multiply(UiTheme.BgRaised, tint));
         }
 
-        if ((GlowOnHover && hot && CanActivate) || Selected) {
+        if (Selected && !usedAtlas) {
+            UiDraw.Border(context, Bounds, UiTheme.TabOn);
+        } else if ((GlowOnHover && hot && CanActivate) || (Selected && usedAtlas)) {
             UiDraw.OrangeEdge(context, Bounds);
         } else if (!usedAtlas) {
-            UiDraw.Border(context, Bounds, Locked ? UiTheme.Red : hot ? UiTheme.Orange : UiTheme.Border);
+            UiDraw.Border(context, Bounds, Locked ? UiTheme.Red : hot ? UiTheme.Cyan : UiTheme.Border);
         }
 
         if (!string.IsNullOrEmpty(Text)) {
@@ -95,9 +99,11 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
                 ? UiTheme.Red
                 : Disabled
                     ? UiTheme.TextMuted
-                    : hot || Selected
-                        ? UiTheme.Orange
-                        : UiTheme.Text;
+                    : Selected && !usedAtlas
+                        ? UiTheme.Ink
+                        : hot
+                            ? UiTheme.CyanSoft
+                            : UiTheme.Text;
             UiDraw.TextCentered(context, Text, Bounds, textColor, Style == UiButtonStyle.Compact ? UiType.Body : UiType.Label);
         }
 

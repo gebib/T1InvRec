@@ -92,7 +92,7 @@ public sealed class ReplaysScreen : UiScreen {
         }
 
         for (var i = 0; i < _rows.Count; i++) {
-            var color = _rowSpots[i].Focused ? UiTheme.Orange : UiTheme.Text;
+            var color = _rowSpots[i].Focused ? UiTheme.CyanSoft : UiTheme.Text;
             UiDraw.Text(context, $"{_rows[i].MatchId}   {_rows[i].MapId}   {_rows[i].Playlist}   {_rows[i].Source}", new Vector2(table.X + 24, table.Y + 24 + i * 32), color, UiType.Small);
         }
 

@@ -289,7 +289,7 @@ public sealed class SkirmishSetupScreen : UiScreen {
     }
 
     private void DrawHeader(UiContext context, int col, string key) {
-        UiDraw.TextCentered(context, _host.T(key), _table.Header(col), UiTheme.Orange, UiType.Caption);
+        UiDraw.TextCentered(context, _host.T(key), _table.Header(col), UiTheme.TextAmber, UiType.Caption);
     }
 
     private void OpenMapPicker() {

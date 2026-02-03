@@ -9,9 +9,9 @@ namespace T1InvRec.UI.Core;
 /// </summary>
 public static class UiControlTint {
     public static readonly Color Default = Color.White;
-    public static readonly Color Hover = new(255, 214, 170);
-    public static readonly Color Active = new(210, 210, 210);
-    public static readonly Color Disabled = new(110, 118, 130);
+    public static readonly Color Hover = new(170, 220, 255);
+    public static readonly Color Active = new(190, 205, 215);
+    public static readonly Color Disabled = new(90, 100, 110);
     public static readonly Color Locked = new(255, 150, 150);
 
     public static Color Multiply(Color source, Color tint) {

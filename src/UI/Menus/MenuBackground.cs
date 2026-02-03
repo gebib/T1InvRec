@@ -12,5 +12,6 @@ public static class MenuBackground {
         _ = time;
         _ = threeColumn;
         UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight), UiTheme.Bg);
+        UiDraw.Scanlines(context, new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight), 4);
     }
 }

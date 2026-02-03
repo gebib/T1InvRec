@@ -265,13 +265,13 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             var size = Math.Min(28, Math.Min(box.Width, box.Height) - 10);
             var sq = new Rectangle(box.X + (box.Width - size) / 2, box.Y + (box.Height - size) / 2, size, size);
             UiDraw.Fill(context, sq, swatch);
-            UiDraw.Border(context, sq, disabled || dimmed ? UiTheme.TextMuted : hover ? UiTheme.Orange : UiTheme.Border);
+            UiDraw.Border(context, sq, disabled || dimmed ? UiTheme.TextMuted : hover ? UiTheme.Cyan : UiTheme.Border);
             return;
         }
 
         var color = dimmed
-            ? hover ? new Color(150, 158, 170) : new Color(68, 76, 88)
-            : disabled ? UiTheme.TextMuted : hover || pressed ? UiTheme.Orange : UiTheme.Text;
+            ? hover ? new Color(150, 168, 178) : new Color(68, 80, 90)
+            : disabled ? UiTheme.TextMuted : UiTheme.TextAmber;
         UiDraw.TextCentered(context, text, box, color, UiType.Small);
     }
 }

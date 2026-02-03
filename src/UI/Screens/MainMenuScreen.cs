@@ -68,9 +68,9 @@ public sealed class MainMenuScreen : UiScreen {
             button.Draw(context);
         }
 
-        UiDraw.Soldier(context, UiDraw.Inflate(_intel.Bounds, -8, -8), _intel.Hovered || _intel.Focused ? UiTheme.Orange : UiTheme.Cyan);
-        UiDraw.Film(context, UiDraw.Inflate(_replays.Bounds, -8, -8), _replays.Hovered || _replays.Focused ? UiTheme.Orange : UiTheme.Cyan);
-        UiDraw.Gear(context, UiDraw.Inflate(_options.Bounds, -8, -8), _options.Hovered || _options.Focused ? UiTheme.Orange : UiTheme.Cyan);
+        UiDraw.Soldier(context, UiDraw.Inflate(_intel.Bounds, -8, -8), _intel.Hovered || _intel.Focused ? UiTheme.CyanSoft : UiTheme.Text);
+        UiDraw.Film(context, UiDraw.Inflate(_replays.Bounds, -8, -8), _replays.Hovered || _replays.Focused ? UiTheme.CyanSoft : UiTheme.Text);
+        UiDraw.Gear(context, UiDraw.Inflate(_options.Bounds, -8, -8), _options.Hovered || _options.Focused ? UiTheme.CyanSoft : UiTheme.Text);
         MenuChrome.Draw(context, _host, "", _focus.Hint);
     }
 

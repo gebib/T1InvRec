@@ -6,13 +6,24 @@ namespace T1InvRec.Data.Prefs;
 public sealed class UserPrefs {
     public string Locale { get; set; } = "en";
     public int MasterVolume { get; set; } = 100;
-    public int MusicVolume { get; set; } = 80;
+    public int MusicVolume { get; set; } = 100;
     public int SfxVolume { get; set; } = 100;
     public int VoiceVolume { get; set; } = 100;
-    public int AmbientVolume { get; set; } = 70;
+    public int AmbientVolume { get; set; } = 100;
+    public int MaxAudioChannels { get; set; } = 10;
+    public int DynamicRangeCompression { get; set; } = 100;
+    public int UnitBarkFrequency { get; set; } = 100;
+    public string AudioQuality { get; set; } = QualityPresets.UltraHighest;
     public string Resolution { get; set; } = "1920x1080";
     public string DisplayMode { get; set; } = "Windowed";
     public bool VSync { get; set; } = true;
+    public int FrameCap { get; set; } = 60;
+    public bool IntegerScaling { get; set; } = true;
+    public string GraphicsQuality { get; set; } = QualityPresets.UltraHighest;
+    public string SpriteQuality { get; set; } = QualityPresets.High;
+    public string DynamicLightLimit { get; set; } = QualityPresets.Severe;
+    public string ShadowQuality { get; set; } = QualityPresets.High;
+    public string GlobalIllumination { get; set; } = QualityPresets.High;
     public bool FogOfWar { get; set; } = true;
     public bool SeenMultiplayerIntro { get; set; }
     public int RankLevel { get; set; }
@@ -48,9 +59,20 @@ public sealed class UserPrefs {
             SfxVolume = SfxVolume,
             VoiceVolume = VoiceVolume,
             AmbientVolume = AmbientVolume,
+            MaxAudioChannels = MaxAudioChannels,
+            DynamicRangeCompression = DynamicRangeCompression,
+            UnitBarkFrequency = UnitBarkFrequency,
+            AudioQuality = AudioQuality,
             Resolution = Resolution,
             DisplayMode = DisplayMode,
             VSync = VSync,
+            FrameCap = FrameCap,
+            IntegerScaling = IntegerScaling,
+            GraphicsQuality = GraphicsQuality,
+            SpriteQuality = SpriteQuality,
+            DynamicLightLimit = DynamicLightLimit,
+            ShadowQuality = ShadowQuality,
+            GlobalIllumination = GlobalIllumination,
             FogOfWar = FogOfWar,
             SeenMultiplayerIntro = SeenMultiplayerIntro,
             RankLevel = RankLevel,
@@ -62,5 +84,38 @@ public sealed class UserPrefs {
             InvertScrollVertical = InvertScrollVertical,
             InvertScrollHorizontal = InvertScrollHorizontal
         };
+    }
+
+    public void CopyFrom(UserPrefs other) {
+        Locale = other.Locale;
+        MasterVolume = other.MasterVolume;
+        MusicVolume = other.MusicVolume;
+        SfxVolume = other.SfxVolume;
+        VoiceVolume = other.VoiceVolume;
+        AmbientVolume = other.AmbientVolume;
+        MaxAudioChannels = other.MaxAudioChannels;
+        DynamicRangeCompression = other.DynamicRangeCompression;
+        UnitBarkFrequency = other.UnitBarkFrequency;
+        AudioQuality = other.AudioQuality;
+        Resolution = other.Resolution;
+        DisplayMode = other.DisplayMode;
+        VSync = other.VSync;
+        FrameCap = other.FrameCap;
+        IntegerScaling = other.IntegerScaling;
+        GraphicsQuality = other.GraphicsQuality;
+        SpriteQuality = other.SpriteQuality;
+        DynamicLightLimit = other.DynamicLightLimit;
+        ShadowQuality = other.ShadowQuality;
+        GlobalIllumination = other.GlobalIllumination;
+        FogOfWar = other.FogOfWar;
+        SeenMultiplayerIntro = other.SeenMultiplayerIntro;
+        RankLevel = other.RankLevel;
+        RankVariant = other.RankVariant;
+        HideSystemRank = other.HideSystemRank;
+        MatchmakingArea = other.MatchmakingArea;
+        GameNickname = other.GameNickname;
+        HideServiceStatus = other.HideServiceStatus;
+        InvertScrollVertical = other.InvertScrollVertical;
+        InvertScrollHorizontal = other.InvertScrollHorizontal;
     }
 }

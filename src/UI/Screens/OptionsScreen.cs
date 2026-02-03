@@ -17,11 +17,24 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiButton _controls = new();
     private readonly UiButton _menu = new();
     private readonly MenuHost _host;
+    private readonly UiCycleField _graphicsPreset = new();
     private readonly UiCycleField _resolution = new();
+    private readonly UiCycleField _vsync = new();
+    private readonly UiCycleField _frameCap = new();
+    private readonly UiCycleField _integerScale = new();
+    private readonly UiCycleField _spriteQuality = new();
+    private readonly UiCycleField _lightLimit = new();
+    private readonly UiCycleField _shadowQuality = new();
+    private readonly UiCycleField _gi = new();
+    private readonly UiCycleField _audioPreset = new();
     private readonly UiSlider _master = new();
     private readonly UiSlider _music = new();
     private readonly UiSlider _sfx = new();
     private readonly UiSlider _voice = new();
+    private readonly UiSlider _ambient = new();
+    private readonly UiCycleField _channels = new();
+    private readonly UiSlider _drc = new();
+    private readonly UiSlider _bark = new();
     private readonly UiCycleField _fog = new();
     private readonly UiCheckbox _invertScrollV = new();
     private readonly UiCheckbox _invertScrollH = new();
@@ -41,6 +54,7 @@ public sealed class OptionsScreen : UiScreen {
     private int _captureIndex = -1;
     private bool _confirmReset;
     private bool _wired;
+    private bool _syncing;
     private KeyboardState _prevKeys;
 
     public OptionsScreen(MenuHost host) {
@@ -48,21 +62,16 @@ public sealed class OptionsScreen : UiScreen {
     }
 
     public override void OnEnter() {
-        _general.Bounds = new Rectangle(48, 170, 180, 40);
-        _game.Bounds = new Rectangle(236, 170, 180, 40);
-        _controls.Bounds = new Rectangle(424, 170, 220, 40);
-        _menu.Bounds = new Rectangle(652, 170, 220, 40);
-        _back.Bounds = MenuLayout.CenterColumn(980);
-        _resetAll.Bounds = new Rectangle(80, 860, 360, 44);
-        _resolution.Bounds = new Rectangle(80, 280, 720, 40);
-        _display.Bounds = new Rectangle(80, 330, 720, 40);
-        _fog.Bounds = new Rectangle(80, 380, 720, 40);
-        _master.Bounds = new Rectangle(1000, 280, 700, 50);
-        _music.Bounds = new Rectangle(1000, 350, 700, 50);
-        _sfx.Bounds = new Rectangle(1000, 420, 700, 50);
-        _voice.Bounds = new Rectangle(1000, 490, 700, 50);
-        _invertScrollV.Bounds = new Rectangle(80, 300, 800, 40);
-        _invertScrollH.Bounds = new Rectangle(80, 350, 800, 40);
+        _general.Bounds = new Rectangle(64, 168, 200, 40);
+        _game.Bounds = new Rectangle(272, 168, 200, 40);
+        _controls.Bounds = new Rectangle(480, 168, 220, 40);
+        _menu.Bounds = new Rectangle(708, 168, 220, 40);
+        _back.Bounds = MenuLayout.CenterColumn(MenuLayout.FooterButtonY());
+        _resetAll.Bounds = new Rectangle(64, 530, 360, 44);
+        LayoutGeneral();
+        _fog.Bounds = new Rectangle(64, 470, 860, 40);
+        _invertScrollV.Bounds = new Rectangle(64, 300, 800, 40);
+        _invertScrollH.Bounds = new Rectangle(64, 350, 800, 40);
         _saveBinds.Bounds = new Rectangle(80, 900, 200, 40);
         _exportBinds.Bounds = new Rectangle(300, 900, 200, 40);
         _loadBinds.Bounds = new Rectangle(520, 900, 200, 40);
@@ -70,15 +79,9 @@ public sealed class OptionsScreen : UiScreen {
         _confirmYes.Bounds = new Rectangle(700, 520, 220, 48);
         _confirmNo.Bounds = new Rectangle(960, 520, 220, 48);
         _resolution.Options = ["1920x1080", "2560x1440", "3840x2160"];
-        _display.Options = ["Windowed", "Fullscreen"];
-        _fog.Options = [_host.T("ui.common.on"), _host.T("ui.common.off")];
-        _resolution.Index = Math.Max(0, _resolution.Options.ToList().IndexOf(_host.Prefs.Resolution));
-        _display.Index = _host.Prefs.IsFullscreen ? 1 : 0;
+        FillLocalizedOptions();
+        SyncGeneralFromPrefs();
         _fog.Index = _host.Prefs.FogOfWar ? 0 : 1;
-        _master.Value = _host.Prefs.MasterVolume;
-        _music.Value = _host.Prefs.MusicVolume;
-        _sfx.Value = _host.Prefs.SfxVolume;
-        _voice.Value = _host.Prefs.VoiceVolume;
         _invertScrollV.Checked = _host.Prefs.InvertScrollVertical;
         _invertScrollH.Checked = _host.Prefs.InvertScrollHorizontal;
         if (!_wired) {
@@ -99,10 +102,7 @@ public sealed class OptionsScreen : UiScreen {
                 _bindSpots[i].Clicked += () => _captureIndex = row + _bindScroll;
             }
 
-            _master.Changed += v => _host.Prefs.MasterVolume = v;
-            _music.Changed += v => _host.Prefs.MusicVolume = v;
-            _sfx.Changed += v => _host.Prefs.SfxVolume = v;
-            _voice.Changed += v => _host.Prefs.VoiceVolume = v;
+            WireGeneral();
             _invertScrollV.Changed += v => _host.Prefs.InvertScrollVertical = v;
             _invertScrollH.Changed += v => _host.Prefs.InvertScrollHorizontal = v;
             _wired = true;
@@ -128,11 +128,22 @@ public sealed class OptionsScreen : UiScreen {
         _menu.Selected = _tab == 3;
         _resolution.Label = _host.T("ui.options.resolution");
         _display.Label = _host.T("ui.options.display_mode");
-        _fog.Label = _host.T("ui.options.fog");
+        _vsync.Label = _host.T("ui.options.vsync");
+        _frameCap.Label = _host.T("ui.options.framerate_cap");
+        _integerScale.Label = _host.T("ui.options.integer_scaling");
+        _spriteQuality.Label = _host.T("ui.options.sprite_quality");
+        _lightLimit.Label = _host.T("ui.options.light_limit");
+        _shadowQuality.Label = _host.T("ui.options.shadow_quality");
+        _gi.Label = _host.T("ui.options.global_illumination");
         _master.Label = _host.T("ui.options.volume_master");
-        _music.Label = _host.T("ui.options.volume_music");
         _sfx.Label = _host.T("ui.options.volume_sfx");
         _voice.Label = _host.T("ui.options.volume_voice");
+        _music.Label = _host.T("ui.options.volume_music");
+        _ambient.Label = _host.T("ui.options.volume_ambient");
+        _channels.Label = _host.T("ui.options.audio_channels");
+        _drc.Label = _host.T("ui.options.dynamic_range");
+        _bark.Label = _host.T("ui.options.bark_frequency");
+        _fog.Label = _host.T("ui.options.fog");
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
 
         if (_confirmReset) {
@@ -154,9 +165,11 @@ public sealed class OptionsScreen : UiScreen {
         var targets = new List<IUiFocusTarget> { _general, _game, _controls, _menu, _back };
         _menuListSpot.Visible = false;
         if (_tab == 0) {
-            targets.AddRange([_resolution, _display, _fog, _master, _music, _sfx, _voice, _resetAll]);
+            FillLocalizedOptions();
+            targets.AddRange(GeneralTargets());
         } else if (_tab == 1) {
-            targets.AddRange([_invertScrollV, _invertScrollH]);
+            _fog.Options = OnOff();
+            targets.AddRange([_invertScrollV, _invertScrollH, _fog, _resetAll]);
         } else if (_tab == 2) {
             targets.AddRange([_saveBinds, _exportBinds, _loadBinds, _resetBinds]);
             var count = UniqueActions().Count;
@@ -259,19 +272,20 @@ public sealed class OptionsScreen : UiScreen {
         }
 
         if (_tab == 0) {
-            _resolution.Update(context, input, previousInput);
-            _display.Update(context, input, previousInput);
-            _fog.Update(context, input, previousInput);
-            _master.Update(context, input, previousInput);
-            _music.Update(context, input, previousInput);
-            _sfx.Update(context, input, previousInput);
-            _voice.Update(context, input, previousInput);
-            _resetAll.Update(context, input, previousInput);
+            foreach (var field in GeneralCycleFields()) {
+                field.Update(context, input, previousInput);
+            }
+
+            foreach (var slider in GeneralSliders()) {
+                slider.Update(context, input, previousInput);
+            }
         } else if (_tab == 1) {
             _invertScrollV.Label = _host.T("ui.options.invert_scroll_vertical");
             _invertScrollH.Label = _host.T("ui.options.invert_scroll_horizontal");
             _invertScrollV.Update(context, input, previousInput);
             _invertScrollH.Update(context, input, previousInput);
+            _fog.Update(context, input, previousInput);
+            _resetAll.Update(context, input, previousInput);
         } else if (_tab == 2) {
             _saveBinds.Update(context, input, previousInput);
             _exportBinds.Update(context, input, previousInput);
@@ -282,29 +296,22 @@ public sealed class OptionsScreen : UiScreen {
 
     public override void Draw(UiContext context) {
         MenuBackground.Draw(context, _host.Time);
-        UiDraw.Text(context, _host.T("ui.options.title"), new Vector2(48, 92), UiTheme.Text, UiType.Title);
+        UiDraw.Text(context, _host.T("ui.menu.settings"), new Vector2(64, 88), UiTheme.Text, UiType.Title);
+        UiDraw.Text(context, _host.T("ui.options.subtitle"), new Vector2(64, 124), UiTheme.TextMuted, UiType.Body);
         _general.Draw(context);
         _game.Draw(context);
         _controls.Draw(context);
         _menu.Draw(context);
         if (_tab == 0) {
-            UiDraw.Text(context, _host.T("ui.options.graphics"), new Vector2(80, 236), UiTheme.Orange, UiType.Callout);
-            UiDraw.Text(context, _host.T("ui.options.audio"), new Vector2(1000, 236), UiTheme.Orange, UiType.Callout);
-            _resolution.Draw(context);
-            _display.Draw(context);
-            _fog.Draw(context);
-            _master.Draw(context);
-            _music.Draw(context);
-            _sfx.Draw(context);
-            _voice.Draw(context);
-            _resetAll.Draw(context);
+            DrawGeneral(context);
         } else if (_tab == 1) {
-            UiDraw.Text(context, _host.T("ui.options.tab.game"), new Vector2(80, 250), UiTheme.Orange, UiType.Callout);
+            UiDraw.Text(context, _host.T("ui.options.tab.game"), new Vector2(64, 250), UiTheme.Orange, UiType.Callout);
             _invertScrollV.Draw(context);
             _invertScrollH.Draw(context);
-            UiDraw.Text(context, _host.T("ui.options.invert_scroll_hint"), new Vector2(80, 410), UiTheme.TextMuted, UiType.Body);
-            UiDraw.Text(context, _host.T("ui.options.fog") + ": " + _fog.Value, new Vector2(80, 460), UiTheme.Text, UiType.Body);
-            UiDraw.Text(context, _host.T("ui.options.game_hint"), new Vector2(80, 500), UiTheme.TextMuted, UiType.Body);
+            UiDraw.Text(context, _host.T("ui.options.invert_scroll_hint"), new Vector2(64, 410), UiTheme.TextMuted, UiType.Body);
+            _fog.Draw(context);
+            _resetAll.Draw(context);
+            UiDraw.Text(context, _host.T("ui.options.game_hint"), new Vector2(64, 590), UiTheme.TextMuted, UiType.Body);
         } else if (_tab == 2) {
             DrawBindRows(context, UniqueActions().Select(a => (a.ToString(), Chord(FirstBinding(a)))).ToList());
         } else {
@@ -322,12 +329,253 @@ public sealed class OptionsScreen : UiScreen {
         }
 
         _back.Draw(context);
-        MenuChrome.Draw(context, _host, _host.T("ui.options.title"), _host.T("ui.settings.language") + ": " + _host.Prefs.Locale);
+        MenuChrome.Draw(context, _host, _host.T("ui.menu.settings"), _host.T("ui.settings.language") + ": " + _host.Prefs.Locale);
     }
 
     public override void OnExit() {
         Apply();
         _host.SavePrefs();
+    }
+
+    private const int LeftX = 64;
+    private const int LeftW = 860;
+    private const int RightX = 992;
+    private const int RightW = 864;
+    private const int PresetW = 260;
+    private const int HeadY = 226;
+    private const int Row0 = 276;
+    private const int RowH = 40;
+    private const int RowStride = 48;
+
+    private void LayoutGeneral() {
+        _graphicsPreset.Bounds = new Rectangle(LeftX + LeftW - PresetW, HeadY, PresetW, RowH);
+        _audioPreset.Bounds = new Rectangle(RightX + RightW - PresetW, HeadY, PresetW, RowH);
+        PlaceColumn([
+            _resolution, _display, _vsync, _frameCap, _integerScale, _spriteQuality, _lightLimit, _shadowQuality, _gi
+        ], LeftX, LeftW, Row0);
+        PlaceColumn([
+            _master, _sfx, _voice, _music, _ambient, _channels, _drc, _bark
+        ], RightX, RightW, Row0);
+    }
+
+    private static void PlaceColumn(UiElement[] rows, int x, int width, int y) {
+        for (var i = 0; i < rows.Length; i++) {
+            var bounds = new Rectangle(x, y + i * RowStride, width, RowH);
+            switch (rows[i]) {
+                case UiCycleField cycle:
+                    cycle.Bounds = bounds;
+                    break;
+                case UiSlider slider:
+                    slider.Bounds = bounds;
+                    break;
+            }
+        }
+    }
+
+    private IEnumerable<UiCycleField> GeneralCycleFields() {
+        return [
+            _graphicsPreset, _resolution, _display, _vsync, _frameCap, _integerScale, _spriteQuality, _lightLimit,
+            _shadowQuality, _gi, _audioPreset, _channels
+        ];
+    }
+
+    private IEnumerable<UiSlider> GeneralSliders() {
+        return [_master, _sfx, _voice, _music, _ambient, _drc, _bark];
+    }
+
+    private IUiFocusTarget[] GeneralTargets() {
+        return [
+            _graphicsPreset, _resolution, _display, _vsync, _frameCap, _integerScale, _spriteQuality, _lightLimit,
+            _shadowQuality, _gi, _audioPreset, _master, _sfx, _voice, _music, _ambient, _channels, _drc, _bark
+        ];
+    }
+
+    private string[] OnOff() {
+        return [_host.T("ui.common.on"), _host.T("ui.common.off")];
+    }
+
+    private string[] OverallLabels() {
+        return [
+            QualityLabel(QualityPresets.Low),
+            QualityLabel(QualityPresets.Medium),
+            QualityLabel(QualityPresets.High),
+            QualityLabel(QualityPresets.Ultra),
+            QualityLabel(QualityPresets.UltraHighest)
+        ];
+    }
+
+    private string QualityLabel(string token) {
+        return token switch {
+            QualityPresets.Low => _host.T("ui.options.quality.low"),
+            QualityPresets.Medium => _host.T("ui.options.quality.medium"),
+            QualityPresets.High => _host.T("ui.options.quality.high"),
+            QualityPresets.Ultra => _host.T("ui.options.quality.ultra"),
+            QualityPresets.UltraHighest => _host.T("ui.options.quality.ultra_highest"),
+            QualityPresets.Off => _host.T("ui.options.quality.off"),
+            QualityPresets.Severe => _host.T("ui.options.quality.severe"),
+            QualityPresets.Custom => _host.T("ui.options.quality.custom"),
+            _ => token
+        };
+    }
+
+    private string[] TokenLabels(IReadOnlyList<string> tokens) {
+        return tokens.Select(QualityLabel).ToArray();
+    }
+
+    private string[] FrameCapLabels() {
+        return QualityPresets.FrameCaps.Select(cap =>
+            cap <= 0 ? _host.T("ui.options.framerate.unlimited") : cap + " FPS").ToArray();
+    }
+
+    private string[] ChannelLabels() {
+        return QualityPresets.Channels.Select(n => n.ToString()).ToArray();
+    }
+
+    private void FillLocalizedOptions() {
+        _graphicsPreset.Options = OverallOptions(_host.Prefs.GraphicsQuality);
+        _audioPreset.Options = OverallOptions(_host.Prefs.AudioQuality);
+        _display.Options = [_host.T("ui.options.display.window"), _host.T("ui.options.display.fullscreen")];
+        _vsync.Options = OnOff();
+        _frameCap.Options = FrameCapLabels();
+        _integerScale.Options = OnOff();
+        _spriteQuality.Options = TokenLabels(QualityPresets.Sprite);
+        _lightLimit.Options = TokenLabels(QualityPresets.Lights);
+        _shadowQuality.Options = TokenLabels(QualityPresets.Shadows);
+        _gi.Options = TokenLabels(QualityPresets.Gi);
+        _channels.Options = ChannelLabels();
+        _fog.Options = OnOff();
+    }
+
+    private string[] OverallOptions(string token) {
+        var labels = OverallLabels();
+        return token == QualityPresets.Custom
+            ? labels.Concat([QualityLabel(QualityPresets.Custom)]).ToArray()
+            : labels;
+    }
+
+    private void SyncGeneralFromPrefs() {
+        _syncing = true;
+        var prefs = _host.Prefs;
+        prefs.GraphicsQuality = QualityPresets.MatchGraphics(prefs);
+        prefs.AudioQuality = QualityPresets.MatchAudio(prefs);
+        _graphicsPreset.Options = OverallOptions(prefs.GraphicsQuality);
+        _audioPreset.Options = OverallOptions(prefs.AudioQuality);
+        _graphicsPreset.Index = PresetIndex(prefs.GraphicsQuality);
+        _audioPreset.Index = PresetIndex(prefs.AudioQuality);
+        _resolution.Index = Math.Max(0, _resolution.Options.ToList().IndexOf(prefs.Resolution));
+        _display.Index = prefs.IsFullscreen ? 1 : 0;
+        _vsync.Index = prefs.VSync ? 0 : 1;
+        _frameCap.Index = QualityPresets.IndexOf(QualityPresets.FrameCaps, prefs.FrameCap, 1);
+        _integerScale.Index = prefs.IntegerScaling ? 0 : 1;
+        _spriteQuality.Index = QualityPresets.IndexOf(QualityPresets.Sprite, prefs.SpriteQuality);
+        _lightLimit.Index = QualityPresets.IndexOf(QualityPresets.Lights, prefs.DynamicLightLimit);
+        _shadowQuality.Index = QualityPresets.IndexOf(QualityPresets.Shadows, prefs.ShadowQuality);
+        _gi.Index = QualityPresets.IndexOf(QualityPresets.Gi, prefs.GlobalIllumination);
+        _master.Value = prefs.MasterVolume;
+        _sfx.Value = prefs.SfxVolume;
+        _voice.Value = prefs.VoiceVolume;
+        _music.Value = prefs.MusicVolume;
+        _ambient.Value = prefs.AmbientVolume;
+        _channels.Index = QualityPresets.IndexOf(QualityPresets.Channels, prefs.MaxAudioChannels, 1);
+        _drc.Value = prefs.DynamicRangeCompression;
+        _bark.Value = prefs.UnitBarkFrequency;
+        _syncing = false;
+    }
+
+    private static int PresetIndex(string token) {
+        var i = QualityPresets.IndexOf(QualityPresets.Overall, token, -1);
+        return i < 0 ? QualityPresets.Overall.Length : i;
+    }
+
+    private void WriteGeneralToPrefs() {
+        var prefs = _host.Prefs;
+        prefs.Resolution = _resolution.Value;
+        prefs.DisplayMode = _display.Index == 1 ? "Fullscreen" : "Windowed";
+        prefs.VSync = _vsync.Index == 0;
+        prefs.FrameCap = QualityPresets.FrameCaps[_frameCap.Index];
+        prefs.IntegerScaling = _integerScale.Index == 0;
+        prefs.SpriteQuality = QualityPresets.Sprite[_spriteQuality.Index];
+        prefs.DynamicLightLimit = QualityPresets.Lights[_lightLimit.Index];
+        prefs.ShadowQuality = QualityPresets.Shadows[_shadowQuality.Index];
+        prefs.GlobalIllumination = QualityPresets.Gi[_gi.Index];
+        prefs.MasterVolume = _master.Value;
+        prefs.SfxVolume = _sfx.Value;
+        prefs.VoiceVolume = _voice.Value;
+        prefs.MusicVolume = _music.Value;
+        prefs.AmbientVolume = _ambient.Value;
+        prefs.MaxAudioChannels = QualityPresets.Channels[_channels.Index];
+        prefs.DynamicRangeCompression = _drc.Value;
+        prefs.UnitBarkFrequency = _bark.Value;
+        prefs.GraphicsQuality = QualityPresets.MatchGraphics(prefs);
+        prefs.AudioQuality = QualityPresets.MatchAudio(prefs);
+    }
+
+    private void WireGeneral() {
+        _graphicsPreset.Changed += _ => {
+            if (_syncing || _graphicsPreset.Index >= QualityPresets.Overall.Length) {
+                return;
+            }
+
+            QualityPresets.ApplyGraphics(_host.Prefs, QualityPresets.Overall[_graphicsPreset.Index]);
+            SyncGeneralFromPrefs();
+            _host.SavePrefs();
+        };
+        _audioPreset.Changed += _ => {
+            if (_syncing || _audioPreset.Index >= QualityPresets.Overall.Length) {
+                return;
+            }
+
+            QualityPresets.ApplyAudio(_host.Prefs, QualityPresets.Overall[_audioPreset.Index]);
+            SyncGeneralFromPrefs();
+        };
+        void KnobsChanged() {
+            if (_syncing) {
+                return;
+            }
+
+            WriteGeneralToPrefs();
+            SyncGeneralFromPrefs();
+            _host.SavePrefs();
+        }
+
+        void AudioKnobsChanged() {
+            if (_syncing) {
+                return;
+            }
+
+            WriteGeneralToPrefs();
+            SyncGeneralFromPrefs();
+        }
+
+        _resolution.Changed += _ => KnobsChanged();
+        _display.Changed += _ => KnobsChanged();
+        _vsync.Changed += _ => KnobsChanged();
+        _frameCap.Changed += _ => KnobsChanged();
+        _integerScale.Changed += _ => KnobsChanged();
+        _spriteQuality.Changed += _ => KnobsChanged();
+        _lightLimit.Changed += _ => KnobsChanged();
+        _shadowQuality.Changed += _ => KnobsChanged();
+        _gi.Changed += _ => KnobsChanged();
+        _channels.Changed += _ => AudioKnobsChanged();
+        _master.Changed += _ => AudioKnobsChanged();
+        _sfx.Changed += _ => AudioKnobsChanged();
+        _voice.Changed += _ => AudioKnobsChanged();
+        _music.Changed += _ => AudioKnobsChanged();
+        _ambient.Changed += _ => AudioKnobsChanged();
+        _drc.Changed += _ => AudioKnobsChanged();
+        _bark.Changed += _ => AudioKnobsChanged();
+    }
+
+    private void DrawGeneral(UiContext context) {
+        UiDraw.Text(context, _host.T("ui.options.graphics_quality"), new Vector2(LeftX, HeadY + 8), UiTheme.Orange, UiType.Callout);
+        UiDraw.Text(context, _host.T("ui.options.audio_quality"), new Vector2(RightX, HeadY + 8), UiTheme.Orange, UiType.Callout);
+        foreach (var field in GeneralCycleFields()) {
+            field.Draw(context);
+        }
+
+        foreach (var slider in GeneralSliders()) {
+            slider.Draw(context);
+        }
     }
 
     private void Close() {
@@ -341,19 +589,15 @@ public sealed class OptionsScreen : UiScreen {
     }
 
     private void Apply() {
-        _host.Prefs.Resolution = _resolution.Value;
-        _host.Prefs.DisplayMode = _display.Index == 1 ? "Fullscreen" : "Windowed";
+        WriteGeneralToPrefs();
         _host.Prefs.FogOfWar = _fog.Index == 0;
-        _host.Prefs.MasterVolume = _master.Value;
-        _host.Prefs.MusicVolume = _music.Value;
-        _host.Prefs.SfxVolume = _sfx.Value;
-        _host.Prefs.VoiceVolume = _voice.Value;
         _host.Prefs.InvertScrollVertical = _invertScrollV.Checked;
         _host.Prefs.InvertScrollHorizontal = _invertScrollH.Checked;
     }
 
     private void ResetAll() {
-        _host.Prefs = new UserPrefs { Locale = _host.Prefs.Locale };
+        var locale = _host.Prefs.Locale;
+        _host.Prefs.CopyFrom(new UserPrefs { Locale = locale });
         _host.InputLayout = DefaultInputLayout.Create();
         _host.MenuKeys = DefaultMenuLayout.Create();
         _host.SavePrefs();
@@ -492,7 +736,7 @@ public sealed class OptionsScreen : UiScreen {
 
             var label = index == _captureIndex ? _host.T("ui.options.press_key") : rows[index].Chord;
             UiDraw.Text(context, rows[index].Name, new Vector2(row.X + 12, row.Y + 8), UiTheme.Text, UiType.Caption);
-            UiDraw.TextRight(context, label, new Vector2(row.Right - 12, row.Y + 8), UiTheme.Orange, UiType.Caption);
+            UiDraw.TextRight(context, label, new Vector2(row.Right - 12, row.Y + 8), UiTheme.TextAmber, UiType.Caption);
         }
 
         _saveBinds.Draw(context);

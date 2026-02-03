@@ -85,11 +85,12 @@ public sealed class DisplayPolicy {
             _graphics.PreferredBackBufferHeight);
     }
 
-    public void ApplyPreferred(int width, int height, bool fullscreen) {
+    public void ApplyPreferred(int width, int height, bool fullscreen, bool vsync = true) {
         width = Math.Max(width, LetterboxMath.DesignWidth);
         height = Math.Max(height, LetterboxMath.DesignHeight);
         _syncing = true;
         try {
+            _graphics.SynchronizeWithVerticalRetrace = vsync;
             _graphics.IsFullScreen = fullscreen;
             _graphics.PreferredBackBufferWidth = width;
             _graphics.PreferredBackBufferHeight = height;

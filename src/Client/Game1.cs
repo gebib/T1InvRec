@@ -14,6 +14,7 @@ using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.Prefs;
 using T1InvRec.Platform.Interfaces;
 using T1InvRec.Platform.Online;
 using T1InvRec.Render;
@@ -108,8 +109,7 @@ public class Game1 : Game {
         _codeFont = CodeFont.Load();
         _terminal.Font = _codeFont;
         SdlClipboard.Bind();
-        var size = _prefs.Prefs.ParseResolution();
-        _display.ApplyPreferred(size.Width, size.Height, _prefs.Prefs.IsFullscreen);
+        ApplyVideoPrefs(_prefs.Prefs);
         _display.ApplyOsMinimumSize();
 
         _editor.Initialize(this);
@@ -338,6 +338,18 @@ public class Game1 : Game {
         ApplyInputBase();
     }
 
+    private void ApplyVideoPrefs(UserPrefs prefs) {
+        var size = prefs.ParseResolution();
+        _display.ApplyPreferred(size.Width, size.Height, prefs.IsFullscreen, prefs.VSync);
+        if (prefs.FrameCap <= 0) {
+            IsFixedTimeStep = false;
+            return;
+        }
+
+        IsFixedTimeStep = true;
+        TargetElapsedTime = TimeSpan.FromTicks(Math.Max(1, TimeSpan.TicksPerSecond / prefs.FrameCap));
+    }
+
     private void ApplyInputBase() {
         var terminal = _input.Stack.TerminalOpen;
         var text = _chat.Open;
@@ -381,10 +393,7 @@ public class Game1 : Game {
             _input = new InputMap(host.InputLayout);
         };
         host.PersistMenuLayout += () => MenuLayoutStore.Save(host.MenuKeys);
-        host.ApplyDisplay += prefs => {
-            var size = prefs.ParseResolution();
-            _display.ApplyPreferred(size.Width, size.Height, prefs.IsFullscreen);
-        };
+        host.ApplyDisplay += ApplyVideoPrefs;
         host.ResumeFromPause += () => {
             _ui.ExitPause();
             _shell.ResumeGameplay();

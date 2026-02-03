@@ -14,13 +14,13 @@ public static class MenuChrome {
 
     public static void Draw(UiContext context, MenuHost host, string screenTitle, string footerHint) {
         UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, UiTheme.HeaderHeight), UiTheme.HeaderFill);
-        UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, 2), UiTheme.Cyan);
-        UiDraw.Fill(context, new Rectangle(0, UiTheme.HeaderHeight - 1, UiContext.DesignWidth, 1), UiTheme.Border * 0.5f);
+        UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, 1), UiTheme.Cyan);
+        UiDraw.Fill(context, new Rectangle(0, UiTheme.HeaderHeight - 1, UiContext.DesignWidth, 1), UiTheme.Border);
 
         UiDraw.Text(context, UiBrand.Wordmark, new Vector2(28, 8), UiTheme.Gold, UiType.Title);
-        UiDraw.Text(context, UiBrand.Tagline, new Vector2(28, 40), UiTheme.Text, UiType.Small);
+        UiDraw.Text(context, UiBrand.Tagline, new Vector2(28, 40), UiTheme.TextMuted, UiType.Small);
 
-        UiDraw.TextRight(context, UiBrand.Studio, new Vector2(1824, 10), UiTheme.Gold, UiType.Caption);
+        UiDraw.TextRight(context, UiBrand.Studio, new Vector2(1824, 10), UiTheme.Text, UiType.Caption);
         if (!string.IsNullOrWhiteSpace(screenTitle)) {
             UiDraw.TextRight(context, screenTitle, new Vector2(1824, 36), UiTheme.TextMuted, UiType.Small);
         }
@@ -70,7 +70,7 @@ public static class MenuChrome {
 
         var y = UiContext.DesignHeight - UiTheme.FooterHeight;
         UiDraw.Fill(context, new Rectangle(0, y, UiContext.DesignWidth, UiTheme.FooterHeight), UiTheme.FooterFill);
-        UiDraw.Fill(context, new Rectangle(0, y, UiContext.DesignWidth, 1), UiTheme.Border * 0.5f);
+        UiDraw.Fill(context, new Rectangle(0, y, UiContext.DesignWidth, 1), UiTheme.Border);
         if (!hideStatus) {
             var connected = host.Studio is { IsConnected: true };
             var line = string.IsNullOrWhiteSpace(host.StatusLine)

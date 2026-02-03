@@ -5,7 +5,7 @@ using T1InvRec.UI.Core;
 namespace T1InvRec.UI.Widgets;
 
 /// <summary>
-///     Faction emblem with locked / hover / selected states. Hover uses an orange breathing glow;
+///     Faction emblem with locked / hover / selected states. Hover uses a cyan breathing glow;
 ///     a click uses the faction color. Locked art stays hoverable.
 /// </summary>
 public sealed class UiEmblem : IUiFocusTarget {
@@ -48,8 +48,8 @@ public sealed class UiEmblem : IUiFocusTarget {
         }
 
         if (Hovered || Focused) {
-            UiDraw.BreathingGlow(context, UiDraw.Inflate(Bounds, 10, 10), UiTheme.Orange, context.MenuTime);
-            UiDraw.CornerBrackets(context, UiDraw.Inflate(Bounds, 12, 12), UiTheme.Orange, 28, 3);
+            UiDraw.BreathingGlow(context, UiDraw.Inflate(Bounds, 10, 10), UiTheme.Cyan, context.MenuTime);
+            UiDraw.CornerBrackets(context, UiDraw.Inflate(Bounds, 12, 12), UiTheme.Cyan, 28, 3);
         } else if (Selected) {
             UiDraw.GlowBorder(context, UiDraw.Inflate(Bounds, 8, 8), FactionGlow(Faction), 3);
         }

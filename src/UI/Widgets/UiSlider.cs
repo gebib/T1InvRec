@@ -42,7 +42,7 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
     }
 
     public override void Draw(UiContext context) {
-        UiDraw.Text(context, Label, new Vector2(Bounds.X, Bounds.Y), UiTheme.Text, UiType.Body);
+        UiDraw.Text(context, Label, new Vector2(Bounds.X, Bounds.Y + 8), UiTheme.Text, UiType.Body);
         var bar = BarRect();
         UiDraw.Fill(context, bar, UiTheme.BgRaised);
         if (Hovered || Focused) {
@@ -50,14 +50,15 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
         } else {
             UiDraw.Border(context, bar, UiTheme.Border);
         }
+
         var t = Max == Min ? 0 : (Value - Min) / (float)(Max - Min);
         var fillW = (int)(bar.Width * t);
         if (fillW > 0) {
-            UiDraw.Fill(context, new Rectangle(bar.X, bar.Y, fillW, bar.Height), UiTheme.Cyan);
+            UiDraw.Fill(context, new Rectangle(bar.X, bar.Y, fillW, bar.Height), UiTheme.CyanSoft);
         }
 
         UiDraw.Fill(context, new Rectangle(bar.X + fillW - 4, bar.Y - 3, 8, bar.Height + 6), UiTheme.Text);
-        UiDraw.Text(context, Value + "%", new Vector2(bar.Right + 12, bar.Y - 2), UiTheme.Text, UiType.Body);
+        UiDraw.TextRight(context, Value + "%", new Vector2(Bounds.Right, Bounds.Y + 8), UiTheme.Text, UiType.Body);
     }
 
     private void Nudge(int delta) {
@@ -71,6 +72,8 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
     }
 
     private Rectangle BarRect() {
-        return new Rectangle(Bounds.X, Bounds.Y + 28, Math.Max(40, Bounds.Width - 70), 10);
+        var valueWidth = Math.Min(280, Bounds.Width);
+        var bar = new Rectangle(Bounds.Right - valueWidth, Bounds.Y + (Bounds.Height - 10) / 2, valueWidth - 64, 10);
+        return bar;
     }
 }

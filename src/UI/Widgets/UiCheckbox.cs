@@ -26,9 +26,9 @@ public sealed class UiCheckbox : UiElement, IUiFocusTarget {
     public override void Draw(UiContext context) {
         var box = new Rectangle(Bounds.X, Bounds.Y + (Bounds.Height - 28) / 2, 28, 28);
         UiDraw.Fill(context, box, UiTheme.BgRaised);
-        UiDraw.Border(context, box, Hovered || Focused ? UiTheme.Orange : UiTheme.Border);
+        UiDraw.Border(context, box, Hovered || Focused ? UiTheme.Cyan : UiTheme.Border);
         if (Checked) {
-            UiDraw.Fill(context, UiDraw.Inflate(box, -6, -6), UiTheme.Orange);
+            UiDraw.Fill(context, UiDraw.Inflate(box, -6, -6), UiTheme.Cyan);
         }
 
         if (!string.IsNullOrEmpty(Label)) {

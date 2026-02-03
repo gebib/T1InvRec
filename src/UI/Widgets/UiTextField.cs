@@ -120,7 +120,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         if (Focused) {
             UiDraw.OrangeEdge(context, Bounds);
         } else if (Hovered) {
-            UiDraw.Border(context, Bounds, UiTheme.Orange);
+            UiDraw.Border(context, Bounds, UiTheme.Cyan);
         } else {
             UiDraw.Border(context, Bounds, UiTheme.Border);
         }
@@ -144,7 +144,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         if (Focused && (int)(context.MenuTime * 2) % 2 == 0) {
             var prefix = empty ? "" : _edit.Text[.._edit.Caret];
             var caretX = (int)MathF.Round(textOrigin.X + UiDraw.Measure(context, prefix, FontScale).X);
-            UiDraw.Fill(context, new Rectangle(caretX, Bounds.Y + PadY, 2, 20), UiTheme.Orange);
+            UiDraw.Fill(context, new Rectangle(caretX, Bounds.Y + PadY, 2, 20), UiTheme.CyanSoft);
         }
     }
 

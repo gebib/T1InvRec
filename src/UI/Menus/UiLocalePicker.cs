@@ -134,7 +134,7 @@ public sealed class UiLocalePicker {
                 UiLocaleFlag.Width,
                 UiLocaleFlag.Height);
             UiLocaleFlag.Draw(context, locale.Code, flagSlot);
-            var color = hover ? UiTheme.Orange : UiTheme.Text;
+            var color = hover ? UiTheme.CyanSoft : UiTheme.Text;
             var textSize = UiDraw.Measure(context, locale.NativeName, UiType.Small);
             var textY = row.Y + (row.Height - textSize.Y) / 2f;
             UiDraw.Text(context, locale.NativeName, new Vector2(flagSlot.Right + FlagTextGap, textY), color, UiType.Small);

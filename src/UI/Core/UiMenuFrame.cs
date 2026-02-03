@@ -29,7 +29,7 @@ public static class UiMenuFrame {
         }
 
         UiDraw.Fill(context, dest, UiTheme.PanelSolid);
-        UiDraw.Border(context, dest, UiTheme.Cyan);
+        UiDraw.Border(context, dest, UiTheme.Border);
     }
 
     /// <summary>
@@ -47,8 +47,8 @@ public static class UiMenuFrame {
 
         if (dimmed) {
             var hover = state == UiControlState.Hover || state == UiControlState.Active;
-            UiDraw.Fill(context, dest, hover ? new Color(16, 22, 34) : new Color(10, 14, 22));
-            UiDraw.Border(context, dest, hover ? new Color(48, 58, 72) : new Color(28, 36, 48, 90));
+            UiDraw.Fill(context, dest, hover ? UiTheme.BgRaised : UiTheme.Bg);
+            UiDraw.Border(context, dest, hover ? UiTheme.Border : new Color(UiTheme.Border.R, UiTheme.Border.G, UiTheme.Border.B, (byte)90));
             return;
         }
 
@@ -57,7 +57,7 @@ public static class UiMenuFrame {
         UiDraw.Border(
             context,
             dest,
-            state == UiControlState.Disabled ? UiTheme.TextMuted : hoverFallback ? UiTheme.Orange : UiTheme.Border);
+            state == UiControlState.Disabled ? UiTheme.TextMuted : hoverFallback ? UiTheme.Cyan : UiTheme.Border);
     }
 
     private static void Tile(SpriteBatch spriteBatch, Texture2D texture, Rectangle source, Rectangle dest) {

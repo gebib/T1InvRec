@@ -39,7 +39,7 @@ public sealed class UiTableGrid : UiElement {
         EnsureChildCapacity(ColumnCount);
         for (var col = 0; col < ColumnCount; col++) {
             _headerLabels[col] = new UiTextLabel {
-                Color = UiTheme.Orange,
+                Color = UiTheme.TextAmber,
                 Scale = UiType.Caption,
                 CenterInBounds = true,
                 Text = col < LobbyHeaders.Length ? LobbyHeaders[col] : string.Empty

@@ -205,12 +205,12 @@ public sealed class UiModal {
                 if (on) {
                     UiDraw.OrangeEdge(context, row);
                 } else if (hover) {
-                    UiDraw.Border(context, row, UiTheme.Orange);
+                    UiDraw.Border(context, row, UiTheme.Cyan);
                 } else {
                     UiDraw.Border(context, row, UiTheme.Border);
                 }
 
-                UiDraw.Text(context, List[i], new Vector2(row.X + 16, row.Y + 10), on ? UiTheme.Orange : UiTheme.Text, UiType.Body);
+                UiDraw.Text(context, List[i], new Vector2(row.X + 16, row.Y + 10), on ? UiTheme.CyanSoft : UiTheme.Text, UiType.Body);
             }
 
             if (List.Count > VisibleRows()) {
@@ -220,7 +220,7 @@ public sealed class UiModal {
                 var max = MaxScroll();
                 var thumbH = Math.Max(24, area.Height * VisibleRows() / List.Count);
                 var thumbY = max == 0 ? area.Y : area.Y + (area.Height - thumbH) * _scroll / max;
-                UiDraw.Fill(context, new Rectangle(track.X, thumbY, track.Width, thumbH), UiTheme.Orange);
+                UiDraw.Fill(context, new Rectangle(track.X, thumbY, track.Width, thumbH), UiTheme.Cyan);
             }
         }
 
