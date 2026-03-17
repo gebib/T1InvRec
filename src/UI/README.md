@@ -60,7 +60,7 @@ Full product tables: GDD [`a0` §9.3–9.5](../../tools_and_docs/docs/gdd/GddMD/
 | Arrow keys | Spatial focus / list step (hold-repeats) |
 | Home / End | First / last focusable, or first / last dropdown row |
 | Page Up / Page Down | Page the list (hold-repeats) |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous custom-match chat tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous page tab (Settings, Speedrun wall, custom-match chat). Ignores hover, focus, and open lists |
 | Ctrl+W | Close current custom-match chat tab |
 | Ctrl+Shift+T | Reopen last closed custom-match chat tab (**not** the terminal) |
 | F5 | Refresh custom-match lobby list |

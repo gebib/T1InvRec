@@ -171,7 +171,8 @@ public sealed class CustomMatchHubScreen : UiScreen {
         _back.Text = _host.T("ui.common.back");
         _filter.Label = "";
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        if (_menuCommander >= 0 && _menuCommander < _commanders.Count) {
+        var cycled = HandleChatTabChords(input, previousInput);
+        if (!cycled && _menuCommander >= 0 && _menuCommander < _commanders.Count) {
             for (var i = 0; i < _menuSpots.Length; i++) {
                 _menuSpots[i].Bounds = MenuItem(i);
                 _menuSpots[i].Visible = true;
@@ -221,6 +222,10 @@ public sealed class CustomMatchHubScreen : UiScreen {
 
         _focus.Set(_host, [.. targets]);
         _focus.Update(input, previousInput);
+        if (cycled) {
+            _host.ClearFocus();
+            _focus.Focus(_tabSpots[Math.Clamp(_tab, 0, _tabs.Count - 1)]);
+        }
         _filter.Update(context, input, previousInput);
         _log.BindChat(
             _chatLines.Take(18).Select(line => line.FromName + ": " + line.Text).ToList(),
@@ -258,17 +263,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
             }
         }
 
-        if (input.CloseTabPressed(previousInput)) {
-            CloseCurrentTab();
-        } else if (input.ReopenTabPressed(previousInput)) {
-            ReopenClosedTab();
-        } else if (input.NextTabPressed(previousInput) && _tabs.Count > 0) {
-            _tab = (_tab + 1) % _tabs.Count;
-            _ = LoadChatAsync();
-        } else if (input.PrevTabPressed(previousInput) && _tabs.Count > 0) {
-            _tab = (_tab - 1 + _tabs.Count) % _tabs.Count;
-            _ = LoadChatAsync();
-        } else if (input.RefreshPressed(previousInput)) {
+        if (input.RefreshPressed(previousInput)) {
             _ = LoadAsync();
         } else if (input.NewPressed(previousInput)) {
             _ = CreateAsync();
@@ -451,6 +446,28 @@ public sealed class CustomMatchHubScreen : UiScreen {
         } else {
             _host.ShowStudioError();
         }
+    }
+
+    private bool HandleChatTabChords(UiInputSnapshot input, UiInputSnapshot previous) {
+        if (input.CloseTabPressed(previous)) {
+            _menuCommander = -1;
+            CloseCurrentTab();
+            return true;
+        }
+
+        if (input.ReopenTabPressed(previous)) {
+            _menuCommander = -1;
+            ReopenClosedTab();
+            return true;
+        }
+
+        if (!UiPageTabs.TryCycle(ref _tab, _tabs.Count, input, previous)) {
+            return false;
+        }
+
+        _menuCommander = -1;
+        _ = LoadChatAsync();
+        return true;
     }
 
     private void OpenChat(int accountId) {

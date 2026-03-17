@@ -162,7 +162,14 @@ public sealed class UiContext {
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
         var nav = MenuMatcher.Read(MenuKeys ?? DefaultMenuLayout.Create(), pressedNames, ctrl, shift, alt);
         if (Typing) {
-            nav = new MenuNavHeld(nav.Confirm, nav.FocusNext, nav.FocusPrev);
+            nav = new MenuNavHeld(
+                Confirm: nav.Confirm,
+                FocusNext: nav.FocusNext,
+                FocusPrev: nav.FocusPrev,
+                CloseTab: nav.CloseTab,
+                ReopenTab: nav.ReopenTab,
+                NextTab: nav.NextTab,
+                PrevTab: nav.PrevTab);
         }
 
         var captureDt = _lastCaptureTime < 0f ? 0f : Math.Max(0f, MenuTime - _lastCaptureTime);

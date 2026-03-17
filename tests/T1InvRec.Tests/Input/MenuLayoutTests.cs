@@ -28,6 +28,20 @@ public sealed class MenuLayoutTests {
     }
 
     [Fact]
+    public void Matcher_CtrlTab_IsNextTabNotFocusNext() {
+        var next = MenuMatcher.Read(DefaultMenuLayout.Create(), ["Tab"], true, false, false);
+        Assert.True(next.NextTab);
+        Assert.False(next.FocusNext);
+        Assert.False(next.PrevTab);
+
+        var prev = MenuMatcher.Read(DefaultMenuLayout.Create(), ["Tab"], true, true, false);
+        Assert.True(prev.PrevTab);
+        Assert.False(prev.FocusPrev);
+        Assert.False(prev.NextTab);
+        Assert.False(prev.FocusNext);
+    }
+
+    [Fact]
     public void Matcher_CtrlShiftT_IsReopenTabNotConfirm() {
         var nav = MenuMatcher.Read(DefaultMenuLayout.Create(), ["T"], true, true, false);
         Assert.True(nav.ReopenTab);

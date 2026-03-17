@@ -39,12 +39,21 @@ public sealed class SpeedrunWallScreen : UiScreen {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
+        var cycled = UiPageTabs.TryCycle(ref _filter, _tabs.Length, input, previousInput);
+        if (cycled) {
+            _host.SpeedrunWallFaction = _filter;
+        }
+
         for (var i = 0; i < 3; i++) {
             _tabs[i].Bounds = Tab(i);
         }
 
         _focus.Set(_host, _tabs[0], _tabs[1], _tabs[2], _back);
         _focus.Update(input, previousInput);
+        if (cycled) {
+            _focus.Focus(_tabs[_filter]);
+        }
+
         _back.Update(context, input, previousInput);
     }
 

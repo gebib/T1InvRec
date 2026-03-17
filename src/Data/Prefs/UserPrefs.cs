@@ -1,3 +1,5 @@
+using T1InvRec.Data.Menus;
+
 namespace T1InvRec.Data.Prefs;
 
 /// <summary>
@@ -25,6 +27,15 @@ public sealed class UserPrefs {
     public string ShadowQuality { get; set; } = QualityPresets.High;
     public string GlobalIllumination { get; set; } = QualityPresets.High;
     public bool FogOfWar { get; set; } = true;
+    public int DefaultGameSpeed { get; set; } = 1;
+    public bool CommandCenterRepair { get; set; }
+    public int SuperWeapons { get; set; } = 3;
+    public bool SupplyCrates { get; set; }
+    public string WinCondition { get; set; } = nameof(VictoryCondition.Annihilation);
+    public int StartingCredits { get; set; } = 10000;
+    public int StartingVehicles { get; set; } = 5;
+    public int StartingInfantry { get; set; } = 10;
+    public int DayNightHour { get; set; } = 10;
     public bool SeenMultiplayerIntro { get; set; }
     public int RankLevel { get; set; }
     public string RankVariant { get; set; } = "a";
@@ -74,6 +85,15 @@ public sealed class UserPrefs {
             ShadowQuality = ShadowQuality,
             GlobalIllumination = GlobalIllumination,
             FogOfWar = FogOfWar,
+            DefaultGameSpeed = DefaultGameSpeed,
+            CommandCenterRepair = CommandCenterRepair,
+            SuperWeapons = SuperWeapons,
+            SupplyCrates = SupplyCrates,
+            WinCondition = WinCondition,
+            StartingCredits = StartingCredits,
+            StartingVehicles = StartingVehicles,
+            StartingInfantry = StartingInfantry,
+            DayNightHour = DayNightHour,
             SeenMultiplayerIntro = SeenMultiplayerIntro,
             RankLevel = RankLevel,
             RankVariant = RankVariant,
@@ -108,6 +128,15 @@ public sealed class UserPrefs {
         ShadowQuality = other.ShadowQuality;
         GlobalIllumination = other.GlobalIllumination;
         FogOfWar = other.FogOfWar;
+        DefaultGameSpeed = other.DefaultGameSpeed;
+        CommandCenterRepair = other.CommandCenterRepair;
+        SuperWeapons = other.SuperWeapons;
+        SupplyCrates = other.SupplyCrates;
+        WinCondition = other.WinCondition;
+        StartingCredits = other.StartingCredits;
+        StartingVehicles = other.StartingVehicles;
+        StartingInfantry = other.StartingInfantry;
+        DayNightHour = other.DayNightHour;
         SeenMultiplayerIntro = other.SeenMultiplayerIntro;
         RankLevel = other.RankLevel;
         RankVariant = other.RankVariant;

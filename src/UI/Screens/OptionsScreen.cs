@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Menus;
 using T1InvRec.Data.Prefs;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Infrastructure;
@@ -35,7 +36,15 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiCycleField _channels = new();
     private readonly UiSlider _drc = new();
     private readonly UiSlider _bark = new();
-    private readonly UiCycleField _fog = new();
+    private readonly UiSlider _gameSpeed = new();
+    private readonly UiCycleField _ccRepair = new();
+    private readonly UiCycleField _superWeapons = new();
+    private readonly UiCycleField _crates = new();
+    private readonly UiCycleField _victory = new();
+    private readonly UiCycleField _credits = new();
+    private readonly UiCycleField _vehicles = new();
+    private readonly UiCycleField _infantry = new();
+    private readonly UiCycleField _dayNight = new();
     private readonly UiCheckbox _invertScrollV = new();
     private readonly UiCheckbox _invertScrollH = new();
     private readonly UiButton _resetAll = new();
@@ -67,11 +76,11 @@ public sealed class OptionsScreen : UiScreen {
         _controls.Bounds = new Rectangle(480, 168, 220, 40);
         _menu.Bounds = new Rectangle(708, 168, 220, 40);
         _back.Bounds = MenuLayout.CenterColumn(MenuLayout.FooterButtonY());
-        _resetAll.Bounds = new Rectangle(64, 530, 360, 44);
+        _resetAll.Bounds = new Rectangle(80, 900, 360, 44);
         LayoutGeneral();
-        _fog.Bounds = new Rectangle(64, 470, 860, 40);
-        _invertScrollV.Bounds = new Rectangle(64, 300, 800, 40);
-        _invertScrollH.Bounds = new Rectangle(64, 350, 800, 40);
+        LayoutGame();
+        _invertScrollV.Bounds = new Rectangle(80, 230, 800, 40);
+        _invertScrollH.Bounds = new Rectangle(80, 274, 800, 40);
         _saveBinds.Bounds = new Rectangle(80, 900, 200, 40);
         _exportBinds.Bounds = new Rectangle(300, 900, 200, 40);
         _loadBinds.Bounds = new Rectangle(520, 900, 200, 40);
@@ -81,15 +90,15 @@ public sealed class OptionsScreen : UiScreen {
         _resolution.Options = ["1920x1080", "2560x1440", "3840x2160"];
         FillLocalizedOptions();
         SyncGeneralFromPrefs();
-        _fog.Index = _host.Prefs.FogOfWar ? 0 : 1;
+        SyncGameFromPrefs();
         _invertScrollV.Checked = _host.Prefs.InvertScrollVertical;
         _invertScrollH.Checked = _host.Prefs.InvertScrollHorizontal;
         if (!_wired) {
             _back.Clicked += Close;
-            _general.Clicked += () => { _tab = 0; _bindScroll = 0; _captureIndex = -1; };
-            _game.Clicked += () => { _tab = 1; _bindScroll = 0; _captureIndex = -1; };
-            _controls.Clicked += () => { _tab = 2; _bindScroll = 0; _captureIndex = -1; };
-            _menu.Clicked += () => { _tab = 3; _bindScroll = 0; _captureIndex = -1; };
+            _general.Clicked += () => SelectTab(0);
+            _game.Clicked += () => SelectTab(1);
+            _controls.Clicked += () => SelectTab(2);
+            _menu.Clicked += () => SelectTab(3);
             _resetAll.Clicked += () => _confirmReset = true;
             _confirmYes.Clicked += ResetAll;
             _confirmNo.Clicked += () => _confirmReset = false;
@@ -103,6 +112,7 @@ public sealed class OptionsScreen : UiScreen {
             }
 
             WireGeneral();
+            WireGame();
             _invertScrollV.Changed += v => _host.Prefs.InvertScrollVertical = v;
             _invertScrollH.Changed += v => _host.Prefs.InvertScrollHorizontal = v;
             _wired = true;
@@ -122,6 +132,8 @@ public sealed class OptionsScreen : UiScreen {
         _resetBinds.Text = _host.T("ui.options.reset_binds");
         _confirmYes.Text = _host.T("ui.common.confirm");
         _confirmNo.Text = _host.T("ui.common.cancel");
+        MenuChrome.UpdateGlobe(context, _host, input, previousInput);
+        var cycled = TryCyclePageTab(input, previousInput);
         _general.Selected = _tab == 0;
         _game.Selected = _tab == 1;
         _controls.Selected = _tab == 2;
@@ -143,8 +155,15 @@ public sealed class OptionsScreen : UiScreen {
         _channels.Label = _host.T("ui.options.audio_channels");
         _drc.Label = _host.T("ui.options.dynamic_range");
         _bark.Label = _host.T("ui.options.bark_frequency");
-        _fog.Label = _host.T("ui.options.fog");
-        MenuChrome.UpdateGlobe(context, _host, input, previousInput);
+        _gameSpeed.Label = _host.T("ui.options.game_speed");
+        _ccRepair.Label = _host.T("ui.options.cc_repair");
+        _superWeapons.Label = _host.T("ui.options.super_weapons");
+        _crates.Label = _host.T("ui.options.supply_crates");
+        _victory.Label = _host.T("ui.options.win_condition");
+        _credits.Label = _host.T("ui.options.lump_sum");
+        _vehicles.Label = _host.T("ui.options.start_vehicles");
+        _infantry.Label = _host.T("ui.options.start_infantry");
+        _dayNight.Label = _host.T("ui.options.day_night");
 
         if (_confirmReset) {
             _focus.Set(_confirmYes, _confirmNo);
@@ -168,10 +187,10 @@ public sealed class OptionsScreen : UiScreen {
             FillLocalizedOptions();
             targets.AddRange(GeneralTargets());
         } else if (_tab == 1) {
-            _fog.Options = OnOff();
-            targets.AddRange([_invertScrollV, _invertScrollH, _fog, _resetAll]);
+            FillGameOptions();
+            targets.AddRange(GameTargets());
         } else if (_tab == 2) {
-            targets.AddRange([_saveBinds, _exportBinds, _loadBinds, _resetBinds]);
+            targets.AddRange([_invertScrollV, _invertScrollH, _saveBinds, _exportBinds, _loadBinds, _resetBinds]);
             var count = UniqueActions().Count;
             var focusedVisible = -1;
             for (var i = 0; i < _bindSpots.Length; i++) {
@@ -193,7 +212,7 @@ public sealed class OptionsScreen : UiScreen {
                 stayInList = UiNav.TryStepVisible(
                     focusedVisible,
                     _bindScroll,
-                    _bindSpots.Length,
+                    BindVisible,
                     count,
                     keySteps,
                     out nextIndex,
@@ -203,7 +222,7 @@ public sealed class OptionsScreen : UiScreen {
                 stayInList = UiNav.TryStepVisible(
                     focusedVisible,
                     _bindScroll,
-                    _bindSpots.Length,
+                    BindVisible,
                     count,
                     wheelSteps,
                     out nextIndex,
@@ -214,7 +233,7 @@ public sealed class OptionsScreen : UiScreen {
                 _bindScroll = nextScroll;
             }
 
-            for (var i = 0; i < _bindSpots.Length; i++) {
+            for (var i = 0; i < BindVisible; i++) {
                 var index = i + _bindScroll;
                 _bindSpots[i].Bounds = BindRow(i);
                 _bindSpots[i].WheelScope = _bindSpots;
@@ -225,10 +244,14 @@ public sealed class OptionsScreen : UiScreen {
                 }
             }
 
+            for (var i = BindVisible; i < _bindSpots.Length; i++) {
+                _bindSpots[i].Visible = false;
+            }
+
             _focus.Set(_host, [.. targets]);
             if (stayInList) {
                 var vis = nextIndex - _bindScroll;
-                if (vis >= 0 && vis < _bindSpots.Length) {
+                if (vis >= 0 && vis < BindVisible) {
                     _focus.Focus(_bindSpots[vis]);
                 }
             }
@@ -255,6 +278,7 @@ public sealed class OptionsScreen : UiScreen {
 
             _menuListSpot.CaptureVerticalArrows = stayInList;
             targets.Add(_menuListSpot);
+            targets.Add(_resetAll);
             _focus.Set(_host, [.. targets]);
             if (stayInList) {
                 _focus.Focus(_menuListSpot);
@@ -266,6 +290,9 @@ public sealed class OptionsScreen : UiScreen {
         }
 
         _focus.Update(input, previousInput);
+        if (cycled) {
+            _focus.Focus(TabButton(_tab));
+        }
 
         foreach (var button in new[] { _general, _game, _controls, _menu, _back }) {
             button.Update(context, input, previousInput);
@@ -280,24 +307,35 @@ public sealed class OptionsScreen : UiScreen {
                 slider.Update(context, input, previousInput);
             }
         } else if (_tab == 1) {
+            FillGameOptions();
+            foreach (var field in GameCycleFields()) {
+                field.Update(context, input, previousInput);
+            }
+
+            _gameSpeed.Update(context, input, previousInput);
+        } else if (_tab == 2) {
             _invertScrollV.Label = _host.T("ui.options.invert_scroll_vertical");
             _invertScrollH.Label = _host.T("ui.options.invert_scroll_horizontal");
             _invertScrollV.Update(context, input, previousInput);
             _invertScrollH.Update(context, input, previousInput);
-            _fog.Update(context, input, previousInput);
-            _resetAll.Update(context, input, previousInput);
-        } else if (_tab == 2) {
             _saveBinds.Update(context, input, previousInput);
             _exportBinds.Update(context, input, previousInput);
             _loadBinds.Update(context, input, previousInput);
             _resetBinds.Update(context, input, previousInput);
+        } else if (_tab == 3) {
+            _resetAll.Update(context, input, previousInput);
         }
     }
 
     public override void Draw(UiContext context) {
         MenuBackground.Draw(context, _host.Time);
         UiDraw.Text(context, _host.T("ui.menu.settings"), new Vector2(64, 88), UiTheme.Text, UiType.Title);
-        UiDraw.Text(context, _host.T("ui.options.subtitle"), new Vector2(64, 124), UiTheme.TextMuted, UiType.Body);
+        UiDraw.Text(
+            context,
+            _host.T(_tab == 1 ? "ui.options.game_subtitle" : "ui.options.subtitle"),
+            new Vector2(64, 124),
+            UiTheme.TextMuted,
+            UiType.Body);
         _general.Draw(context);
         _game.Draw(context);
         _controls.Draw(context);
@@ -305,18 +343,16 @@ public sealed class OptionsScreen : UiScreen {
         if (_tab == 0) {
             DrawGeneral(context);
         } else if (_tab == 1) {
-            UiDraw.Text(context, _host.T("ui.options.tab.game"), new Vector2(64, 250), UiTheme.Orange, UiType.Callout);
+            DrawGame(context);
+        } else if (_tab == 2) {
             _invertScrollV.Draw(context);
             _invertScrollH.Draw(context);
-            UiDraw.Text(context, _host.T("ui.options.invert_scroll_hint"), new Vector2(64, 410), UiTheme.TextMuted, UiType.Body);
-            _fog.Draw(context);
-            _resetAll.Draw(context);
-            UiDraw.Text(context, _host.T("ui.options.game_hint"), new Vector2(64, 590), UiTheme.TextMuted, UiType.Body);
-        } else if (_tab == 2) {
+            UiDraw.Text(context, _host.T("ui.options.invert_scroll_hint"), new Vector2(80, 320), UiTheme.TextMuted, UiType.Caption);
             DrawBindRows(context, UniqueActions().Select(a => (a.ToString(), Chord(FirstBinding(a)))).ToList());
         } else {
             DrawFixedRows(context, ConventionRows());
-            UiDraw.Text(context, _host.T("ui.options.menu_hint"), new Vector2(80, 870), UiTheme.TextMuted, UiType.Caption);
+            UiDraw.Text(context, _host.T("ui.options.menu_hint"), new Vector2(80, 872), UiTheme.TextMuted, UiType.Caption);
+            _resetAll.Draw(context);
         }
 
         if (_confirmReset) {
@@ -358,6 +394,17 @@ public sealed class OptionsScreen : UiScreen {
         ], RightX, RightW, Row0);
     }
 
+    private void LayoutGame() {
+        _gameSpeed.Bounds = new Rectangle(80, Row0, 1760, 62);
+        _gameSpeed.Stops = GameplayOptions.Speeds;
+        _gameSpeed.Step = 1;
+        _gameSpeed.ShowTicks = true;
+        _gameSpeed.FormatValue = v => v > 0 ? "+" + v + "x" : v + "x";
+        PlaceColumn([
+            _ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight
+        ], 80, 1760, Row0 + 70);
+    }
+
     private static void PlaceColumn(UiElement[] rows, int x, int width, int y) {
         for (var i = 0; i < rows.Length; i++) {
             var bounds = new Rectangle(x, y + i * RowStride, width, RowH);
@@ -389,6 +436,155 @@ public sealed class OptionsScreen : UiScreen {
             _shadowQuality, _gi, _audioPreset, _master, _sfx, _voice, _music, _ambient, _channels, _drc, _bark
         ];
     }
+
+    private IEnumerable<UiCycleField> GameCycleFields() {
+        return [_ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight];
+    }
+
+    private IUiFocusTarget[] GameTargets() {
+        return [
+            _gameSpeed, _ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight
+        ];
+    }
+
+    private bool TryCyclePageTab(UiInputSnapshot input, UiInputSnapshot previous) {
+        var next = _tab;
+        if (!UiPageTabs.TryCycle(ref next, 4, input, previous)) {
+            return false;
+        }
+
+        SelectTab(next);
+        return true;
+    }
+
+    private void SelectTab(int tab) {
+        _tab = tab;
+        _bindScroll = 0;
+        _captureIndex = -1;
+        _confirmReset = false;
+    }
+
+    private UiButton TabButton(int tab) {
+        return tab switch {
+            1 => _game,
+            2 => _controls,
+            3 => _menu,
+            _ => _general
+        };
+    }
+
+    private int BindVisible => _tab == 2 ? 13 : 16;
+
+    private void FillGameOptions() {
+        _ccRepair.Options = OffOn();
+        _superWeapons.Options = SuperWeaponLabels();
+        _crates.Options = OffOn();
+        _victory.Options = VictoryLabels();
+        _credits.Options = GameplayOptions.StartingCredits.Select(CreditLabel).ToArray();
+        _vehicles.Options = GameplayOptions.StartingCounts.Select(n => n.ToString()).ToArray();
+        _infantry.Options = GameplayOptions.StartingCounts.Select(n => n.ToString()).ToArray();
+        _dayNight.Options = DayHourLabels();
+    }
+
+    private string[] OffOn() {
+        return [_host.T("ui.common.off"), _host.T("ui.common.on")];
+    }
+
+    private string[] SuperWeaponLabels() {
+        return [
+            _host.T("ui.common.off"),
+            _host.T("ui.options.super_level").Replace("{0}", "1"),
+            _host.T("ui.options.super_level").Replace("{0}", "2"),
+            _host.T("ui.options.super_level").Replace("{0}", "3")
+        ];
+    }
+
+    private string[] VictoryLabels() {
+        return [
+            _host.T("ui.options.victory.destroy_everything"),
+            _host.T("ui.skirmish.victory.capture_hq"),
+            _host.T("ui.skirmish.victory.destroy_hq")
+        ];
+    }
+
+    private static string CreditLabel(int amount) {
+        return amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " USD";
+    }
+
+    private string[] DayHourLabels() {
+        return GameplayOptions.DayHours.Select(h =>
+            h < 0 ? _host.T("ui.common.off") : h.ToString()).ToArray();
+    }
+
+    private void SyncGameFromPrefs() {
+        _syncing = true;
+        var prefs = _host.Prefs;
+        FillGameOptions();
+        _gameSpeed.Value = GameplayOptions.ClampSpeed(prefs.DefaultGameSpeed);
+        _ccRepair.Index = prefs.CommandCenterRepair ? 1 : 0;
+        _superWeapons.Index = GameplayOptions.IndexOf(GameplayOptions.SuperWeaponLevels, prefs.SuperWeapons, 3);
+        _crates.Index = prefs.SupplyCrates ? 1 : 0;
+        _victory.Index = VictoryIndex(prefs.WinCondition);
+        _credits.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCredits, prefs.StartingCredits, 1);
+        _vehicles.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingVehicles, 1);
+        _infantry.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingInfantry, 2);
+        _dayNight.Index = GameplayOptions.IndexOf(GameplayOptions.DayHours, prefs.DayNightHour, 3);
+        _syncing = false;
+    }
+
+    private static int VictoryIndex(string token) {
+        if (Enum.TryParse<VictoryCondition>(token, true, out var victory)) {
+            var i = Array.IndexOf(GameplayOptions.Victories, victory);
+            if (i >= 0) {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    private void WriteGameToPrefs() {
+        var prefs = _host.Prefs;
+        prefs.DefaultGameSpeed = GameplayOptions.ClampSpeed(_gameSpeed.Value);
+        prefs.CommandCenterRepair = _ccRepair.Index == 1;
+        prefs.SuperWeapons = GameplayOptions.SuperWeaponLevels[Math.Clamp(_superWeapons.Index, 0, 3)];
+        prefs.SupplyCrates = _crates.Index == 1;
+        prefs.WinCondition = GameplayOptions.Victories[Math.Clamp(_victory.Index, 0, GameplayOptions.Victories.Length - 1)].ToString();
+        prefs.StartingCredits = GameplayOptions.StartingCredits[Math.Clamp(_credits.Index, 0, GameplayOptions.StartingCredits.Length - 1)];
+        prefs.StartingVehicles = GameplayOptions.StartingCounts[Math.Clamp(_vehicles.Index, 0, GameplayOptions.StartingCounts.Length - 1)];
+        prefs.StartingInfantry = GameplayOptions.StartingCounts[Math.Clamp(_infantry.Index, 0, GameplayOptions.StartingCounts.Length - 1)];
+        prefs.DayNightHour = GameplayOptions.DayHours[Math.Clamp(_dayNight.Index, 0, GameplayOptions.DayHours.Length - 1)];
+    }
+
+    private void WireGame() {
+        void Changed() {
+            if (_syncing) {
+                return;
+            }
+
+            WriteGameToPrefs();
+        }
+
+        _gameSpeed.Changed += _ => Changed();
+        _ccRepair.Changed += _ => Changed();
+        _superWeapons.Changed += _ => Changed();
+        _crates.Changed += _ => Changed();
+        _victory.Changed += _ => Changed();
+        _credits.Changed += _ => Changed();
+        _vehicles.Changed += _ => Changed();
+        _infantry.Changed += _ => Changed();
+        _dayNight.Changed += _ => Changed();
+    }
+
+    private void DrawGame(UiContext context) {
+        UiDraw.Panel(context, new Rectangle(48, 218, 1824, 530), UiTheme.PanelSolid, UiTheme.Border);
+        foreach (var field in GameCycleFields()) {
+            field.Draw(context);
+        }
+
+        _gameSpeed.Draw(context);
+    }
+
 
     private string[] OnOff() {
         return [_host.T("ui.common.on"), _host.T("ui.common.off")];
@@ -443,7 +639,6 @@ public sealed class OptionsScreen : UiScreen {
         _shadowQuality.Options = TokenLabels(QualityPresets.Shadows);
         _gi.Options = TokenLabels(QualityPresets.Gi);
         _channels.Options = ChannelLabels();
-        _fog.Options = OnOff();
     }
 
     private string[] OverallOptions(string token) {
@@ -590,7 +785,7 @@ public sealed class OptionsScreen : UiScreen {
 
     private void Apply() {
         WriteGeneralToPrefs();
-        _host.Prefs.FogOfWar = _fog.Index == 0;
+        WriteGameToPrefs();
         _host.Prefs.InvertScrollVertical = _invertScrollV.Checked;
         _host.Prefs.InvertScrollHorizontal = _invertScrollH.Checked;
     }
@@ -719,7 +914,7 @@ public sealed class OptionsScreen : UiScreen {
     }
 
     private void DrawBindRows(UiContext context, List<(string Name, string Chord)> rows) {
-        for (var i = 0; i < 16; i++) {
+        for (var i = 0; i < BindVisible; i++) {
             var index = i + _bindScroll;
             if (index >= rows.Count) {
                 break;
@@ -777,8 +972,9 @@ public sealed class OptionsScreen : UiScreen {
         };
     }
 
-    private static Rectangle BindRow(int visible) {
-        return new Rectangle(80, 230 + visible * 40, 1760, 36);
+    private Rectangle BindRow(int visible) {
+        var top = _tab == 2 ? 360 : 230;
+        return new Rectangle(80, top + visible * 40, 1760, 36);
     }
 
     private void ExportBinds() {

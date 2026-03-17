@@ -160,7 +160,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             return false;
         }
 
-        if (input.PrimaryPressed(previous) && !ValueRect().Contains(input.DesignPosition)) {
+        if (input.PrimaryPressed(previous)) {
             Open = null;
         }
 

@@ -51,6 +51,26 @@ public sealed class UiNavTests {
     }
 
     [Fact]
+    public void PageTabs_CycleWrapsAndIgnoresEmpty() {
+        var previous = default(UiInputSnapshot);
+        var next = new UiInputSnapshot(Point.Zero, false, NextTabDown: true);
+        var prev = new UiInputSnapshot(Point.Zero, false, PrevTabDown: true);
+        var index = 1;
+        Assert.True(UiPageTabs.TryCycle(ref index, 4, next, previous));
+        Assert.Equal(2, index);
+        Assert.True(UiPageTabs.TryCycle(ref index, 4, prev, previous));
+        Assert.Equal(1, index);
+        index = 3;
+        Assert.True(UiPageTabs.TryCycle(ref index, 4, next, previous));
+        Assert.Equal(0, index);
+        index = 0;
+        Assert.True(UiPageTabs.TryCycle(ref index, 4, prev, previous));
+        Assert.Equal(3, index);
+        Assert.False(UiPageTabs.TryCycle(ref index, 0, next, previous));
+        Assert.False(UiPageTabs.TryCycle(ref index, 4, previous, previous));
+    }
+
+    [Fact]
     public void WrapIndex_LoopsBothDirections() {
         Assert.Equal(0, UiNav.WrapIndex(2, 3, 1));
         Assert.Equal(2, UiNav.WrapIndex(0, 3, -1));

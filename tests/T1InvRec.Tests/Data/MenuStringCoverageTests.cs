@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using T1InvRec.Data.Localization;
 using T1InvRec.Data.Loading;
 using T1InvRec.UI.Core;
@@ -90,11 +91,111 @@ public sealed class MenuStringCoverageTests {
         Assert.Equal("T1INVREC", UiBrand.Studio);
     }
 
+    private static readonly HashSet<string> OptionsLoanwords = new(StringComparer.Ordinal) {
+        "Audio",
+        "V-Sync",
+        "Ultra",
+        "SFX",
+        "General"
+    };
+
+    private static readonly Regex SourceKey = new(
+        """(?:\.T|Get)\(\s*"(?<key>[^"]+)" """,
+        RegexOptions.Compiled);
+
+    private static IReadOnlyDictionary<string, string> LoadStrings(string locale) {
+        var path = Path.Combine(TestPaths.ContentRoot, "Localization", locale, "strings.json");
+        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var property in doc.RootElement.GetProperty("strings").EnumerateObject()) {
+            map[property.Name] = property.Value.GetString() ?? "";
+        }
+
+        return map;
+    }
+
+    private static IEnumerable<string> SourceLookupKeys() {
+        var src = Path.GetFullPath(Path.Combine(TestPaths.ContentRoot, "..", "..", "src"));
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)) {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)) {
+                continue;
+            }
+
+            foreach (Match match in SourceKey.Matches(File.ReadAllText(file))) {
+                var key = match.Groups["key"].Value;
+                if (key.StartsWith("ui.", StringComparison.Ordinal)
+                    || key.StartsWith("mission.", StringComparison.Ordinal)
+                    || key.StartsWith("map.", StringComparison.Ordinal)
+                    || key.StartsWith("faction.", StringComparison.Ordinal)) {
+                    keys.Add(key);
+                }
+            }
+        }
+
+        return keys;
+    }
+
     private static IEnumerable<string> LoadAllKeys(string path) {
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         foreach (var property in doc.RootElement.GetProperty("strings").EnumerateObject()) {
             yield return property.Name;
         }
+    }
+
+    /// <summary>
+    ///     New menu/HUD features must ship a string-table key. A hardcoded English
+    ///     label in source will not show up here — add T("ui....") and the key in en.
+    /// </summary>
+    [Fact]
+    public void SourceLookupKeys_ExistInEnglishTable() {
+        var en = LocalizationTable.FromJson(File.ReadAllText(Path.Combine(TestPaths.ContentRoot, "Localization", "en", "strings.json")));
+        var missing = new List<string>();
+        foreach (var key in SourceLookupKeys()) {
+            if (!en.TryGet(key, out var value) || string.IsNullOrWhiteSpace(value)) {
+                missing.Add(key);
+            }
+        }
+
+        Assert.True(missing.Count == 0, "Source T()/Get() keys missing from en/strings.json:\n" + string.Join("\n", missing));
+    }
+
+    /// <summary>
+    ///     Menu option copy must be translated, not left as the English fill-in.
+    ///     Loanwords (V-Sync, Ultra, Audio) may stay.
+    /// </summary>
+    [Fact]
+    public void OptionsKeys_AreTranslatedInEveryLocale() {
+        var en = LoadStrings("en");
+        var leftovers = new List<string>();
+        foreach (var locale in LocaleCatalog.All) {
+            if (locale.Code == LocaleCatalog.English) {
+                continue;
+            }
+
+            var table = LoadStrings(locale.Code);
+            foreach (var (key, english) in en) {
+                if (!key.StartsWith("ui.options.", StringComparison.Ordinal)) {
+                    continue;
+                }
+
+                if (OptionsLoanwords.Contains(english)) {
+                    continue;
+                }
+
+                if (!table.TryGetValue(key, out var value)) {
+                    leftovers.Add($"{locale.Code} missing {key}");
+                    continue;
+                }
+
+                if (string.Equals(value, english, StringComparison.Ordinal)) {
+                    leftovers.Add($"{locale.Code} still English {key}");
+                }
+            }
+        }
+
+        Assert.True(leftovers.Count == 0, string.Join("\n", leftovers));
     }
 
     [Fact]
