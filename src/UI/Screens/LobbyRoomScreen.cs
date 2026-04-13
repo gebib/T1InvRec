@@ -68,6 +68,7 @@ public sealed class LobbyRoomScreen : UiScreen {
             _lobby.MaxPlayers);
         _start.Disabled = !canStart;
         _start.Hint = canStart ? "" : _host.T("ui.skirmish.rule.min_teams");
+        UiFit.Apply(context, _ready, _start, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host, _map, _ready, _start, _back, _chat);
         _focus.Update(input, previousInput);

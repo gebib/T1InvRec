@@ -31,6 +31,15 @@ public static class UiNav {
         return steps;
     }
 
+    /// <summary>
+    ///     Wheel notches only (no arrows). Same sign as <see cref="ListSteps"/>: positive = next / down,
+    ///     vertical wheel first, then horizontal tilt.
+    /// </summary>
+    public static int WheelSteps(UiInputSnapshot input) {
+        var steps = -Notches(input.WheelDelta);
+        return steps != 0 ? steps : Notches(input.HorizontalWheelDelta);
+    }
+
     /// <summary>Positive = down / next item (wheel toward the user, or Down arrow).</summary>
     public static int VerticalSteps(UiInputSnapshot input, UiInputSnapshot previous) {
         var steps = -Notches(input.WheelDelta);

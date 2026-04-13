@@ -84,6 +84,7 @@ public sealed class PauseMenuScreen : UiScreen {
         _load.Text = _host.T("ui.common.load");
         _load.Hint = _host.T("ui.pause.load_disabled");
         _exit.Text = _host.T("ui.pause.exit_menu");
+        UiFit.Apply(context, [.. Buttons()]);
         _focus.Update(input, previousInput);
         foreach (var button in Buttons()) {
             button.Update(context, input, previousInput);

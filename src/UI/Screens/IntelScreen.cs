@@ -26,6 +26,7 @@ public sealed class IntelScreen : UiScreen {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host, _back);
         _focus.Update(input, previousInput);

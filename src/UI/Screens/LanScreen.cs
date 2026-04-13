@@ -52,6 +52,7 @@ public sealed class LanScreen : UiScreen {
         _ready.Text = _host.T("ui.common.ready");
         _start.Text = _host.T("ui.lobby.start");
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, _hostGame, _browse, _direct, _ready, _start, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Update(input, previousInput);
         foreach (var button in new[] { _hostGame, _browse, _direct, _ready, _start, _back }) {

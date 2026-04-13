@@ -57,6 +57,7 @@ public sealed class ReplaysScreen : UiScreen {
         _watch.Disabled = _rows.Count == 0;
         _export.Disabled = _rows.Count == 0;
         _delete.Disabled = _rows.Count == 0;
+        UiFit.Apply(context, _watch, _export, _delete, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         var targets = new List<IUiFocusTarget>();
         for (var i = 0; i < _rowSpots.Length; i++) {

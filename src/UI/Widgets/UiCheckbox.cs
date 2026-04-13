@@ -17,7 +17,8 @@ public sealed class UiCheckbox : UiElement, IUiFocusTarget {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         var box = Hit();
         Hovered = input.PointerOver(box);
-        if ((Hovered && input.PrimaryPressed(previousInput)) || (Focused && input.ActivatePressed(previousInput))) {
+        if ((Hovered && input.PrimaryPressed(previousInput))
+            || (Focused && input.ActivatePressed(previousInput))) {
             Checked = !Checked;
             Changed?.Invoke(Checked);
         }
@@ -26,7 +27,7 @@ public sealed class UiCheckbox : UiElement, IUiFocusTarget {
     public override void Draw(UiContext context) {
         var box = new Rectangle(Bounds.X, Bounds.Y + (Bounds.Height - 28) / 2, 28, 28);
         UiDraw.Fill(context, box, UiTheme.BgRaised);
-        UiDraw.Border(context, box, Hovered || Focused ? UiTheme.Cyan : UiTheme.Border);
+        UiDraw.Border(context, box, Focused ? UiTheme.Cyan : UiTheme.Border);
         if (Checked) {
             UiDraw.Fill(context, UiDraw.Inflate(box, -6, -6), UiTheme.Cyan);
         }

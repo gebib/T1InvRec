@@ -170,6 +170,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
         _ranked.Text = _host.T("ui.ranked.title");
         _back.Text = _host.T("ui.common.back");
         _filter.Label = "";
+        UiFit.Apply(context, _create, _refresh, _join, _spectate, _quick, _ranked, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         var cycled = HandleChatTabChords(input, previousInput);
         if (!cycled && _menuCommander >= 0 && _menuCommander < _commanders.Count) {

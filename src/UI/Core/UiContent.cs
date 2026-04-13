@@ -29,6 +29,7 @@ public sealed class UiContent : IDisposable {
         TryLoad(device, menus, "studioLogo");
         TryLoad(device, menus, "arrow");
         TryLoad(device, menus, "HazardMark");
+        TryLoad(device, menus, "GenericMouse");
         TryLoad(device, menus, "NAAFemblem");
         TryLoad(device, menus, "ACFemblem_gray");
         TryLoad(device, menus, "KethraneEmblem");

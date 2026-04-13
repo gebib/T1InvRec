@@ -110,8 +110,18 @@ public sealed class UiFocusList {
         }
 
         var hover = UiSpatialNav.AtPoint(_items, input.DesignPosition);
-        if (hover is int hoverIndex && _items[hoverIndex].CaptureVerticalArrows) {
-            return;
+        if (hover is int hoverIndex) {
+            if (_items[hoverIndex].CapturePointerWheel) {
+                if (!UiNav.KeySelects(input, previous)) {
+                    Index = hoverIndex;
+                }
+
+                return;
+            }
+
+            if (_items[hoverIndex].CaptureVerticalArrows) {
+                return;
+            }
         }
 
         var scope = hover is int hi ? _items[hi].WheelScope : null;
@@ -225,6 +235,10 @@ public sealed class UiFocusList {
     private void Step(int delta) {
         if (_items.Count == 0) {
             return;
+        }
+
+        if (Index < 0 || Index >= _items.Count) {
+            Index = delta > 0 ? -1 : 0;
         }
 
         for (var n = 0; n < _items.Count; n++) {

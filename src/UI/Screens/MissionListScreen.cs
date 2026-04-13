@@ -12,6 +12,7 @@ public sealed class MissionListScreen : UiScreen {
     private readonly UiFocusList _focus = new();
     private readonly UiHotspot[] _missionSpots = Enumerable.Range(0, 4).Select(_ => new UiHotspot()).ToArray();
     private readonly object _missionWheel = new();
+    private readonly UiScrollBar _scrollBar = new();
     private readonly MenuHost _host;
     private int _index;
     private int _scroll;
@@ -48,8 +49,11 @@ public sealed class MissionListScreen : UiScreen {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         var missions = _host.MissionsFor(_host.CampaignFaction).ToList();
+        _scrollBar.Track = ScrollTrack();
+        _scroll = _scrollBar.Update(_scroll, _missionSpots.Length, missions.Count, input, previousInput);
         var targets = new List<IUiFocusTarget>();
         for (var i = 0; i < _missionSpots.Length; i++) {
             var index = i + _scroll;
@@ -174,6 +178,10 @@ public sealed class MissionListScreen : UiScreen {
             }
         }
 
+        var list = new Rectangle(Row(0).X, Row(0).Y, Row(0).Width, Row(3).Bottom - Row(0).Y);
+        _scrollBar.Track = ScrollTrack();
+        _scrollBar.Draw(context, _scroll, 4, missions.Count);
+
         _back.Draw(context);
         MenuChrome.Draw(context, _host, _host.T("ui.campaign.title"), _host.T(CampaignLocks.FullNameKey(_host.CampaignFaction)));
     }
@@ -191,5 +199,10 @@ public sealed class MissionListScreen : UiScreen {
 
     private static Rectangle Row(int visibleIndex) {
         return new Rectangle(220, 160 + visibleIndex * 190, 1480, 176);
+    }
+
+    private static Rectangle ScrollTrack() {
+        var list = new Rectangle(Row(0).X, Row(0).Y, Row(0).Width, Row(3).Bottom - Row(0).Y);
+        return new Rectangle(list.Right + 8, list.Y, UiDraw.ScrollWidth, list.Height);
     }
 }

@@ -8,6 +8,47 @@ namespace T1InvRec.Tests.UI;
 
 public sealed class UiEngineTests {
     [Fact]
+    public void ScrollThumb_HiddenWhenEverythingFits() {
+        Assert.False(UiDraw.TryScrollThumb(new Rectangle(10, 20, 4, 100), 0, 8, 8, out _));
+        Assert.False(UiDraw.TryScrollThumb(new Rectangle(10, 20, 4, 100), 0, 8, 3, out _));
+    }
+
+    [Fact]
+    public void ScrollThumb_MovesFromTopToBottom() {
+        var track = new Rectangle(10, 20, 12, 100);
+        Assert.True(UiDraw.TryScrollThumb(track, 0, 4, 20, out var top));
+        Assert.Equal(track.Y, top.Y);
+        Assert.Equal(track.Width, top.Width);
+        Assert.True(top.Height >= 16 && top.Height < track.Height);
+
+        Assert.True(UiDraw.TryScrollThumb(track, 16, 4, 20, out var bottom));
+        Assert.Equal(track.Bottom, bottom.Bottom);
+        Assert.Equal(top.Height, bottom.Height);
+    }
+
+    [Fact]
+    public void ScrollBar_ClickTrackJumpsAndDragMoves() {
+        var track = new Rectangle(10, 20, 12, 100);
+        Assert.True(UiDraw.TryScrollThumb(track, 0, 4, 20, out var thumb));
+        var dragging = false;
+        var grab = 0;
+        var jumped = UiDraw.ScrollByPointer(
+            track, 0, 4, 20, new Point(16, track.Bottom - 4), true, true, true, ref dragging, ref grab);
+        Assert.True(dragging);
+        Assert.True(jumped > 0);
+
+        dragging = false;
+        grab = 0;
+        var held = UiDraw.ScrollByPointer(
+            track, 0, 4, 20, new Point(16, thumb.Y + 4), true, true, true, ref dragging, ref grab);
+        Assert.Equal(0, held);
+        Assert.True(dragging);
+        var dragged = UiDraw.ScrollByPointer(
+            track, held, 4, 20, new Point(16, track.Bottom - 2), true, true, false, ref dragging, ref grab);
+        Assert.True(dragged > held);
+    }
+
+    [Fact]
     public void Snap_RoundsToIntegerPixels() {
         var point = UiSnap.Point(new Vector2(10.4f, 11.6f));
         Assert.Equal(new Vector2(10f, 12f), point);

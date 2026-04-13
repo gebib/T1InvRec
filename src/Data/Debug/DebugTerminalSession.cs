@@ -48,12 +48,7 @@ public sealed class DebugTerminalSession {
     }
 
     public void WriteBanner() {
-        if (_scrollback.Count > 0) {
-            return;
-        }
-
-        WriteLine("Debug terminal", DebugLogKind.Banner);
-        WriteLine("Type help for commands. Tab completes. Esc closes. quit closes this overlay, not the app.", DebugLogKind.Banner);
+        // Wordmark and control keys are overlay chrome, not scrollback.
     }
 
     public void WriteLine(string line, DebugLogKind kind = DebugLogKind.Output) {

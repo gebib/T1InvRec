@@ -48,6 +48,7 @@ public sealed class RankedMatchScreen : UiScreen {
         _cancel.Text = _host.T("ui.quick.cancel");
         _online.Disabled = _searching;
         _cancel.Disabled = !_searching;
+        UiFit.Apply(context, _online, _ai, _back, _cancel);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host, _online, _ai, _cancel, _back);
         _focus.Update(input, previousInput);

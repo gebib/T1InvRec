@@ -3,6 +3,7 @@
   "source": "menu-chords",
   "bindings": [
     { "action": "Confirm", "key": "Enter", "ctrl": false, "shift": false, "alt": false },
+    { "action": "Confirm", "key": "Space", "ctrl": false, "shift": false, "alt": false },
     { "action": "FocusNext", "key": "Tab", "ctrl": false, "shift": false, "alt": false },
     { "action": "FocusPrev", "key": "Tab", "ctrl": false, "shift": true, "alt": false },
     { "action": "MoveUp", "key": "Up", "ctrl": false, "shift": false, "alt": false },

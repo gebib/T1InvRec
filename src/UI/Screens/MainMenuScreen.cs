@@ -55,6 +55,7 @@ public sealed class MainMenuScreen : UiScreen {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         RefreshLabels();
+        UiFit.Apply(context, [.. Buttons()]);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Update(input, previousInput);
         foreach (var button in Buttons()) {

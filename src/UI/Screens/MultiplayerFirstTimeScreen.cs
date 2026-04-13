@@ -54,6 +54,7 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
         _back.Text = _host.T("ui.common.back");
         _area.Label = _host.T("ui.mp.area");
         _hideRank.Label = _host.T("ui.mp.hide_system_rank");
+        UiFit.Apply(context, _profile, _continue, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         LayoutNick();
         _focus.Set(_host, _nick, _hideRank, _area, _profile, _continue, _back);

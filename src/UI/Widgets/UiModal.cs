@@ -13,6 +13,7 @@ public sealed class UiModal {
     private readonly UiButton[] _buttons = [new(), new(), new()];
     private readonly List<UiHotspot> _listSpots = [];
     private readonly UiFocusList _focus = new();
+    private readonly UiScrollBar _scrollBar = new();
     private Action<int>? _onOk;
     private Action? _onCancel;
     private int _scroll;
@@ -121,10 +122,12 @@ public sealed class UiModal {
             return;
         }
 
-        LayoutButtons();
+        LayoutButtons(context);
         var list = List;
         var targets = new List<IUiFocusTarget>();
         if (list is { Count: > 0 }) {
+            _scrollBar.Track = ScrollTrack();
+            _scroll = _scrollBar.Update(_scroll, VisibleRows(), list.Count, input, previous);
             EnsureSpots(list.Count);
             for (var i = 0; i < list.Count; i++) {
                 _listSpots[i].Bounds = ListRow(i);
@@ -132,7 +135,7 @@ public sealed class UiModal {
                 targets.Add(_listSpots[i]);
             }
 
-            if (input.DoubleClick) {
+            if (!_scrollBar.Busy && input.DoubleClick) {
                 for (var i = 0; i < list.Count; i++) {
                     if (!ListRow(i).Contains(input.DesignPosition)) {
                         continue;
@@ -195,7 +198,6 @@ public sealed class UiModal {
         }
 
         if (List is not null) {
-            var area = ListArea();
             var last = Math.Min(List.Count, _scroll + VisibleRows());
             for (var i = _scroll; i < last; i++) {
                 var row = ListRow(i);
@@ -213,15 +215,8 @@ public sealed class UiModal {
                 UiDraw.Text(context, List[i], new Vector2(row.X + 16, row.Y + 10), on ? UiTheme.CyanSoft : UiTheme.Text, UiType.Body);
             }
 
-            if (List.Count > VisibleRows()) {
-                var track = new Rectangle(area.Right + 6, area.Y, 8, area.Height);
-                UiDraw.Fill(context, track, UiTheme.BgRaised);
-                UiDraw.Border(context, track, UiTheme.Border);
-                var max = MaxScroll();
-                var thumbH = Math.Max(24, area.Height * VisibleRows() / List.Count);
-                var thumbY = max == 0 ? area.Y : area.Y + (area.Height - thumbH) * _scroll / max;
-                UiDraw.Fill(context, new Rectangle(track.X, thumbY, track.Width, thumbH), UiTheme.Cyan);
-            }
+            _scrollBar.Track = ScrollTrack();
+            _scrollBar.Draw(context, _scroll, VisibleRows(), List.Count);
         }
 
         var count = VisibleButtonCount();
@@ -230,12 +225,25 @@ public sealed class UiModal {
         }
     }
 
-    private void LayoutButtons() {
+    private void LayoutButtons(UiContext context) {
         var panel = Panel;
         var count = VisibleButtonCount();
-        var buttonW = 200;
         var gap = 24;
-        var total = count * buttonW + Math.Max(0, count - 1) * gap;
+        var widths = new int[count];
+        for (var i = 0; i < count; i++) {
+            _buttons[i].Text = _actions[i].Label;
+            var text = (int)MathF.Ceiling(UiDraw.Measure(context, _buttons[i].Text, UiType.Label).X);
+            widths[i] = UiFit.ContentWidth(160, text, UiFit.MenuPadX);
+        }
+
+        var total = 0;
+        for (var i = 0; i < count; i++) {
+            total += widths[i];
+            if (i + 1 < count) {
+                total += gap;
+            }
+        }
+
         var startX = panel.X + (panel.Width - total) / 2;
         for (var i = 0; i < _buttons.Length; i++) {
             if (i >= count) {
@@ -246,7 +254,8 @@ public sealed class UiModal {
 
             _buttons[i].Visible = true;
             _buttons[i].Text = _actions[i].Label;
-            _buttons[i].Bounds = new Rectangle(startX + i * (buttonW + gap), panel.Bottom - 72, buttonW, 48);
+            _buttons[i].Bounds = new Rectangle(startX, panel.Bottom - 72, widths[i], 48);
+            startX += widths[i] + gap;
         }
     }
 
@@ -273,6 +282,11 @@ public sealed class UiModal {
     private Rectangle ListArea() {
         var panel = Panel;
         return new Rectangle(panel.X + 40, panel.Y + 80, panel.Width - 96, panel.Height - 80 - 88);
+    }
+
+    private Rectangle ScrollTrack() {
+        var area = ListArea();
+        return new Rectangle(area.Right + 4, area.Y, UiDraw.ScrollWidth, area.Height);
     }
 
     private int VisibleRows() {

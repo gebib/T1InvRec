@@ -52,6 +52,79 @@ public static class BindingClash {
         return false;
     }
 
+    public static bool ChordTaken(
+        InputLayout game,
+        MenuKeyLayout menu,
+        InputBinding candidate,
+        InputBinding? editingGame = null) {
+        if (InputChord.HasPad(candidate)) {
+            var parts = PadTokens.Join(PadTokens.Parts(candidate.Pad));
+            foreach (var binding in game.Bindings) {
+                if (binding.Action == editingGame?.Action || !InputChord.HasPad(binding)) {
+                    continue;
+                }
+
+                if (!string.Equals(PadTokens.Join(PadTokens.Parts(binding.Pad)), parts, StringComparison.OrdinalIgnoreCase)) {
+                    continue;
+                }
+
+                if (candidate.PadIndex >= 0 && binding.PadIndex >= 0 && candidate.PadIndex != binding.PadIndex) {
+                    continue;
+                }
+
+                if (binding.Hold != candidate.Hold) {
+                    continue;
+                }
+
+                if (editingGame is not null && ContextsOverlap(binding, editingGame)) {
+                    return true;
+                }
+
+                if (editingGame is null && ContextsOverlap(binding, candidate)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (!InputChord.HasKey(candidate) || InputChord.HasMouse(candidate)) {
+            return false;
+        }
+
+        var key = PadTokens.Parts(candidate.Key).FirstOrDefault() ?? candidate.Key;
+        return KeyboardTaken(game, menu, key, candidate.Ctrl, candidate.Shift, candidate.Alt, editingGame);
+    }
+
+    public static IReadOnlyList<InputBinding> RemappableConflicts(
+        InputLayout game,
+        InputBinding candidate,
+        InputAction editing) {
+        return game.Bindings
+            .Where(binding =>
+                binding.Action != editing
+                && GameplayBinds.IsRemappable(binding)
+                && !InputChord.IsEmpty(binding)
+                && ContextsOverlap(binding, candidate)
+                && InputChord.Overlaps(binding, candidate))
+            .ToList();
+    }
+
+    public static bool Reserved(InputLayout game, InputBinding candidate) {
+        foreach (var binding in game.Bindings) {
+            if (!GameplayBinds.IsFrozenMeta(binding.Action)
+                || InputChord.IsEmpty(binding)
+                || !ContextsOverlap(binding, candidate)
+                || !InputChord.Overlaps(binding, candidate)) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
     private static bool SameKeyboard(InputBinding binding, string key, bool ctrl, bool shift, bool alt) {
         return !string.IsNullOrEmpty(binding.Key)
                && KeyEquals(binding.Key, key)

@@ -44,12 +44,17 @@ public sealed class UiLocalePicker {
         _pressed = false;
     }
 
-    public void Nudge(int steps) {
-        if (!IsOpen || steps == 0) {
+    public void ApplyWheel(int steps) {
+        if (steps == 0 || LocaleCatalog.All.Count == 0) {
             return;
         }
 
-        _highlight = UiNav.WrapIndex(_highlight, LocaleCatalog.All.Count, steps);
+        var index = UiNav.WrapIndex(CurrentIndex(), LocaleCatalog.All.Count, steps);
+        if (index == CurrentIndex()) {
+            return;
+        }
+
+        Selected?.Invoke(LocaleCatalog.All[index].Code);
     }
 
     public bool UpdateOpen(UiContext context, UiInputSnapshot input, UiInputSnapshot previous) {

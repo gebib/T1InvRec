@@ -13,8 +13,22 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
     private bool _hover;
     private bool _pressed;
     private bool _mousePressed;
+    private Rectangle _bounds;
+    private Rectangle _fitSlot;
+    private bool _fitPinned;
 
-    public Rectangle Bounds { get; set; }
+    public Rectangle Bounds {
+        get => _bounds;
+        set {
+            _bounds = value;
+            if (!_fitPinned && value.Width > 0 && value.Height > 0) {
+                _fitSlot = value;
+                _fitPinned = true;
+            }
+        }
+    }
+
+    public Rectangle FitSlot => _fitPinned ? _fitSlot : _bounds;
     public string Text { get; set; } = string.Empty;
     public string Hint { get; set; } = "";
     public bool Selected { get; set; }
@@ -64,34 +78,29 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
 
         var hot = _hover || Focused;
         var state = UiControlTint.Resolve(Locked, Disabled, _pressed, _hover, Focused);
-        var tint = UiControlTint.For(state);
-        var atlas = context.MenuContent?.Buttons;
-        var frameName = AtlasFrameName(state);
-        var usedAtlas = UseAtlas
-            && atlas is { Texture: not null }
-            && atlas.TryGet(frameName, out var frame)
+        var native = UseAtlas
+            && context.MenuContent?.Buttons is { Texture: not null } atlas
+            && atlas.TryGet("normal", out var frame)
             && Bounds.Width == frame.Source.Width
             && Bounds.Height == frame.Source.Height;
-        if (!usedAtlas && UseAtlas && atlas is { Texture: not null } && atlas.TryGet("normal", out frame)) {
-            usedAtlas = Bounds.Width == frame.Source.Width && Bounds.Height == frame.Source.Height;
-            frameName = "normal";
-        }
-
-        if (usedAtlas) {
-            var color = frameName == "normal" ? tint : Color.White;
-            atlas!.Draw(context.SpriteBatch, frameName, Bounds, color);
-        } else if (Selected) {
+        if (Selected && !native) {
             UiDraw.Fill(context, Bounds, UiTheme.TabOn);
+            UiDraw.Border(context, Bounds, UiTheme.TabOn);
+        } else if (UseAtlas) {
+            UiMenuFrame.Button(context, Bounds, state);
         } else {
-            UiDraw.Fill(context, Bounds, UiControlTint.Multiply(UiTheme.BgRaised, tint));
+            UiDraw.Fill(context, Bounds, UiControlTint.Multiply(UiTheme.BgRaised, UiControlTint.For(state)));
+            if ((GlowOnHover && hot && CanActivate) || Selected) {
+                UiDraw.OrangeEdge(context, Bounds);
+            } else {
+                UiDraw.Border(context, Bounds, Locked ? UiTheme.Red : hot ? UiTheme.Cyan : UiTheme.Border);
+            }
         }
 
-        if (Selected && !usedAtlas) {
-            UiDraw.Border(context, Bounds, UiTheme.TabOn);
-        } else if ((GlowOnHover && hot && CanActivate) || (Selected && usedAtlas)) {
+        if (Selected && native) {
             UiDraw.OrangeEdge(context, Bounds);
-        } else if (!usedAtlas) {
-            UiDraw.Border(context, Bounds, Locked ? UiTheme.Red : hot ? UiTheme.Cyan : UiTheme.Border);
+        } else if (GlowOnHover && hot && CanActivate && UseAtlas && !native) {
+            UiDraw.OrangeEdge(context, Bounds);
         }
 
         if (!string.IsNullOrEmpty(Text)) {
@@ -99,7 +108,7 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
                 ? UiTheme.Red
                 : Disabled
                     ? UiTheme.TextMuted
-                    : Selected && !usedAtlas
+                    : Selected && !native
                         ? UiTheme.Ink
                         : hot
                             ? UiTheme.CyanSoft

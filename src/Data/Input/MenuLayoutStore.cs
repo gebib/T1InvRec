@@ -58,6 +58,20 @@ public static class MenuLayoutStore {
         }
     }
 
+    public static void EnsureSpaceConfirm(MenuKeyLayout layout) {
+        foreach (var binding in layout.Bindings) {
+            if (binding.Action == MenuAction.Confirm
+                && string.Equals(binding.Key, "Space", StringComparison.OrdinalIgnoreCase)
+                && !binding.Ctrl
+                && !binding.Shift
+                && !binding.Alt) {
+                return;
+            }
+        }
+
+        layout.Bindings.Add(new MenuBinding { Action = MenuAction.Confirm, Key = "Space" });
+    }
+
     public static void MergeDefaults(MenuKeyLayout layout) {
         var have = layout.Bindings.Select(b => b.Action).ToHashSet();
         foreach (var binding in DefaultMenuLayout.Create().Bindings) {
@@ -65,6 +79,8 @@ public static class MenuLayoutStore {
                 layout.Bindings.Add(binding);
             }
         }
+
+        EnsureSpaceConfirm(layout);
     }
 
     private static string WriteTarget(string? hint) {

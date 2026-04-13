@@ -31,6 +31,7 @@ public sealed class UiCrispScreen : UiScreen {
     }
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
+        UiFit.Apply(context, _back);
         _back.Update(context, input, previousInput);
         if (_back.Focused && input.ActivatePressed(previousInput)) {
             _host.TryBack();

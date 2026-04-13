@@ -9,6 +9,7 @@ public static class DefaultMenuLayout {
     public static MenuKeyLayout Create() {
         var layout = new MenuKeyLayout();
         Bind(layout, MenuAction.Confirm, "Enter");
+        Bind(layout, MenuAction.Confirm, "Space");
         Bind(layout, MenuAction.FocusNext, "Tab");
         Bind(layout, MenuAction.FocusPrev, "Tab", shift: true);
         Bind(layout, MenuAction.MoveUp, "Up");

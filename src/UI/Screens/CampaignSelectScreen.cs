@@ -28,6 +28,7 @@ public sealed class CampaignSelectScreen : UiScreen {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         for (var i = 0; i < 3; i++) {
             var faction = CampaignLocks.PlayableEmblems[i];

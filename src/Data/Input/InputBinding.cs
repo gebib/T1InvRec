@@ -13,6 +13,14 @@ public sealed class InputBinding {
     public InputAction Action { get; set; }
     public string Key { get; set; } = "";
     public string Mouse { get; set; } = "";
+    /// <summary>
+    ///     Gamepad controls, <c>+</c>-joined. Names: A, B, X, Y, Start, Back, LeftShoulder, RightShoulder,
+    ///     LeftStickPress, RightStickPress, LeftStick, RightStick, LeftTrigger, RightTrigger, DPad*.
+    ///     Example: <c>RightStick+RightStickPress</c> is right-stick click-and-tilt.
+    /// </summary>
+    public string Pad { get; set; } = "";
+    /// <summary><c>-1</c> = any connected pad; otherwise the MonoGame pad/joystick index.</summary>
+    public int PadIndex { get; set; } = -1;
     public bool Ctrl { get; set; }
     public bool Shift { get; set; }
     public bool Alt { get; set; }

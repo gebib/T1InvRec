@@ -59,6 +59,7 @@ public sealed class MultiplayerHubScreen : UiScreen {
         _coop.Text = _host.T("ui.mp.coop");
         _coop.Hint = _host.T("ui.mp.locked_reason");
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, [.. Buttons()]);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Update(input, previousInput);
         foreach (var button in Buttons()) {

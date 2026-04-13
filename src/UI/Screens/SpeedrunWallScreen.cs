@@ -38,14 +38,26 @@ public sealed class SpeedrunWallScreen : UiScreen {
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         var cycled = UiPageTabs.TryCycle(ref _filter, _tabs.Length, input, previousInput);
         if (cycled) {
             _host.SpeedrunWallFaction = _filter;
         }
 
+        var slots = new Rectangle[3];
+        var widths = new int[3];
         for (var i = 0; i < 3; i++) {
-            _tabs[i].Bounds = Tab(i);
+            var slot = Tab(i);
+            var text = _host.T(CampaignLocks.NameKey(CampaignLocks.PlayableEmblems[i]));
+            var textW = (int)MathF.Ceiling(UiDraw.Measure(context, text, UiType.Small).X);
+            widths[i] = UiFit.ContentWidth(slot.Width, textW, 12);
+            slots[i] = slot;
+        }
+
+        var packed = UiFit.PackRow(slots, widths);
+        for (var i = 0; i < 3; i++) {
+            _tabs[i].Bounds = packed[i];
         }
 
         _focus.Set(_host, _tabs[0], _tabs[1], _tabs[2], _back);
@@ -61,7 +73,7 @@ public sealed class SpeedrunWallScreen : UiScreen {
         MenuBackground.Draw(context, _host.Time);
         UiDraw.Text(context, _host.T("ui.speedrun.wall"), new Vector2(48, 100), UiTheme.Orange, UiType.Title);
         for (var i = 0; i < 3; i++) {
-            var tab = Tab(i);
+            var tab = _tabs[i].Bounds;
             var faction = CampaignLocks.PlayableEmblems[i];
             var hover = context.PointerLive && tab.Contains(context.Pointer);
             UiDraw.Fill(context, tab, UiTheme.BgRaised);

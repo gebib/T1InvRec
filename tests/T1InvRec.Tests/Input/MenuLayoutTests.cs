@@ -16,6 +16,7 @@ public sealed class MenuLayoutTests {
     public void Defaults_UseEverydayWindowsChords() {
         var layout = DefaultMenuLayout.Create();
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.Confirm && b.Key == "Enter");
+        Assert.Contains(layout.Bindings, b => b.Action == MenuAction.Confirm && b.Key == "Space" && !b.Ctrl && !b.Shift && !b.Alt);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.FocusNext && b.Key == "Tab" && !b.Ctrl && !b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.FocusPrev && b.Key == "Tab" && b.Shift && !b.Ctrl);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.CloseTab && b.Key == "W" && b.Ctrl);
@@ -25,6 +26,16 @@ public sealed class MenuLayoutTests {
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.OpenList && b.Key == "Down" && b.Alt);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.SelectRow && b.Key == "Space" && b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.JumpStart && b.Key == "Home" && b.Ctrl);
+    }
+
+    [Fact]
+    public void FormatList_ConfirmJoinsEnterAndSpace() {
+        Assert.Equal(
+            "Enter | Space",
+            InputChord.FormatList(DefaultMenuLayout.Create().Bindings.Where(b => b.Action == MenuAction.Confirm)));
+        var actions = DefaultMenuLayout.Create().Bindings.Select(b => b.Action).Distinct().ToList();
+        Assert.Equal(actions.Count, Enum.GetValues<MenuAction>().Length);
+        Assert.True(actions.Count < DefaultMenuLayout.Create().Bindings.Count);
     }
 
     [Fact]
@@ -57,10 +68,23 @@ public sealed class MenuLayoutTests {
     }
 
     [Fact]
-    public void MergeDefaults_AddsMissingExcelActions() {
+    public void Matcher_Space_IsConfirmNotSelectRow() {
+        var space = MenuMatcher.Read(DefaultMenuLayout.Create(), ["Space"], false, false, false);
+        Assert.True(space.Confirm);
+        Assert.False(space.SelectRow);
+
+        var shiftSpace = MenuMatcher.Read(DefaultMenuLayout.Create(), ["Space"], false, true, false);
+        Assert.True(shiftSpace.SelectRow);
+        Assert.False(shiftSpace.Confirm);
+    }
+
+    [Fact]
+    public void MergeDefaults_AddsSpaceConfirmWithoutReplacingEnter() {
         var layout = new MenuKeyLayout();
         layout.Bindings.Add(new MenuBinding { Action = MenuAction.Confirm, Key = "Enter" });
         MenuLayoutStore.MergeDefaults(layout);
+        Assert.Contains(layout.Bindings, b => b.Action == MenuAction.Confirm && b.Key == "Enter");
+        Assert.Contains(layout.Bindings, b => b.Action == MenuAction.Confirm && b.Key == "Space");
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.EditCell);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.PageDown);
     }

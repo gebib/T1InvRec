@@ -46,6 +46,7 @@ public sealed class SinglePlayerScreen : UiScreen {
         _speedrun.Hint = _speedrun.Locked ? _host.T("ui.speedrun.locked") : _host.T("ui.menu.hint.speedrun");
         _back.Text = _host.T("ui.common.back");
         _back.Hint = _host.T("ui.common.back");
+        UiFit.Apply(context, _campaign, _skirmish, _speedrun, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Update(input, previousInput);
         foreach (var button in new[] { _campaign, _skirmish, _speedrun, _back }) {

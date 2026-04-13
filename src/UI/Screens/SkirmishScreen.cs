@@ -76,6 +76,7 @@ public sealed class SkirmishScreen : UiScreen {
         _victory.Label = _host.T("ui.skirmish.victory");
         _speed.Label = _host.T("ui.skirmish.speed");
         _difficulty.Label = _host.T("ui.skirmish.difficulty");
+        UiFit.Apply(context, _start, _back, _load);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         for (var i = 0; i < 3; i++) {
             _emblems[i].Bounds = EmblemBounds(i);

@@ -105,6 +105,7 @@ public sealed class SkirmishSetupScreen : UiScreen {
         _load.Hint = _host.T("ui.skirmish.load_disabled");
         _start.Text = _host.T("ui.common.start");
         _sort.Label = _host.T("ui.skirmish.saves");
+        UiFit.Apply(context, _load, _back, _start);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
 
         BindToShownMap();

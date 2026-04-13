@@ -29,4 +29,11 @@ public sealed class MenuChromeTests {
         Assert.Equal("T1INVREC", UiBrand.Tagline);
         Assert.Equal("T1INVREC", UiBrand.Studio);
     }
+
+    [Fact]
+    public void ControlsTab_ShipsFunctionalMouseArt() {
+        var path = Path.Combine(TestPaths.ContentRoot, "UI", "Menus", "GenericMouse.png");
+        Assert.True(File.Exists(path), path);
+        Assert.True(new FileInfo(path).Length > 1000);
+    }
 }

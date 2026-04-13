@@ -162,8 +162,9 @@ public sealed class UiContext {
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
         var nav = MenuMatcher.Read(MenuKeys ?? DefaultMenuLayout.Create(), pressedNames, ctrl, shift, alt);
         if (Typing) {
+            var enter = keys.IsKeyDown(Keys.Enter);
             nav = new MenuNavHeld(
-                Confirm: nav.Confirm,
+                Confirm: nav.Confirm && enter,
                 FocusNext: nav.FocusNext,
                 FocusPrev: nav.FocusPrev,
                 CloseTab: nav.CloseTab,

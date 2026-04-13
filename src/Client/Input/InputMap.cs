@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Data.Input;
+using T1InvRec.UI.Core;
 
 namespace T1InvRec.Client.Input;
 
@@ -36,42 +37,31 @@ public sealed class InputMap {
         var keyboard = Keyboard.GetState();
         var mouseActive = Mouse.GetState();
         var keys = keyboard.GetPressedKeys().Select(k => k.ToString()).ToArray();
-        var mouseDown = new List<string>();
-        if (mouseActive.LeftButton == ButtonState.Pressed) {
-            mouseDown.Add("Left");
-        }
-
-        if (mouseActive.RightButton == ButtonState.Pressed) {
-            mouseDown.Add("Right");
-        }
-
-        if (mouseActive.MiddleButton == ButtonState.Pressed) {
-            mouseDown.Add("Middle");
-        }
-
-        if (mouseActive.XButton1 == ButtonState.Pressed) {
-            mouseDown.Add("XButton1");
-        }
-
-        if (mouseActive.XButton2 == ButtonState.Pressed) {
-            mouseDown.Add("XButton2");
-        }
-
+        var mouseDown = DeviceInput.MouseDown();
+        var padDown = DeviceInput.PadsDown();
         var ctrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
         var shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
         var alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
-        var events = _matcher.Poll(Stack, keys, ctrl, shift, alt, mouseDown, gameTime.TotalGameTime).ToList();
+        var events = _matcher.Poll(Stack, keys, ctrl, shift, alt, mouseDown, gameTime.TotalGameTime, padDown).ToList();
         var wheel = mouseActive.ScrollWheelValue;
-        if (wheel != _previousWheel && Stack.Top == InputContext.Gameplay) {
+        if (wheel != _previousWheel && Stack.Top == InputContext.Gameplay && ZoomUsesWheel()) {
             var delta = wheel - _previousWheel;
             if (InvertScrollVertical) {
                 delta = -delta;
             }
 
+            mouseDown.Add("Wheel");
             events.Add(_matcher.Zoom(delta));
         }
 
         _previousWheel = wheel;
         return events;
+    }
+
+    private bool ZoomUsesWheel() {
+        return Layout.Bindings.Any(b =>
+            b.Action == InputAction.Zoom
+            && string.Equals(b.Mouse, "Wheel", StringComparison.OrdinalIgnoreCase)
+            && (b.Contexts.Count == 0 || b.Contexts.Contains(InputContext.Gameplay)));
     }
 }

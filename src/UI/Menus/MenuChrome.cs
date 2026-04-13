@@ -32,19 +32,11 @@ public static class MenuChrome {
     public static void UpdateGlobe(UiContext context, MenuHost host, UiInputSnapshot input, UiInputSnapshot previous) {
         host.Globe.Bounds = GlobeBounds;
         host.Globe.Update(context, input, previous);
-        var wheel = UiNav.Notches(input.WheelDelta);
-        if (wheel == 0) {
-            wheel = UiNav.Notches(input.HorizontalWheelDelta);
-        }
-
-        if (!host.LocalePicker.IsOpen && host.Globe.Hovered && wheel != 0) {
-            host.LocalePicker.Toggle();
-            var step = -UiNav.Notches(input.WheelDelta);
-            if (step == 0) {
-                step = UiNav.Notches(input.HorizontalWheelDelta);
+        if (!host.LocalePicker.IsOpen && GlobeBounds.Contains(input.DesignPosition)) {
+            var step = UiNav.WheelSteps(input);
+            if (step != 0) {
+                host.LocalePicker.ApplyWheel(step);
             }
-
-            host.LocalePicker.Nudge(step);
         }
     }
 

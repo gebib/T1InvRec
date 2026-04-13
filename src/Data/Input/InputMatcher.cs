@@ -6,8 +6,9 @@ namespace T1InvRec.Data.Input;
 public sealed class InputMatcher {
     private readonly InputLayout _layout;
     private readonly InputTapTracker _taps = new();
-    private readonly HashSet<string> _prevKeys = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _prevMouse = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _prevKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _prevMouse = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _prevChords = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HoldRepeat> _repeats = new(StringComparer.Ordinal);
     private TimeSpan _lastPoll;
     private bool _pollPrimed;
@@ -23,10 +24,12 @@ public sealed class InputMatcher {
         bool shift,
         bool alt,
         IReadOnlyCollection<string> mouseDown,
-        TimeSpan totalTime) {
+        TimeSpan totalTime,
+        IReadOnlyCollection<string>? padDown = null) {
         var events = new List<InputEvent>();
-        var keySet = new HashSet<string>(keysDown, StringComparer.Ordinal);
-        var mouseSet = new HashSet<string>(mouseDown, StringComparer.Ordinal);
+        var keySet = new HashSet<string>(keysDown, StringComparer.OrdinalIgnoreCase);
+        var mouseSet = new HashSet<string>(mouseDown, StringComparer.OrdinalIgnoreCase);
+        var padSet = new HashSet<string>(padDown ?? [], StringComparer.OrdinalIgnoreCase);
         var tapsThisFrame = new Dictionary<string, int>(StringComparer.Ordinal);
         var dt = 0f;
         if (_pollPrimed) {
@@ -35,9 +38,10 @@ public sealed class InputMatcher {
 
         _pollPrimed = true;
         _lastPoll = totalTime;
+        var nextChords = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var binding in _layout.Bindings) {
-            if (!stack.Matches(binding)) {
+            if (!stack.Matches(binding) || InputChord.IsEmpty(binding)) {
                 continue;
             }
 
@@ -45,24 +49,33 @@ public sealed class InputMatcher {
                 continue;
             }
 
-            if (!string.IsNullOrEmpty(binding.Key)) {
-                var down = keySet.Contains(binding.Key);
-                var wasDown = _prevKeys.Contains(binding.Key);
-                AddIfEdge(events, binding, down, wasDown, totalTime, keyId: binding.Key + ModTag(binding), tapsThisFrame);
-                AddIfRepeat(events, binding, down, stack, keyId: binding.Key + ModTag(binding), dt);
+            if (!ChordDown(binding, keySet, mouseSet, padSet)) {
                 continue;
             }
 
-            if (!string.IsNullOrEmpty(binding.Mouse)) {
-                if (binding.Mouse.Equals("Wheel", StringComparison.OrdinalIgnoreCase)) {
-                    continue;
-                }
+            var id = InputChord.Id(binding);
+            var wasDown = _prevChords.Contains(id);
+            AddIfEdge(events, binding, down: true, wasDown, totalTime, id, tapsThisFrame);
+            AddIfRepeat(events, binding, down: true, stack, id, dt);
+            nextChords.Add(id);
+        }
 
-                var down = mouseSet.Contains(binding.Mouse);
-                var wasDown = _prevMouse.Contains(binding.Mouse);
-                AddIfEdge(events, binding, down, wasDown, totalTime, keyId: "mouse:" + binding.Mouse + ModTag(binding), tapsThisFrame);
-                AddIfRepeat(events, binding, down, stack, keyId: "mouse:" + binding.Mouse + ModTag(binding), dt);
+        foreach (var id in _prevChords) {
+            if (nextChords.Contains(id)) {
+                continue;
             }
+
+            var binding = _layout.Bindings.FirstOrDefault(b => InputChord.Id(b) == id);
+            if (binding is null || binding.Hold || !stack.Matches(binding)) {
+                continue;
+            }
+
+            events.Add(new InputEvent { Action = binding.Action, Kind = InputEventKind.Released, Slot = binding.Slot });
+        }
+
+        _prevChords.Clear();
+        foreach (var id in nextChords) {
+            _prevChords.Add(id);
         }
 
         _prevKeys.Clear();
@@ -76,6 +89,54 @@ public sealed class InputMatcher {
         }
 
         return events;
+    }
+
+    private static bool ChordDown(
+        InputBinding binding,
+        HashSet<string> keys,
+        HashSet<string> mouse,
+        HashSet<string> pad) {
+        if (InputChord.HasKey(binding) && !AllPartsDown(binding.Key, keys)) {
+            return false;
+        }
+
+        if (InputChord.HasMouse(binding) && !MouseDown(binding.Mouse, mouse)) {
+            return false;
+        }
+
+        if (InputChord.HasPad(binding) && !PadTokens.AllDown(binding.Pad, binding.PadIndex, pad)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool AllPartsDown(string chord, HashSet<string> down) {
+        foreach (var part in PadTokens.Parts(chord)) {
+            if (!down.Contains(part)) {
+                return false;
+            }
+        }
+
+        return PadTokens.Parts(chord).Count > 0;
+    }
+
+    private static bool MouseDown(string mouse, HashSet<string> down) {
+        foreach (var part in PadTokens.Parts(mouse)) {
+            if (part.Equals("Wheel", StringComparison.OrdinalIgnoreCase)) {
+                if (!down.Contains("Wheel") && !down.Contains("WheelUp") && !down.Contains("WheelDown")) {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (!down.Contains(part)) {
+                return false;
+            }
+        }
+
+        return PadTokens.Parts(mouse).Count > 0;
     }
 
     public InputEvent Zoom(int wheelDelta) {
@@ -148,9 +209,5 @@ public sealed class InputMatcher {
         }
 
         return action is InputAction.PauseOrBack or InputAction.MenuForward;
-    }
-
-    private static string ModTag(InputBinding binding) {
-        return (binding.Ctrl ? "+c" : "") + (binding.Shift ? "+s" : "") + (binding.Alt ? "+a" : "");
     }
 }

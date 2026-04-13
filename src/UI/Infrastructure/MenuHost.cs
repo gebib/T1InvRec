@@ -308,6 +308,12 @@ public sealed class MenuHost {
             return true;
         }
 
+        if (input.TabPressed(previous) || input.FocusPrevPressed(previous)) {
+            UiLocalePicker.CloseOpen();
+            UiCycleField.CloseOpen();
+            return false;
+        }
+
         if (UiPageTabs.Step(input, previous) != 0) {
             UiLocalePicker.CloseOpen();
             UiCycleField.CloseOpen();

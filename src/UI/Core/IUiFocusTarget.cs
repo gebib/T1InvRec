@@ -16,6 +16,11 @@ public interface IUiFocusTarget {
     /// <summary>When focused, up/down (and the vertical mouse wheel) stay inside this control.</summary>
     bool CaptureVerticalArrows => false;
 
+    /// <summary>
+    ///     Pointer over this control: the mouse wheel is for the control (cycle / scroll it), not focus travel.
+    /// </summary>
+    bool CapturePointerWheel => false;
+
     /// <summary>When focused, frozen text-edit chords own arrows / Home / End / Delete; Tab still leaves the field.</summary>
     bool CaptureTextEdit => false;
 }

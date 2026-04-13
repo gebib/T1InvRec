@@ -11,8 +11,114 @@ public static class UiDraw {
         return new Rectangle(bounds.X - dx, bounds.Y - dy, bounds.Width + dx * 2, bounds.Height + dy * 2);
     }
 
+    public static void Texture(UiContext context, Texture2D texture, Rectangle dest, Color? tint = null) {
+        context.SpriteBatch.Draw(texture, dest, tint ?? Color.White);
+    }
+
+    public static void Elbow(UiContext context, Point from, Point to, Color color, int thickness = 1) {
+        var x = Math.Min(from.X, to.X);
+        var w = Math.Abs(to.X - from.X) + thickness;
+        var y = Math.Min(from.Y, to.Y);
+        var h = Math.Abs(to.Y - from.Y) + thickness;
+        Fill(context, new Rectangle(x, from.Y, w, thickness), color);
+        Fill(context, new Rectangle(to.X, y, thickness, h), color);
+    }
+
     public static void Fill(UiContext context, Rectangle bounds, Color color) {
         UiPixel.Fill(context.SpriteBatch, context.Pixel, bounds, color);
+    }
+
+    public const int ScrollWidth = 12;
+
+    /// <summary>
+    ///     Overflow bar. Drawn only when <paramref name="count"/> exceeds the viewport.
+    /// </summary>
+    public static bool VScroll(UiContext context, Rectangle track, int offset, int visible, int count, bool hot = false) {
+        if (!TryScrollThumb(track, offset, visible, count, out var thumb)) {
+            return false;
+        }
+
+        Fill(context, track, UiTheme.BgRaised);
+        Border(context, track, UiTheme.Border);
+        var inner = new Rectangle(
+            thumb.X + 2,
+            thumb.Y + 1,
+            Math.Max(1, thumb.Width - 4),
+            Math.Max(1, thumb.Height - 2));
+        Fill(context, inner, hot ? UiTheme.Cyan : UiTheme.CyanSoft);
+        return true;
+    }
+
+    /// <summary>
+    ///     Click the thumb to drag, or click the track to jump, then drag. Returns the new offset.
+    /// </summary>
+    public static int ScrollByPointer(
+        Rectangle track,
+        int offset,
+        int visible,
+        int count,
+        Point pointer,
+        bool pointerLive,
+        bool primaryDown,
+        bool pressed,
+        ref bool dragging,
+        ref int grabY) {
+        if (!TryScrollThumb(track, offset, visible, count, out var thumb)) {
+            dragging = false;
+            return offset;
+        }
+
+        var max = count - visible;
+        if (dragging) {
+            if (!primaryDown) {
+                dragging = false;
+                return offset;
+            }
+
+            return OffsetFromThumbTop(track, thumb.Height, pointer.Y - grabY, max);
+        }
+
+        if (!pointerLive || !pressed || !track.Contains(pointer)) {
+            return offset;
+        }
+
+        if (thumb.Contains(pointer)) {
+            dragging = true;
+            grabY = pointer.Y - thumb.Y;
+            return offset;
+        }
+
+        dragging = true;
+        grabY = thumb.Height / 2;
+        return OffsetFromThumbTop(track, thumb.Height, pointer.Y - grabY, max);
+    }
+
+    public static int OffsetFromThumbTop(Rectangle track, int thumbHeight, int thumbTop, int max) {
+        var travel = Math.Max(1, track.Height - thumbHeight);
+        var t = Math.Clamp((thumbTop - track.Y) / (float)travel, 0f, 1f);
+        return (int)MathF.Round(t * Math.Max(0, max));
+    }
+
+    public static bool TryScrollThumb(Rectangle track, int offset, int visible, int count, out Rectangle thumb) {
+        thumb = default;
+        if (count <= visible || visible <= 0 || track.Width <= 0 || track.Height <= 0) {
+            return false;
+        }
+
+        var thumbH = Math.Clamp((int)MathF.Round(track.Height * (visible / (float)count)), 16, track.Height);
+        var max = count - visible;
+        var t = Math.Clamp(offset / (float)Math.Max(1, max), 0f, 1f);
+        var thumbY = track.Y + (int)MathF.Round((track.Height - thumbH) * t);
+        thumb = new Rectangle(track.X, thumbY, track.Width, thumbH);
+        return true;
+    }
+
+    public static Rectangle ScrollTrack(Rectangle content, int pad = 2) {
+        return new Rectangle(
+            content.Right - ScrollWidth - pad,
+            content.Y + pad,
+            ScrollWidth,
+            Math.Max(1, content.Height - pad * 2));
     }
 
     public static void Border(UiContext context, Rectangle bounds, Color color, int thickness = 1) {

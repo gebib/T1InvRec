@@ -10,10 +10,13 @@ namespace T1InvRec.UI.Core;
 public sealed class UiTextPick {
     private readonly TextEditPoller _poller = new();
     private bool _dragging;
+    private bool _barDragging;
+    private int _barGrabY;
     private int _clickCount;
     private float _lastClickTime = -1f;
     private Point _lastClickPos;
     private float _lastTime = -1f;
+    private Rectangle _scrollBarTrack;
 
     public TextPickDocument Doc { get; } = new();
 
@@ -56,6 +59,35 @@ public sealed class UiTextPick {
 
     public void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previous) {
         var measure = MeasureOverride ?? (text => UiDraw.Measure(context, text, Scale).X);
+        if (Bounds.Width > 0) {
+            _scrollBarTrack = UiDraw.ScrollTrack(Bounds);
+            ViewStart = UiDraw.ScrollByPointer(
+                _scrollBarTrack,
+                ViewStart,
+                MaxVisible,
+                Doc.Lines.Count,
+                input.DesignPosition,
+                input.PointerLive,
+                input.PrimaryDown,
+                input.PrimaryPressed(previous),
+                ref _barDragging,
+                ref _barGrabY);
+            if (_barDragging || (input.PointerLive && _scrollBarTrack.Contains(input.DesignPosition))) {
+                var wheel = -UiNav.Notches(input.WheelDelta);
+                if (wheel == 0) {
+                    wheel = UiNav.Notches(input.HorizontalWheelDelta);
+                }
+
+                if (wheel != 0 && Doc.Lines.Count > MaxVisible) {
+                    ViewStart = Math.Clamp(ViewStart + wheel, 0, Math.Max(0, Doc.Lines.Count - MaxVisible));
+                }
+
+                if (_barDragging) {
+                    return;
+                }
+            }
+        }
+
         Update(
             context.MenuTime,
             input.DesignPosition,
@@ -183,6 +215,11 @@ public sealed class UiTextPick {
         for (var i = ViewStart; i < last; i++) {
             var y = Origin.Y + (i - ViewStart) * LineHeight;
             UiDraw.Text(context, Doc.Line(i), new Vector2(Origin.X, y), color, Scale);
+        }
+
+        if (Bounds.Width > 0 && Bounds.Height > 0) {
+            _scrollBarTrack = UiDraw.ScrollTrack(Bounds);
+            UiDraw.VScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
         }
     }
 

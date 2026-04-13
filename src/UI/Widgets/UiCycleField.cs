@@ -11,6 +11,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     private Point _lastPointer;
     private bool _pointerPrimed;
     private bool _pressed;
+    private Rectangle _valueRect;
 
     public static UiCycleField? Open { get; private set; }
 
@@ -34,6 +35,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     public Rectangle FocusBounds => ValueRect();
     public bool CanFocus => Visible && !Disabled;
     public bool CaptureHorizontalArrows => false;
+    public bool CapturePointerWheel => CanFocus;
     public object WheelScope { get; set; }
 
     public UiCycleField() {
@@ -56,6 +58,10 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     }
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
+        if (context is not null) {
+            LayoutValue(context);
+        }
+
         if (ReferenceEquals(Open, this)) {
             Hovered = input.PointerOver(ValueRect());
             return;
@@ -66,18 +72,10 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             return;
         }
 
-        var wheel = -UiNav.Notches(input.WheelDelta);
-        if (wheel == 0) {
-            wheel = UiNav.Notches(input.HorizontalWheelDelta);
-        }
-
-        if (Hovered && ReferenceEquals(WheelScope, this) && wheel != 0) {
-            OpenList();
-            var sign = Math.Sign(wheel);
-            for (var n = 0; n < Math.Abs(wheel); n++) {
-                StepAvailable(sign);
-            }
-
+        var over = ValueRect().Contains(input.DesignPosition);
+        var wheel = UiNav.WheelSteps(input);
+        if (over && wheel != 0) {
+            CycleValue(wheel);
             return;
         }
 
@@ -174,6 +172,8 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             return;
         }
 
+        LayoutValue(context);
+
         if (!string.IsNullOrEmpty(Label)) {
             if (LabelAbove) {
                 UiDraw.Text(context, Label, new Vector2(Bounds.X, Bounds.Y - 26), UiTheme.Orange, UiType.Body);
@@ -203,12 +203,49 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     }
 
     public Rectangle ValueRect() {
+        return _valueRect.Width > 0 ? _valueRect : FallbackValueRect();
+    }
+
+    private void LayoutValue(UiContext context) {
+        _valueRect = UiFit.CycleValueRect(context, Bounds, Label, LabelAbove, Value);
+    }
+
+    private Rectangle FallbackValueRect() {
         if (LabelAbove || string.IsNullOrEmpty(Label)) {
             return Bounds;
         }
 
         var width = Math.Min(280, Bounds.Width);
         return new Rectangle(Bounds.Right - width, Bounds.Y, width, Bounds.Height);
+    }
+
+    private void CycleValue(int steps) {
+        var sign = Math.Sign(steps);
+        for (var n = 0; n < Math.Abs(steps); n++) {
+            if (!TryStepValue(sign)) {
+                return;
+            }
+        }
+    }
+
+    private bool TryStepValue(int delta) {
+        var next = HasValue ? Index : (delta > 0 ? -1 : Options.Count);
+        for (var n = 0; n < Options.Count; n++) {
+            next = (next + delta + Options.Count) % Options.Count;
+            if (!OptionOk(next)) {
+                continue;
+            }
+
+            if (next == Index) {
+                return false;
+            }
+
+            Index = next;
+            Changed?.Invoke(Index);
+            return true;
+        }
+
+        return false;
     }
 
     private void StepAvailable(int delta) {

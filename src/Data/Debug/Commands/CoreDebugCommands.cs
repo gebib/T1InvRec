@@ -7,10 +7,10 @@ public static class CoreDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
         registry.Register("help", "help", "Core", Help);
         registry.Register("clear", "clear", "Core", ctx => ctx.Session.Clear());
-        registry.Register("quit", "quit (closes overlay, not the app)", "Core", ctx => {
+        registry.Register("quit", "quit | exit (closes the terminal)", "Core", ctx => {
             ctx.Runtime.CloseOverlayRequested = true;
-            ctx.Print("closing overlay");
-        });
+            ctx.Print("closing terminal");
+        }, "exit");
         registry.Register("version", "version", "Core", ctx => ctx.Print(ctx.Runtime.Version));
         registry.Register("datahash", "datahash", "Core", ctx => {
             ctx.Print("data_hash=" + (string.IsNullOrEmpty(ctx.Runtime.DataHash) ? "(unavailable)" : ctx.Runtime.DataHash));

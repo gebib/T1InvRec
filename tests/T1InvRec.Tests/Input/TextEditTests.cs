@@ -26,6 +26,17 @@ public sealed class TextEditTests {
     }
 
     [Fact]
+    public void FormatList_OneRowPerAction_JoinsAlternatesWithBar() {
+        Assert.Equal("Ctrl+X | Shift+Delete", TextEditMap.FormatList(TextEditAction.Cut));
+        Assert.Equal("Ctrl+C | Ctrl+Insert", TextEditMap.FormatList(TextEditAction.Copy));
+        Assert.Equal("Ctrl+Z | Alt+Backspace", TextEditMap.FormatList(TextEditAction.Undo));
+        var unique = TextEditMap.UniqueActions().ToList();
+        Assert.Equal(unique.Count, unique.Distinct().Count());
+        Assert.True(unique.Count < TextEditMap.Bindings.Count);
+        Assert.Contains(TextEditAction.Cut, unique);
+    }
+
+    [Fact]
     public void WordJumpAndDelete_MatchNotepad() {
         var edit = new TextEditBuffer();
         edit.Insert("hello  world");

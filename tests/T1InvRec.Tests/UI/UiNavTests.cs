@@ -16,6 +16,16 @@ public sealed class UiNavTests {
     }
 
     [Fact]
+    public void WheelSteps_MatchesListWheelConvention() {
+        Assert.Equal(0, UiNav.WheelSteps(Snap()));
+        Assert.Equal(1, UiNav.WheelSteps(Snap(wheel: -120)));
+        Assert.Equal(-1, UiNav.WheelSteps(Snap(wheel: 120)));
+        Assert.Equal(1, UiNav.WheelSteps(Snap(horizontal: 120)));
+        Assert.Equal(-1, UiNav.WheelSteps(Snap(horizontal: -120)));
+        Assert.Equal(1, UiNav.WheelSteps(Snap(wheel: -120, horizontal: -120)));
+    }
+
+    [Fact]
     public void VerticalSteps_WheelUpMovesTowardPrevious() {
         var previous = default(UiInputSnapshot);
         Assert.Equal(-1, UiNav.VerticalSteps(Snap(wheel: 120), previous));
@@ -169,6 +179,25 @@ public sealed class UiNavTests {
     }
 
     [Fact]
+    public void FocusList_WheelOverCapturePointerWheelStaysOnControl() {
+        var table = new object();
+        var dropdown = Spot(0, 0);
+        var next = Spot(0, 80);
+        dropdown.WheelScope = table;
+        next.WheelScope = table;
+        dropdown.CapturePointerWheel = true;
+        var list = new UiFocusList();
+        list.Set(dropdown, next);
+        list.Focus(next);
+
+        var over = new UiInputSnapshot(new Point(10, 10), false, WheelDelta: -120);
+        var previous = new UiInputSnapshot(new Point(10, 10), false);
+        list.Update(over, previous);
+        Assert.True(dropdown.Focused);
+        Assert.False(next.Focused);
+    }
+
+    [Fact]
     public void FocusList_IdlePointerOverTableDoesNotStealFromOtherControl() {
         var table = new object();
         var cell = Spot(0, 0);
@@ -204,6 +233,23 @@ public sealed class UiNavTests {
         list.Update(idle, right);
         Assert.True(globe.Focused);
         Assert.False(cell.Focused);
+    }
+
+    [Fact]
+    public void FocusList_KeepsExactlyOneItemFocused() {
+        var top = Spot(0, 0);
+        var mid = Spot(0, 80);
+        var bottom = Spot(0, 160);
+        var list = new UiFocusList();
+        list.Set(top, mid, bottom);
+        list.Focus(mid);
+        Assert.Equal(1, new[] { top, mid, bottom }.Count(s => s.Focused));
+
+        var moved = new UiInputSnapshot(new Point(10, 10), false);
+        var previous = new UiInputSnapshot(new Point(10, 170), false);
+        list.Update(moved, previous);
+        Assert.True(top.Focused);
+        Assert.Equal(1, new[] { top, mid, bottom }.Count(s => s.Focused));
     }
 
     [Fact]
@@ -296,10 +342,34 @@ public sealed class UiNavTests {
     }
 
     [Fact]
-    public void ActivatePressed_CountsMiddleClick() {
+    public void FocusList_TabWrapsThroughEveryCanFocusItem() {
+        var a = Spot(0, 0);
+        var b = Spot(80, 0);
+        var skipped = Spot(160, 0);
+        skipped.Disabled = true;
+        var c = Spot(240, 0);
+        var list = new UiFocusList();
+        list.Set(a, b, skipped, c);
+        list.Focus(a);
+
+        var previous = default(UiInputSnapshot);
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), previous);
+        Assert.True(b.Focused);
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), previous);
+        Assert.True(c.Focused);
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), previous);
+        Assert.True(a.Focused);
+        list.Update(new UiInputSnapshot(Point.Zero, false, FocusPrevDown: true), previous);
+        Assert.True(c.Focused);
+    }
+
+    [Fact]
+    public void ActivatePressed_CountsConfirmAndMiddleClick() {
         var previous = new UiInputSnapshot(Point.Zero, false);
         var middle = new UiInputSnapshot(Point.Zero, false, MiddleDown: true);
+        var space = new UiInputSnapshot(Point.Zero, false, ConfirmDown: true);
         Assert.True(middle.ActivatePressed(previous));
+        Assert.True(space.ActivatePressed(previous));
         Assert.False(middle.PrimaryPressed(previous));
     }
 

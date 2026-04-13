@@ -37,6 +37,7 @@ public sealed class SpeedrunFactionScreen : UiScreen {
         _go.Text = _host.T("ui.speedrun.go");
         _wall.Text = _host.T("ui.speedrun.wall");
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, _go, _wall, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         for (var i = 0; i < 3; i++) {
             _emblems[i].Bounds = UiEmblem.RowBounds(i, 240, 240, 70);

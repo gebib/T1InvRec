@@ -43,6 +43,7 @@ public sealed class QuickMatchScreen : UiScreen {
         _back.Text = _host.T("ui.common.back");
         _queue.Disabled = _queued || _host.Studio is not { IsConnected: true };
         _cancel.Disabled = !_queued;
+        UiFit.Apply(context, _queue, _cancel, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Update(input, previousInput);
         _queue.Update(context, input, previousInput);

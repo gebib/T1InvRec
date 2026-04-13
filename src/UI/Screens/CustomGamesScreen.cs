@@ -60,6 +60,7 @@ public sealed class CustomGamesScreen : UiScreen {
         _refresh.Text = _host.T("ui.common.refresh");
         _map.Label = _host.T("ui.skirmish.map");
         _privacy.Label = _host.T("ui.custom.privacy");
+        UiFit.Apply(context, _create, _refresh, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         var targets = new List<IUiFocusTarget> { _map, _privacy, _create, _refresh, _back };
         for (var i = 0; i < _lobbySpots.Length; i++) {

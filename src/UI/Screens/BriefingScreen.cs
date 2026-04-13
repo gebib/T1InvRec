@@ -36,6 +36,7 @@ public sealed class BriefingScreen : UiScreen {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _start.Text = _host.T("ui.common.start");
         _back.Text = _host.T("ui.common.back");
+        UiFit.Apply(context, _start, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Update(input, previousInput);
         _start.Update(context, input, previousInput);

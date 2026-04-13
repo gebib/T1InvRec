@@ -21,7 +21,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "goto", "god", "fog", "win", "speed", "ai", "net", "save", "render", "audio" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "goto", "god", "fog", "win", "speed", "ai", "net", "save", "render", "audio" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -48,6 +48,47 @@ public sealed class DebugTerminalTests {
         Assert.True(session.Runtime.CloseOverlayRequested);
         Assert.True(session.Runtime.ConsumeCloseOverlay());
         Assert.False(session.Runtime.CloseOverlayRequested);
+    }
+
+    [Fact]
+    public void Exit_IsQuitAlias() {
+        var session = CreateSession();
+        session.InsertText("exit");
+        session.Submit();
+        Assert.True(session.Runtime.CloseOverlayRequested);
+        Assert.True(session.Runtime.ConsumeCloseOverlay());
+    }
+
+    [Fact]
+    public void WriteBanner_LeavesScrollbackEmpty() {
+        var session = CreateSession();
+        session.WriteBanner();
+        Assert.Empty(session.Scrollback);
+    }
+
+    [Fact]
+    public void Chrome_HasDcseWordmarkAndControlHints() {
+        Assert.Equal(6, DebugTerminalChrome.Wordmark.Length);
+        Assert.Contains("(_)", DebugTerminalChrome.Wordmark[4], StringComparison.Ordinal);
+        Assert.Contains("|___/|_|", DebugTerminalChrome.Wordmark[5], StringComparison.Ordinal);
+        var rows = DebugTerminalChrome.Rows(InputLabels.English);
+        Assert.Contains(rows, item => item.Keys.Contains("quit / exit", StringComparison.Ordinal));
+        Assert.Contains(rows, item => item.Keys == "Tab");
+        Assert.True(DebugTerminalChrome.ControlRowCount >= 1);
+    }
+
+    [Fact]
+    public void Chrome_BunchedParensShareColor_LoneCloseDoesNot() {
+        var dots = DebugTerminalChrome.BunchedParenMask(DebugTerminalChrome.Wordmark[4]);
+        var sBody = DebugTerminalChrome.BunchedParenMask(DebugTerminalChrome.Wordmark[3]);
+        var cluster = DebugTerminalChrome.Wordmark[4].IndexOf("(_)", StringComparison.Ordinal);
+        Assert.True(cluster >= 0);
+        Assert.True(dots[cluster]);
+        Assert.True(dots[cluster + 1]);
+        Assert.True(dots[cluster + 2]);
+        Assert.Equal(3, DebugTerminalChrome.Wordmark[4].Count(ch => ch == '('));
+        Assert.DoesNotContain(true, sBody);
+        Assert.Contains(')', DebugTerminalChrome.Wordmark[3]);
     }
 
     [Fact]

@@ -44,21 +44,28 @@ public static class TextEditMap {
         return null;
     }
 
-    public static string Format(TextEditBinding binding) {
-        var chord = binding.Key switch {
-            "Back" => "Backspace",
-            _ => binding.Key
-        };
+    public static string FormatList(TextEditAction action, InputLabels? labels = null) {
+        labels ??= InputLabels.English;
+        return InputChord.JoinAlternates(Bindings.Where(b => b.Action == action).Select(b => Format(b, labels)));
+    }
+
+    public static IEnumerable<TextEditAction> UniqueActions() {
+        return Bindings.Select(b => b.Action).Distinct();
+    }
+
+    public static string Format(TextEditBinding binding, InputLabels? labels = null) {
+        labels ??= InputLabels.English;
+        var chord = labels.Key(binding.Key);
         if (binding.Alt) {
-            chord = "Alt+" + chord;
+            chord = labels.Alt + "+" + chord;
         }
 
         if (binding.Shift) {
-            chord = "Shift+" + chord;
+            chord = labels.Shift + "+" + chord;
         }
 
         if (binding.Ctrl) {
-            chord = "Ctrl+" + chord;
+            chord = labels.Ctrl + "+" + chord;
         }
 
         return chord;

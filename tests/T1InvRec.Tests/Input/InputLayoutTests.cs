@@ -35,6 +35,49 @@ public sealed class InputLayoutTests {
     }
 
     [Fact]
+    public void GameplayList_IncludesMouseActions_SkipsFrozenMeta() {
+        var layout = DefaultInputLayout.Create();
+        var actions = GameplayBinds.Unique(layout).ToHashSet();
+        Assert.Contains(InputAction.Stop, actions);
+        Assert.Contains(InputAction.Chat, actions);
+        Assert.Contains(InputAction.Select, actions);
+        Assert.Contains(InputAction.BoxSelect, actions);
+        Assert.Contains(InputAction.Pan, actions);
+        Assert.Contains(InputAction.Command, actions);
+        Assert.Contains(InputAction.AttackMove, actions);
+        Assert.DoesNotContain(InputAction.PauseOrBack, actions);
+        Assert.DoesNotContain(InputAction.ToggleTerminal, actions);
+        Assert.DoesNotContain(InputAction.MenuForward, actions);
+    }
+
+    [Fact]
+    public void GameplayList_CollapsesNumberedKeyRuns() {
+        var layout = DefaultInputLayout.Create();
+        Assert.Equal(
+            "Ctrl+F1 ... F12",
+            InputChord.FormatList(GameplayBinds.For(layout, InputAction.CameraBookmark)));
+        Assert.Equal(
+            "1 ... 9",
+            InputChord.FormatList(GameplayBinds.For(layout, InputAction.ControlGroupSelect)));
+        Assert.Equal(
+            "Ctrl+1 ... 9",
+            InputChord.FormatList(GameplayBinds.For(layout, InputAction.ControlGroupAssign)));
+        Assert.Equal("S", InputChord.FormatList(GameplayBinds.For(layout, InputAction.Stop)));
+    }
+
+    [Fact]
+    public void FormatList_JoinsAlternateChordsWithBar() {
+        var bindings = new[] {
+            new InputBinding { Action = InputAction.Stop, Key = "S" },
+            new InputBinding { Action = InputAction.Stop, Key = "X" }
+        };
+        Assert.Equal("S | X", InputChord.FormatList(bindings));
+        Assert.Equal(
+            "Enter | Space",
+            InputChord.FormatList(DefaultMenuLayout.Create().Bindings.Where(b => b.Action == MenuAction.Confirm)));
+    }
+
+    [Fact]
     public void EnsurePauseOrBackText_AddsTypingContext() {
         var layout = new InputLayout();
         layout.Bindings.Add(new InputBinding {

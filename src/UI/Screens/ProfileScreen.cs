@@ -83,6 +83,7 @@ public sealed class ProfileScreen : UiScreen {
         _joinClan.Disabled = selected is null || member;
         _accept.Disabled = !mine || _requestRows.Count == 0;
         _kick.Disabled = !mine || _memberRows.Count == 0;
+        UiFit.Apply(context, _createClan, _joinClan, _deleteClan, _accept, _kick, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host, _nick, _clanName, _createClan, _clans, _joinClan, _deleteClan, _requests, _accept, _members, _kick, _back);
         _focus.Update(input, previousInput);

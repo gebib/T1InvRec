@@ -8,12 +8,13 @@ using T1InvRec.UI.Localization;
 namespace T1InvRec.Client.Debug;
 
 /// <summary>
-///     Typed overlay over the current view. Does not pause Sim; <c>quit</c> only closes this overlay.
+///     Typed overlay over the current view. Does not pause Sim; <c>quit</c> / <c>exit</c> only closes this overlay.
 ///     Sits on the bottom-center of the 1920×1080 frame at 90% width and nearly full height.
 /// </summary>
 public sealed class DebugTerminalOverlay {
     public const float WidthOfPanel = 0.9f;
     public const int TopInset = 16;
+    private static readonly Color EdgeCyan = new(80, 140, 220);
 
     private KeyboardState _previousKeyboard;
     private readonly TextEditPoller _edit = new();
@@ -24,6 +25,8 @@ public sealed class DebugTerminalOverlay {
     private bool _wheelPrimed;
     private double _caretSeconds;
     private bool _dragging;
+    private bool _logBarDragging;
+    private int _logBarGrabY;
     private bool _primaryWasDown;
     private double _lastClickSeconds = -1;
     private Point _lastClickPos;
@@ -67,7 +70,10 @@ public sealed class DebugTerminalOverlay {
         var mouse = DeviceInput.Mouse();
         ApplyWheel(mouse.ScrollWheelValue);
         LayoutLog(out var logTop, out var pad);
-        UpdateLogPick(gameTime, designPointer, mouse, logTop, pad);
+        ApplyLogBar(designPointer, logTop, pad);
+        if (!_logBarDragging) {
+            UpdateLogPick(gameTime, designPointer, mouse, logTop, pad);
+        }
 
         if (Pressed(keyboard, Keys.Tab)) {
             var reverse = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
@@ -139,17 +145,12 @@ public sealed class DebugTerminalOverlay {
 
         var panel = PanelRect();
         context.SpriteBatch.Draw(context.Pixel, panel, new Color(8, 12, 22, 230));
-        context.SpriteBatch.Draw(context.Pixel, new Rectangle(panel.X, panel.Y, panel.Width, 2), new Color(80, 140, 220));
+        context.SpriteBatch.Draw(context.Pixel, new Rectangle(panel.X, panel.Y, panel.Width, 2), EdgeCyan);
 
         const float pad = 16f;
-        var y = panel.Y + pad;
-        DrawLine(context, font, UiLocalizationBridge.Get("ui.terminal.title"), panel.X + pad, y, Color.White);
-        y += CodeFont.LineHeight;
-        DrawLine(context, font, UiLocalizationBridge.Get("ui.terminal.hint"), panel.X + pad, y, new Color(154, 165, 206));
-        y += CodeFont.LineHeight + 8f;
+        var logTop = DrawHeader(context, font, panel, pad);
 
         var inputReserve = pad + CodeFont.LineHeight + 10f;
-        var logTop = y;
         var logBottom = panel.Bottom - inputReserve;
         _visibleLines = Math.Max(4, (int)((logBottom - logTop) / CodeFont.LineHeight));
         ClampScroll(Session.Scrollback.Count);
@@ -157,6 +158,7 @@ public sealed class DebugTerminalOverlay {
         var lines = Session.Scrollback;
         var start = Math.Max(0, lines.Count - _visibleLines - _scrollFromBottom);
         var end = Math.Min(lines.Count, start + _visibleLines);
+        var y = (float)logTop;
         for (var i = start; i < end; i++) {
             var entry = lines[i];
             DrawLogLine(context, font, entry, panel.X + pad, y);
@@ -207,10 +209,78 @@ public sealed class DebugTerminalOverlay {
         return new Rectangle(x, y, width, height);
     }
 
+    private static int DrawHeader(UiContext context, CodeFont font, Rectangle panel, float pad) {
+        var x = panel.X + pad;
+        var y = panel.Y + pad;
+        DrawWordmark(context, font, x, y);
+        y += DebugTerminalChrome.Wordmark.Length * CodeFont.LineHeight + 8f;
+        DrawControls(context, font, panel, pad, y);
+        y += DebugTerminalChrome.ControlRowCount * CodeFont.LineHeight + 8f;
+        context.SpriteBatch.Draw(
+            context.Pixel,
+            new Rectangle(panel.X, (int)y, panel.Width, 1),
+            EdgeCyan);
+        return HeaderBottom(panel, pad);
+    }
+
+    private static int HeaderBottom(Rectangle panel, float pad) {
+        return panel.Y + (int)pad
+            + DebugTerminalChrome.Wordmark.Length * (int)CodeFont.LineHeight
+            + 8
+            + DebugTerminalChrome.ControlRowCount * (int)CodeFont.LineHeight
+            + 8
+            + 1
+            + 8;
+    }
+
+    private static void DrawWordmark(UiContext context, CodeFont font, float x, float y) {
+        var gold = new Color(255, 196, 72);
+        var cyan = new Color(72, 220, 255);
+        var bunched = new Color(255, 128, 210);
+        for (var row = 0; row < DebugTerminalChrome.Wordmark.Length; row++) {
+            var line = DebugTerminalChrome.Wordmark[row];
+            var group = DebugTerminalChrome.BunchedParenMask(line);
+            var span = Math.Max(1, line.TrimEnd().Length - 1);
+            for (var i = 0; i < line.Length; i++) {
+                var ch = line[i];
+                if (ch == ' ') {
+                    continue;
+                }
+
+                var t = i / (float)span;
+                var color = group[i] ? bunched : Color.Lerp(gold, cyan, t);
+                var gx = x + font.Measure(line[..i]).X;
+                font.Draw(context.SpriteBatch, ch.ToString(), new Vector2(gx, y + row * CodeFont.LineHeight), color);
+            }
+        }
+    }
+
+    private static void DrawControls(UiContext context, CodeFont font, Rectangle panel, float pad, float y) {
+        var command = ColorFor(DebugLogKind.Command);
+        var items = DebugTerminalChrome.Rows(new InputLabels(UiLocalizationBridge.Get));
+        var rows = DebugTerminalChrome.ControlRowCount;
+        var inner = panel.Width - pad * 2;
+        var colW = inner / 2f;
+        var keyCol = 0f;
+        foreach (var (keys, _) in items) {
+            keyCol = Math.Max(keyCol, font.Measure(keys).X);
+        }
+
+        for (var i = 0; i < items.Count; i++) {
+            var col = i < rows ? 0 : 1;
+            var row = i < rows ? i : i - rows;
+            var left = panel.X + pad + col * colW;
+            var top = y + row * CodeFont.LineHeight;
+            var (keys, hint) = items[i];
+            DrawLine(context, font, keys, left, top, command);
+            DrawLine(context, font, " : " + hint, left + keyCol, top, EdgeCyan);
+        }
+    }
+
     private void LayoutLog(out int logTop, out float pad) {
         var panel = PanelRect();
         pad = 16f;
-        logTop = panel.Y + (int)pad + (int)CodeFont.LineHeight * 2 + 8;
+        logTop = HeaderBottom(panel, pad);
         var inputReserve = pad + CodeFont.LineHeight + 10f;
         var logBottom = panel.Bottom - (int)inputReserve;
         _visibleLines = Math.Max(4, (int)((logBottom - logTop) / CodeFont.LineHeight));
@@ -335,19 +405,40 @@ public sealed class DebugTerminalOverlay {
         _scrollFromBottom = Math.Clamp(_scrollFromBottom, 0, max);
     }
 
-    private void DrawScrollbar(UiContext context, Rectangle panel, int logTop, int logBottom, int lineCount) {
-        var trackHeight = Math.Max(1, logBottom - logTop);
-        var bar = new Rectangle(panel.Right - 14, logTop, 6, trackHeight);
-        context.SpriteBatch.Draw(context.Pixel, bar, new Color(24, 32, 48, 180));
-        if (lineCount <= _visibleLines) {
-            return;
-        }
+    private void ApplyLogBar(Point designPointer, int logTop, float pad) {
+        var panel = PanelRect();
+        var inputReserve = pad + CodeFont.LineHeight + 10f;
+        var logBottom = panel.Bottom - (int)inputReserve;
+        var track = LogBarTrack(panel, logTop, logBottom);
+        var lineCount = Session.Scrollback.Count;
+        var max = Math.Max(0, lineCount - _visibleLines);
+        var offset = max - _scrollFromBottom;
+        var mouse = DeviceInput.Mouse();
+        var primary = mouse.LeftButton == ButtonState.Pressed;
+        offset = UiDraw.ScrollByPointer(
+            track,
+            offset,
+            _visibleLines,
+            lineCount,
+            designPointer,
+            true,
+            primary,
+            primary && !_primaryWasDown,
+            ref _logBarDragging,
+            ref _logBarGrabY);
+        _scrollFromBottom = max - offset;
+        ClampScroll(lineCount);
+    }
 
-        var thumbHeight = Math.Max(24, (int)(trackHeight * (_visibleLines / (float)lineCount)));
-        var max = lineCount - _visibleLines;
-        var t = 1f - (_scrollFromBottom / (float)max);
-        var thumbY = bar.Y + (int)Math.Round((trackHeight - thumbHeight) * t);
-        context.SpriteBatch.Draw(context.Pixel, new Rectangle(bar.X, thumbY, bar.Width, thumbHeight), new Color(80, 140, 220, 220));
+    private void DrawScrollbar(UiContext context, Rectangle panel, int logTop, int logBottom, int lineCount) {
+        var track = LogBarTrack(panel, logTop, logBottom);
+        var max = Math.Max(0, lineCount - _visibleLines);
+        var offset = max - _scrollFromBottom;
+        UiDraw.VScroll(context, track, offset, _visibleLines, lineCount, _logBarDragging);
+    }
+
+    private static Rectangle LogBarTrack(Rectangle panel, int logTop, int logBottom) {
+        return new Rectangle(panel.Right - 4 - UiDraw.ScrollWidth, logTop, UiDraw.ScrollWidth, Math.Max(1, logBottom - logTop));
     }
 
     private static Color ColorFor(DebugLogKind kind) {

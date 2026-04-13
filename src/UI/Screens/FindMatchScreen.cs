@@ -57,6 +57,7 @@ public sealed class FindMatchScreen : UiScreen {
         _cancel.Text = _host.T("ui.quick.cancel");
         _back.Text = _host.T("ui.common.back");
         _cancel.Disabled = !_searching;
+        UiFit.Apply(context, _one, _two, _cancel, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host, _one, _two, _cancel, _back, _chat);
         _focus.Update(input, previousInput);
