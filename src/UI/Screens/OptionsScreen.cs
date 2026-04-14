@@ -83,6 +83,7 @@ public sealed class OptionsScreen : UiScreen {
         _game.Bounds = new Rectangle(272, 168, 200, 40);
         _controls.Bounds = new Rectangle(480, 168, 220, 40);
         _menu.Bounds = new Rectangle(708, 168, 220, 40);
+        _menu.Visible = ShowMenuKeysTab;
         _back.Bounds = MenuLayout.CenterColumn(MenuLayout.FooterButtonY());
         _resetAll.Bounds = new Rectangle(80, 900, 360, 44);
         LayoutGeneral();
@@ -130,12 +131,17 @@ public sealed class OptionsScreen : UiScreen {
         }
     }
 
+    public override bool TryEscape() {
+        return _focus.TryLeaveScope();
+    }
+
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
         _general.Text = _host.T("ui.options.tab.general");
         _game.Text = _host.T("ui.options.tab.game");
         _controls.Text = _host.T("ui.options.tab.controls");
         _menu.Text = _host.T("ui.options.tab.menu");
+        ApplyMenuKeysTab();
         _resetAll.Text = _host.T("ui.options.reset_all");
         _saveBinds.Text = _host.T("ui.common.save");
         _exportBinds.Text = _host.T("ui.options.export");
@@ -210,7 +216,12 @@ public sealed class OptionsScreen : UiScreen {
             }
         }
 
-        var targets = new List<IUiFocusTarget> { _general, _game, _controls, _menu, _back };
+        var targets = new List<IUiFocusTarget> { _general, _game, _controls };
+        if (ShowMenuKeysTab) {
+            targets.Add(_menu);
+        }
+
+        targets.Add(_back);
         _menuListSpot.Visible = false;
         if (_tab == 0) {
             FillLocalizedOptions();
@@ -219,6 +230,10 @@ public sealed class OptionsScreen : UiScreen {
             FillGameOptions();
             targets.AddRange(GameTargets());
         } else if (_tab == 2) {
+            _invertScrollV.Label = _host.T("ui.options.invert_scroll_vertical");
+            _invertScrollH.Label = _host.T("ui.options.invert_scroll_horizontal");
+            _invertScrollV.SyncHit(context);
+            _invertScrollH.SyncHit(context);
             targets.AddRange([_invertScrollV, _invertScrollH, _saveBinds, _exportBinds, _loadBinds, _resetBinds]);
             for (var i = 0; i < _legendSpots.Length; i++) {
                 _legendSpots[i].Bounds = MouseLegendRow(i);
@@ -240,9 +255,18 @@ public sealed class OptionsScreen : UiScreen {
                 }
             }
 
-            var keySteps = UiNav.ArrowVerticalSteps(input, previousInput);
-            var wheelSteps = -UiNav.Notches(input.WheelDelta);
-            if (wheelSteps == 0) {
+            var entered = _focus.Entered(_bindSpots);
+            var keySteps = entered ? UiNav.ArrowVerticalSteps(input, previousInput) : 0;
+            var pointerOnList = false;
+            for (var i = 0; i < BindVisible; i++) {
+                if (i + _bindScroll < count && BindRow(i).Contains(input.DesignPosition)) {
+                    pointerOnList = true;
+                    break;
+                }
+            }
+
+            var wheelSteps = pointerOnList && !_bindBar.Busy ? -UiNav.Notches(input.WheelDelta) : 0;
+            if (wheelSteps == 0 && pointerOnList && !_bindBar.Busy) {
                 wheelSteps = UiNav.Notches(input.HorizontalWheelDelta);
             }
 
@@ -259,15 +283,19 @@ public sealed class OptionsScreen : UiScreen {
                     out nextIndex,
                     out nextScroll,
                     wrap: false);
-            } else if (focusedVisible >= 0 && wheelSteps != 0 && !_bindBar.Busy) {
-                stayInList = UiNav.TryStepVisible(
-                    focusedVisible,
-                    _bindScroll,
-                    BindVisible,
-                    count,
-                    wheelSteps,
-                    out nextIndex,
-                    out nextScroll);
+            } else if (pointerOnList && wheelSteps != 0) {
+                if (entered && focusedVisible >= 0) {
+                    stayInList = UiNav.TryStepVisible(
+                        focusedVisible,
+                        _bindScroll,
+                        BindVisible,
+                        count,
+                        wheelSteps,
+                        out nextIndex,
+                        out nextScroll);
+                } else {
+                    _bindScroll = Math.Clamp(_bindScroll + wheelSteps, 0, Math.Max(0, count - BindVisible));
+                }
             }
 
             if (stayInList) {
@@ -278,8 +306,9 @@ public sealed class OptionsScreen : UiScreen {
                 var index = i + _bindScroll;
                 _bindSpots[i].Bounds = BindRow(i);
                 _bindSpots[i].WheelScope = _bindSpots;
+                _bindSpots[i].GroupBounds = BindPanel;
                 _bindSpots[i].Visible = index < count;
-                _bindSpots[i].CaptureVerticalArrows = stayInList;
+                _bindSpots[i].CaptureVerticalArrows = entered && focusedVisible >= 0 && (stayInList || keySteps == 0);
                 if (_bindSpots[i].Visible) {
                     targets.Add(_bindSpots[i]);
                 }
@@ -308,18 +337,23 @@ public sealed class OptionsScreen : UiScreen {
                 BindRow(15).Bottom - table.Y);
             _menuListSpot.WheelScope = _menuListSpot;
             _menuListSpot.Visible = true;
-            var steps = _bindBar.Busy ? 0 : UiNav.VerticalSteps(input, previousInput);
+            var pointerOnList = _menuListSpot.Bounds.Contains(input.DesignPosition);
+            var entered = _focus.Entered(_menuListSpot);
+            var wheelSteps = pointerOnList && !_bindBar.Busy ? UiNav.WheelSteps(input) : 0;
+            var keySteps = entered ? UiNav.ArrowVerticalSteps(input, previousInput) : 0;
             var stayInList = false;
-            if (_menuListSpot.Focused && steps != 0) {
+            if (_menuListSpot.Focused && keySteps != 0) {
                 var pages = max + 1;
-                var next = UiNav.WrapIndex(_bindScroll, pages, steps);
+                var next = UiNav.WrapIndex(_bindScroll, pages, keySteps);
                 if (next != _bindScroll) {
                     _bindScroll = next;
                     stayInList = true;
                 }
+            } else if (pointerOnList && wheelSteps != 0 && !_bindBar.Busy) {
+                _bindScroll = Math.Clamp(_bindScroll + wheelSteps, 0, max);
             }
 
-            _menuListSpot.CaptureVerticalArrows = stayInList;
+            _menuListSpot.CaptureVerticalArrows = entered && _menuListSpot.Focused && (stayInList || keySteps == 0);
             targets.Add(_menuListSpot);
             targets.Add(_resetAll);
             _focus.Set(_host, [.. targets]);
@@ -362,8 +396,6 @@ public sealed class OptionsScreen : UiScreen {
 
             _gameSpeed.Update(context, input, previousInput);
         } else if (_tab == 2) {
-            _invertScrollV.Label = _host.T("ui.options.invert_scroll_vertical");
-            _invertScrollH.Label = _host.T("ui.options.invert_scroll_horizontal");
             _invertScrollV.Update(context, input, previousInput);
             _invertScrollH.Update(context, input, previousInput);
             _saveBinds.Update(context, input, previousInput);
@@ -387,7 +419,9 @@ public sealed class OptionsScreen : UiScreen {
         _general.Draw(context);
         _game.Draw(context);
         _controls.Draw(context);
-        _menu.Draw(context);
+        if (ShowMenuKeysTab) {
+            _menu.Draw(context);
+        }
         if (_tab == 0) {
             DrawGeneral(context);
         } else if (_tab == 1) {
@@ -409,6 +443,7 @@ public sealed class OptionsScreen : UiScreen {
             _confirmNo.Draw(context);
         }
 
+        _focus.DrawComponentChrome(context);
         _back.Draw(context);
         MenuChrome.Draw(context, _host, _host.T("ui.menu.settings"), _host.T("ui.settings.language") + ": " + _host.Prefs.Locale);
     }
@@ -515,9 +550,18 @@ public sealed class OptionsScreen : UiScreen {
         ];
     }
 
+    private bool ShowMenuKeysTab => _host.Prefs.ShowMenuKeys;
+
+    private void ApplyMenuKeysTab() {
+        _menu.Visible = ShowMenuKeysTab;
+        if (!ShowMenuKeysTab && _tab == 3) {
+            SelectTab(0);
+        }
+    }
+
     private bool TryCyclePageTab(UiInputSnapshot input, UiInputSnapshot previous) {
         var next = _tab;
-        if (!UiPageTabs.TryCycle(ref next, 4, input, previous)) {
+        if (!UiPageTabs.TryCycle(ref next, ShowMenuKeysTab ? 4 : 3, input, previous)) {
             return false;
         }
 
@@ -1186,8 +1230,8 @@ public sealed class OptionsScreen : UiScreen {
             }
 
             var row = BindRow(i);
-            UiDraw.Fill(context, row, UiTheme.BgRaised);
-            UiDraw.Border(context, row, UiTheme.Border);
+            var hovered = context.PointerLive && row.Contains(context.Pointer);
+            UiDraw.TableRow(context, row, false, hovered);
             UiDraw.Text(context, rows[index].Name, new Vector2(row.X + 12, row.Y + 8), UiTheme.Text, UiType.Caption);
             UiDraw.TextRight(context, rows[index].Chord, new Vector2(row.Right - 12, row.Y + 8), UiTheme.TextMuted, UiType.Caption);
         }
@@ -1204,12 +1248,8 @@ public sealed class OptionsScreen : UiScreen {
 
             var row = BindRow(i);
             var focused = _bindSpots[i].Focused;
-            UiDraw.Fill(context, row, UiTheme.BgRaised);
-            if (focused) {
-                UiDraw.OrangeEdge(context, row);
-            } else {
-                UiDraw.Border(context, row, UiTheme.Border);
-            }
+            var hovered = context.PointerLive && row.Contains(context.Pointer);
+            UiDraw.TableRow(context, row, focused, hovered && !focused);
 
             var label = index == _captureIndex && focused ? _host.T("ui.options.press_key") : rows[index].Chord;
             UiDraw.Text(context, rows[index].Name, new Vector2(row.X + 12, row.Y + 8), UiTheme.Text, UiType.Caption);

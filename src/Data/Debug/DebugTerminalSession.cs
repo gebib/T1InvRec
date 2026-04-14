@@ -48,7 +48,7 @@ public sealed class DebugTerminalSession {
     }
 
     public void WriteBanner() {
-        // Wordmark and control keys are overlay chrome, not scrollback.
+        // Title and control keys are overlay chrome, not scrollback.
     }
 
     public void WriteLine(string line, DebugLogKind kind = DebugLogKind.Output) {

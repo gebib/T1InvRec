@@ -130,7 +130,75 @@ public static class UiDraw {
         Border(context, bounds, border ?? UiTheme.Border);
     }
 
-    public static void CornerBrackets(UiContext context, Rectangle bounds, Color color, int arm = 18, int thickness = 2) {
+    /// <summary>
+    ///     Settings-style list row: raised fill, thin border, orange edge on select, cyan on hover.
+    /// </summary>
+    public static void TableRow(UiContext context, Rectangle bounds, bool selected, bool hovered = false) {
+        Fill(context, bounds, UiTheme.BgRaised);
+        if (selected) {
+            OrangeEdge(context, bounds);
+        } else if (hovered) {
+            Border(context, bounds, UiTheme.Cyan);
+        } else {
+            Border(context, bounds, UiTheme.Border);
+        }
+    }
+
+    /// <summary>
+    ///     Coverage-AA polyline of straight segments. The stroke atlas is a tent filter, like glyph coverage.
+    /// </summary>
+    public static void StraightPoly(UiContext context, IReadOnlyList<Vector2> points, Color color, float thickness) {
+        if (points.Count < 2) {
+            return;
+        }
+
+        var core = Math.Max(1f, thickness);
+        for (var i = 1; i < points.Count; i++) {
+            Stroke(context, points[i - 1], points[i], color, core);
+        }
+    }
+
+    public static void SmoothPoly(UiContext context, IReadOnlyList<Vector2> points, Color color, float thickness) {
+        StraightPoly(context, points, color, thickness);
+    }
+
+    public static void Polyline(UiContext context, IReadOnlyList<Vector2> points, Color color, int thickness = 1, int dash = 0) {
+        _ = dash;
+        StraightPoly(context, points, color, Math.Max(1f, thickness));
+    }
+
+    public static void SoftDisc(UiContext context, Vector2 center, float radius, Color color) {
+        var tex = UiCoverage.Disc(context.GraphicsDevice);
+        var glow = new Color(color.R, color.G, color.B, (byte)Math.Clamp(color.A * 70 / 255, 0, 255));
+        CoverageSprite(context, tex, center, radius * 2f + 4f, glow);
+        CoverageSprite(context, tex, center, radius * 2f + 1.5f, color);
+    }
+
+    private static void Stroke(UiContext context, Vector2 a, Vector2 b, Color color, float thickness) {
+        var d = b - a;
+        var len = d.Length();
+        if (len < 0.2f) {
+            return;
+        }
+
+        var dir = d / len;
+        var start = a - dir * 0.5f;
+        var drawLen = len + 1f;
+        var angle = MathF.Atan2(d.Y, d.X);
+        var tex = UiCoverage.Stroke(context.GraphicsDevice);
+        var destH = thickness + 1f;
+        var origin = new Vector2(0f, tex.Height * 0.5f);
+        var scale = new Vector2(drawLen / tex.Width, destH / tex.Height);
+        context.SpriteBatch.Draw(tex, start, null, color, angle, origin, scale, SpriteEffects.None, 0f);
+    }
+
+    private static void CoverageSprite(UiContext context, Texture2D tex, Vector2 center, float destSize, Color color) {
+        var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
+        var scale = destSize / tex.Width;
+        context.SpriteBatch.Draw(tex, center, null, color, 0f, origin, scale, SpriteEffects.None, 0f);
+    }
+
+    public static void CornerBrackets(UiContext context, Rectangle bounds, Color color, int arm = 18, int thickness = 1) {
         Fill(context, new Rectangle(bounds.X, bounds.Y, arm, thickness), color);
         Fill(context, new Rectangle(bounds.X, bounds.Y, thickness, arm), color);
         Fill(context, new Rectangle(bounds.Right - arm, bounds.Y, arm, thickness), color);
@@ -153,7 +221,7 @@ public static class UiDraw {
     }
 
     public static void OrangeEdge(UiContext context, Rectangle bounds) {
-        GlowBorder(context, bounds, UiTheme.Cyan, 2);
+        Border(context, bounds, UiTheme.Orange);
     }
 
     public static void BreathingGlow(UiContext context, Rectangle bounds, Color color, float time) {
@@ -176,6 +244,10 @@ public static class UiDraw {
             color,
             scale,
             UiTypeface.TrackingPixels(scale));
+    }
+
+    public static string FitDots(UiContext context, string text, float maxWidth, float scale = 1f) {
+        return UiTextFit.Clip(text, maxWidth, sample => Measure(context, sample, scale).X);
     }
 
     public static Vector2 Measure(UiContext context, string text, float scale = 1f) {
@@ -223,6 +295,35 @@ public static class UiDraw {
         Fill(context, new Rectangle(cx, cy - r, 1, r * 2), color);
         Ellipse(context, cx, cy, r / 2, r, color);
         Ellipse(context, cx, cy, r, r / 3, color);
+    }
+
+    public static void People(UiContext context, Rectangle bounds, Color color) {
+        var cx = bounds.X + bounds.Width / 2;
+        var cy = bounds.Y + bounds.Height / 2;
+        Circle(context, cx - 6, cy - 5, 4, color);
+        Fill(context, new Rectangle(cx - 13, cy + 1, 12, 9), color);
+        Circle(context, cx + 5, cy - 6, 5, color);
+        Fill(context, new Rectangle(cx - 2, cy + 1, 14, 10), color);
+    }
+
+    public static void Star(UiContext context, Rectangle bounds, Color color) {
+        var cx = bounds.X + bounds.Width / 2;
+        var cy = bounds.Y + bounds.Height / 2;
+        var r = Math.Max(3, Math.Min(bounds.Width, bounds.Height) / 2 - 1);
+        Fill(context, new Rectangle(cx - 1, cy - r, 3, r * 2 + 1), color);
+        Fill(context, new Rectangle(cx - r, cy - 1, r * 2 + 1, 3), color);
+        Fill(context, new Rectangle(cx - r / 2, cy - r / 2, r + 1, r + 1), color);
+    }
+
+    public static void CountBadge(UiContext context, Rectangle button, int count) {
+        if (count <= 0) {
+            return;
+        }
+
+        var label = count > 9 ? "9+" : count.ToString();
+        var badge = new Rectangle(button.Right - 16, button.Y - 2, 18, 16);
+        SoftDisc(context, new Vector2(badge.X + badge.Width * 0.5f, badge.Y + badge.Height * 0.5f), 8.5f, UiTheme.Red);
+        TextCentered(context, label, badge, Color.White, UiType.Caption);
     }
 
     public static void Gear(UiContext context, Rectangle bounds, Color color) {
@@ -289,7 +390,7 @@ public static class UiDraw {
         Text(context, "LANI", new Vector2(ox + 40, oy + 20), UiTheme.Cyan, UiType.Caption);
 
         var reticle = new Rectangle(ox + 70, oy + 110, 70, 70);
-        CornerBrackets(context, reticle, UiTheme.Red, 14, 2);
+        CornerBrackets(context, reticle, UiTheme.Red, 14, 1);
         Text(context, "AREA OF OPERATION", new Vector2(bounds.X + 16, bounds.Y + 12), UiTheme.CyanSoft, UiType.Caption);
         Text(context, "NORTH PACIFIC / HAWAII / MAUNA LOA", new Vector2(bounds.X + 16, bounds.Y + 28), UiTheme.TextMuted, UiType.Caption);
     }

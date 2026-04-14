@@ -23,6 +23,10 @@ public sealed class TextEditTests {
         Assert.Equal(TextEditAction.Paste, TextEditMap.Match(["Insert"], false, true, false));
         Assert.Equal(TextEditAction.Cut, TextEditMap.Match(["Delete"], false, true, false));
         Assert.Null(TextEditMap.Match(["S"], false, false, false));
+        Assert.True(TextEditMap.Mutates(TextEditAction.Backspace));
+        Assert.True(TextEditMap.Mutates(TextEditAction.Paste));
+        Assert.False(TextEditMap.Mutates(TextEditAction.MoveLeft));
+        Assert.False(TextEditMap.Mutates(TextEditAction.Copy));
     }
 
     [Fact]

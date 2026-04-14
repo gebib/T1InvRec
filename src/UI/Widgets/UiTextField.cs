@@ -8,11 +8,12 @@ namespace T1InvRec.UI.Widgets;
 public sealed class UiTextField : UiElement, IUiFocusTarget {
     private const float FontScale = UiType.Caption;
     private const int PadX = 10;
-    private const int PadY = 8;
 
     private readonly TextEditBuffer _edit = new() { MaxLength = 48 };
     private readonly TextEditPoller _poller = new();
     private bool _dragging;
+    private bool _focused;
+    private bool _gateChars;
     private float _lastMenuTime = -1f;
 
     public Rectangle Bounds { get; set; }
@@ -29,31 +30,87 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         set => _edit.MaxLength = value;
     }
 
-    public bool Focused { get; set; }
+    public bool Focused {
+        get => _focused;
+        set {
+            _focused = value;
+            if (!value) {
+                Editing = false;
+                PointerLocked = false;
+                if (ReferenceEquals(TypeTarget, this) && !Hovered) {
+                    TypeTarget = null;
+                }
+            } else if (TypeTarget is not { Hovered: true }) {
+                TypeTarget = this;
+            }
+        }
+    }
+
+    public bool Editing { get; private set; }
+    public bool PointerLocked { get; private set; }
     public bool Hovered { get; private set; }
     public Rectangle FocusBounds => Bounds;
     public bool CanFocus => Visible;
-    public bool CaptureHorizontalArrows => Focused;
-    public bool CaptureTextEdit => Focused;
+    public bool CaptureHorizontalArrows => Editing;
+    public bool CaptureVerticalArrows => Editing && PointerLocked;
+    public bool CaptureTextEdit => Editing;
     public bool DeferClipboardChords { get; set; }
     public bool HasSelection => _edit.HasSelection;
+    public bool CanTypeToEdit => Visible && Focused;
+    public static UiTextField? TypeTarget { get; private set; }
     public event Action<string>? Submitted;
 
+    public void BeginEdit() {
+        BeginEdit(gateChars: true);
+    }
+
+    public void BeginEdit(bool gateChars) {
+        BeginEdit(gateChars, pointerLocked: false);
+    }
+
+    public void BeginEdit(bool gateChars, bool pointerLocked) {
+        Focused = true;
+        Editing = true;
+        PointerLocked = pointerLocked;
+        _gateChars = gateChars;
+        TypeTarget = this;
+    }
+
+    public void EndEdit() {
+        Editing = false;
+        PointerLocked = false;
+        _dragging = false;
+        _poller.Reset();
+    }
+
     public void AcceptChar(char c) {
-        if (!Focused) {
-            return;
-        }
-
         if (c is '\r' or '\n') {
-            Submitted?.Invoke(Text);
+            if (Editing) {
+                Submitted?.Invoke(Text);
+            }
+
             return;
         }
 
-        if (char.IsControl(c)) {
+        if (char.IsControl(c) || !IsTypable(c)) {
+            return;
+        }
+
+        if (!Editing) {
+            if (!CanTypeToEdit) {
+                return;
+            }
+
+            BeginEdit(gateChars: false);
+        } else if (_gateChars) {
             return;
         }
 
         _edit.Insert(c);
+    }
+
+    public static bool IsTypable(char c) {
+        return !char.IsControl(c);
     }
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
@@ -62,19 +119,33 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
             _dragging = false;
             _poller.Reset();
             _lastMenuTime = context.MenuTime;
+            if (ReferenceEquals(TypeTarget, this)) {
+                TypeTarget = null;
+            }
+
             return;
         }
 
+        _gateChars = false;
         Hovered = input.PointerOver(Bounds);
-        if (Hovered || _dragging) {
+        RememberTypeTarget();
+        if ((Hovered && Editing) || _dragging || PointerLocked) {
             UiCursor.RequestText();
         }
 
-        if (Hovered && input.PrimaryPressed(previousInput)) {
-            Focused = true;
+        if (Editing && PointerLocked && input.PrimaryPressed(previousInput) && !Hovered) {
+            EndEdit();
         }
 
-        if (!Focused) {
+        if (Hovered && input.PrimaryPressed(previousInput)) {
+            BeginEdit(gateChars: true, pointerLocked: true);
+        } else if (Focused && !Editing && BeginEditPressed(input, previousInput)) {
+            BeginEdit();
+        } else if (!Editing && CanTypeToEdit && TryBeginEditFromKeys(input, previousInput, context)) {
+            BeginEdit(gateChars: false);
+        }
+
+        if (!Editing) {
             _dragging = false;
             _poller.Reset();
             _lastMenuTime = context.MenuTime;
@@ -117,7 +188,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         }
 
         UiDraw.Fill(context, Bounds, UiTheme.BgRaised);
-        if (Focused) {
+        if (Focused || Editing) {
             UiDraw.OrangeEdge(context, Bounds);
         } else if (Hovered) {
             UiDraw.Border(context, Bounds, UiTheme.Cyan);
@@ -128,23 +199,25 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         var empty = string.IsNullOrEmpty(_edit.Text);
         var shown = empty ? Placeholder : _edit.Text;
         var color = empty ? UiTheme.TextMuted : UiTheme.Text;
-        var textOrigin = new Vector2(Bounds.X + PadX, Bounds.Y + PadY);
-        if (Focused && _edit.HasSelection && !empty) {
+        var size = UiDraw.Measure(context, shown, FontScale);
+        var glyphH = UiTypeface.PixelSize(FontScale, UiTypeface.ScriptSize(shown));
+        var textOrigin = AlignFieldText(Bounds, size.X, glyphH, centerX: false);
+        if (Editing && _edit.HasSelection && !empty) {
             var x0 = textOrigin.X + UiDraw.Measure(context, _edit.Text[.._edit.SelectionStart], FontScale).X;
             var x1 = textOrigin.X + UiDraw.Measure(context, _edit.Text[..(_edit.SelectionStart + _edit.SelectionLength)], FontScale).X;
             var highlight = new Rectangle(
                 (int)MathF.Round(Math.Min(x0, x1)),
-                Bounds.Y + 6,
+                (int)textOrigin.Y,
                 Math.Max(2, (int)MathF.Round(Math.Abs(x1 - x0))),
-                Bounds.Height - 12);
+                Math.Max(2, (int)MathF.Round(glyphH)));
             UiDraw.Fill(context, highlight, UiTheme.OrangeGlow);
         }
 
         UiDraw.Text(context, shown, textOrigin, color, FontScale);
-        if (Focused && (int)(context.MenuTime * 2) % 2 == 0) {
+        if (Editing && (int)(context.MenuTime * 2) % 2 == 0) {
             var prefix = empty ? "" : _edit.Text[.._edit.Caret];
-            var caretX = (int)MathF.Round(textOrigin.X + UiDraw.Measure(context, prefix, FontScale).X);
-            UiDraw.Fill(context, new Rectangle(caretX, Bounds.Y + PadY, 2, 20), UiTheme.CyanSoft);
+            var caretX = (int)MathF.Round((empty ? Bounds.X + PadX : textOrigin.X) + UiDraw.Measure(context, prefix, FontScale).X);
+            UiDraw.Fill(context, new Rectangle(caretX, (int)textOrigin.Y, 2, Math.Max(2, (int)MathF.Round(glyphH))), UiTheme.CyanSoft);
         }
     }
 
@@ -166,5 +239,42 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         }
 
         return best;
+    }
+
+    public static Vector2 AlignFieldText(Rectangle bounds, float textWidth, float glyphHeight, bool centerX) {
+        var inner = new Rectangle(bounds.X + 1, bounds.Y + 1, Math.Max(0, bounds.Width - 2), Math.Max(0, bounds.Height - 2));
+        var x = centerX
+            ? inner.X + (inner.Width - textWidth) * 0.5f
+            : inner.X + PadX - 1;
+        var y = inner.Y + (inner.Height - glyphHeight) * 0.5f;
+        return new Vector2(MathF.Round(x), MathF.Round(y));
+    }
+
+    public static bool BeginEditPressed(UiInputSnapshot input, UiInputSnapshot previous) {
+        return input.ConfirmPressed(previous) || input.EditCellPressed(previous);
+    }
+
+    private void RememberTypeTarget() {
+        if (Editing || Focused) {
+            TypeTarget = this;
+            return;
+        }
+
+        if (ReferenceEquals(TypeTarget, this)) {
+            TypeTarget = null;
+        }
+    }
+
+    private static bool TryBeginEditFromKeys(UiInputSnapshot input, UiInputSnapshot previous, UiContext context) {
+        _ = input;
+        _ = previous;
+        _ = context;
+        var keyboard = DeviceInput.Keyboard();
+        var names = keyboard.GetPressedKeys().Select(k => k.ToString()).ToArray();
+        var ctrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
+        var shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+        var alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
+        var action = TextEditMap.Match(names, ctrl, shift, alt);
+        return action is not null && TextEditMap.Mutates(action.Value);
     }
 }

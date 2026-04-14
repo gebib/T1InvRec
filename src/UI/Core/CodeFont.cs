@@ -7,21 +7,29 @@ namespace T1InvRec.UI.Core;
 
 /// <summary>
 ///     Adobe Source Code Pro (SIL OFL) at 18px with line height 1. Debug terminal only.
-///     Glyphs rasterize at native size (FontResolutionFactor 1) so Point/Linear sampling does not fringe.
+///     The overlay title uses 24px from the same face. Glyphs rasterize at native size
+///     (FontResolutionFactor 1) so Point/Linear sampling does not fringe.
 /// </summary>
 public sealed class CodeFont : IDisposable {
     public const float Size = 18f;
     public const float LineHeight = Size;
+    public const float TitleSize = 24f;
+    public const float TitleLineHeight = TitleSize;
+    public const float CloseSize = 28f;
     public const string RelativePath = "Fonts/SourceCodePro/SourceCodePro-Regular.ttf";
 
     private readonly FontSystem _fontSystem;
 
-    private CodeFont(FontSystem fontSystem, SpriteFontBase font) {
+    private CodeFont(FontSystem fontSystem, SpriteFontBase font, SpriteFontBase title, SpriteFontBase close) {
         _fontSystem = fontSystem;
         Font = font;
+        Title = title;
+        Close = close;
     }
 
     public SpriteFontBase Font { get; }
+    public SpriteFontBase Title { get; }
+    public SpriteFontBase Close { get; }
 
     public static CodeFont Load(string? contentRoot = null) {
         var root = string.IsNullOrWhiteSpace(contentRoot) ? ContentPaths.ResolveContentRoot() : contentRoot;
@@ -37,8 +45,13 @@ public sealed class CodeFont : IDisposable {
         });
         fontSystem.AddFont(File.ReadAllBytes(path));
         var font = fontSystem.GetFont(Size);
+        var title = fontSystem.GetFont(TitleSize);
+        var close = fontSystem.GetFont(CloseSize);
         WarmAscii(font);
-        return new CodeFont(fontSystem, font);
+        WarmAscii(title);
+        WarmAscii(close);
+        close.MeasureString("×");
+        return new CodeFont(fontSystem, font, title, close);
     }
 
     public Vector2 Measure(string text) {

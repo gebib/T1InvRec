@@ -84,8 +84,8 @@ public sealed class DataLoader {
         foreach (var path in Directory.EnumerateFiles(mapsDir, "*.map", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal)) {
             var map = DataJson.Required<MapDef>(path);
             map.SourcePath = Path.GetRelativePath(contentRoot, path).Replace('\\', '/');
-            if (string.IsNullOrWhiteSpace(map.DisplayNameKey)) {
-                map.DisplayNameKey = $"map.{map.Id}.name";
+            if (string.IsNullOrWhiteSpace(map.DisplayName)) {
+                map.DisplayName = map.Id;
             }
 
             if (maps.ContainsKey(map.Id)) {

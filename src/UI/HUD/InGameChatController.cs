@@ -94,9 +94,9 @@ public sealed class InGameChatController {
     private void OpenWith(bool team) {
         Open = true;
         TeamOnly = team;
-        _field.Focused = true;
         _field.Text = "";
         _field.Visible = true;
+        _field.BeginEdit();
     }
 
     private void OnSubmit(string text) {
@@ -114,7 +114,7 @@ public sealed class InGameChatController {
         }
 
         _field.Text = "";
-        _field.Focused = true;
+        _field.BeginEdit();
     }
 
     private static Rectangle FieldBounds() {

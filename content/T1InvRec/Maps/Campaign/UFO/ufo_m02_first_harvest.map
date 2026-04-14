@@ -1,6 +1,6 @@
 {
   "id": "ufo_m02_first_harvest",
-  "displayNameKey": "map.ufo_m02.name",
+  "displayName": "First Harvest",
   "width": 128,
   "height": 128,
   "biome": "suburban",

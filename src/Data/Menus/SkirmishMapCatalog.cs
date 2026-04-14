@@ -15,7 +15,11 @@ public sealed class SkirmishMapInfo {
     public int Width { get; init; } = 64;
     public int Height { get; init; } = 64;
     public string Biome { get; init; } = "coast";
-    public string DisplayName => Id;
+    /// <summary>English title baked into the map, never localized (player/custom maps stay as authored).</summary>
+    public required string Title { get; init; }
+    /// <summary>English place name for lists and filters. Same rule as <see cref="Title"/>.</summary>
+    public required string Place { get; init; }
+    public string DisplayName => Title;
 }
 
 public static class SkirmishMapCatalog {
@@ -29,14 +33,14 @@ public static class SkirmishMapCatalog {
         var height = terrain?.Height ?? 64;
         var biome = string.IsNullOrWhiteSpace(terrain?.Biome) ? "coast" : terrain!.Biome;
         return [
-            Map("Sk_1v1_hilo", 1, width, height, biome),
-            Map("Sk_1v1_dunes", 1, width, height, biome),
-            Map("Sk_2v2_ridge", 2, width, height, biome),
-            Map("Sk_2v2_harbor", 2, width, height, biome),
-            Map("Sk_3v3_delta", 3, width, height, biome),
-            Map("Sk_3v3_basin", 3, width, height, biome),
-            Map("Sk_4v4_atoll", 4, width, height, biome),
-            Map("Sk_4v4_isthmus", 4, width, height, biome)
+            Map("Sk_1v1_hilo", 1, width, height, biome, "1v1 Hilo Bay", "Hilo Bay"),
+            Map("Sk_1v1_dunes", 1, width, height, biome, "1v1 Proving Grounds", "Iron Reach Plains"),
+            Map("Sk_2v2_ridge", 2, width, height, biome, "2v2 Team Tactic", "Crimson Basin"),
+            Map("Sk_2v2_harbor", 2, width, height, biome, "2v2 Harbor Watch", "Glass Harbor"),
+            Map("Sk_3v3_delta", 3, width, height, biome, "3v3 River Delta", "Broken Delta"),
+            Map("Sk_3v3_basin", 3, width, height, biome, "3v3 High Basin", "Salt Basin"),
+            Map("Sk_4v4_atoll", 4, width, height, biome, "4v4 All or Nothing", "Coral Atoll"),
+            Map("Sk_4v4_isthmus", 4, width, height, biome, "4v4 Isthmus", "Narrow Isthmus")
         ];
     }
 
@@ -76,14 +80,16 @@ public static class SkirmishMapCatalog {
         MatchSlotRules.Repair(setup);
     }
 
-    private static SkirmishMapInfo Map(string id, int versus, int width, int height, string biome) {
+    private static SkirmishMapInfo Map(string id, int versus, int width, int height, string biome, string title, string place) {
         return new SkirmishMapInfo {
             Id = id,
             TerrainMapId = TerrainId,
             Versus = versus,
             Width = width,
             Height = height,
-            Biome = biome
+            Biome = biome,
+            Title = title,
+            Place = place
         };
     }
 }

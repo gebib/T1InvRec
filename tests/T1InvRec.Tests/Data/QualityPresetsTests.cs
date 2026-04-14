@@ -35,8 +35,10 @@ public sealed class QualityPresetsTests {
             MaxAudioChannels = 32,
             UnitBarkFrequency = 40
         };
+        source.ShowMenuKeys = true;
         var dest = new UserPrefs();
         dest.CopyFrom(source);
+        Assert.True(dest.ShowMenuKeys);
         Assert.Equal(120, dest.FrameCap);
         Assert.False(dest.IntegerScaling);
         Assert.Equal(QualityPresets.Ultra, dest.SpriteQuality);

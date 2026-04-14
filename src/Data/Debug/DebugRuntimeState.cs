@@ -22,6 +22,9 @@ public sealed class DebugRuntimeState {
     public Action<bool>? PersistMpFirstTime { get; set; }
     public Action<string>? SetRank { get; set; }
     public Action<bool>? PersistHideServiceStatus { get; set; }
+    public bool ShowMenuKeys { get; set; }
+    public Action<bool>? PersistShowMenuKeys { get; set; }
+    public DebugTerminalStyle Style { get; } = new();
 
     public bool ConsumeCloseOverlay() {
         if (!CloseOverlayRequested) {

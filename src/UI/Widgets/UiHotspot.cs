@@ -8,6 +8,7 @@ namespace T1InvRec.UI.Widgets;
 /// </summary>
 public sealed class UiHotspot : IUiFocusTarget {
     public Rectangle Bounds { get; set; }
+    public Rectangle GroupBounds { get; set; }
     public bool Visible { get; set; } = true;
     public bool Disabled { get; set; }
     public bool Focused { get; set; }
@@ -23,6 +24,17 @@ public sealed class UiHotspot : IUiFocusTarget {
     public void Confirm() {
         if (CanFocus) {
             Clicked?.Invoke();
+        }
+    }
+
+    public void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previous) {
+        _ = context;
+        if (!CanFocus) {
+            return;
+        }
+
+        if (!UiFocusList.ActivatedThisFrame && input.PrimaryPressed(previous) && input.PointerOver(FocusBounds)) {
+            Confirm();
         }
     }
 }

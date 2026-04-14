@@ -20,6 +20,7 @@
     { "action": "Home", "key": "Home", "ctrl": false, "shift": false, "alt": false },
     { "action": "End", "key": "End", "ctrl": false, "shift": false, "alt": false },
     { "action": "EditCell", "key": "F2", "ctrl": false, "shift": false, "alt": false },
+    { "action": "EditCell", "key": "Insert", "ctrl": false, "shift": false, "alt": false },
     { "action": "OpenList", "key": "Down", "ctrl": false, "shift": false, "alt": true },
     { "action": "SelectRow", "key": "Space", "ctrl": false, "shift": true, "alt": false },
     { "action": "PageUp", "key": "PageUp", "ctrl": false, "shift": false, "alt": false },

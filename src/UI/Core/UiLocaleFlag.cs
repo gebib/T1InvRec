@@ -24,11 +24,11 @@ public static class UiLocaleFlag {
     }
 
     public static void Draw(UiContext context, string localeCode, Rectangle slot) {
-        var dest = DestIn(slot);
-        if (dest.Width != Width || dest.Height != Height) {
-            dest = new Rectangle(dest.X, dest.Y, Width, Height);
-        }
-
+        var dest = slot.Width == Width && slot.Height == Height
+            ? slot
+            : slot.Width >= Width && slot.Height >= Height
+                ? DestIn(slot)
+                : slot;
         var code = LocaleCatalog.Find(localeCode)?.Code ?? localeCode;
         var texture = Texture(context.GraphicsDevice, code);
         context.SpriteBatch.Draw(texture, dest, Color.White);

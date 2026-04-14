@@ -43,6 +43,8 @@ public sealed class UserPrefs {
     public string MatchmakingArea { get; set; } = "global";
     public string GameNickname { get; set; } = "";
     public bool HideServiceStatus { get; set; }
+    /// <summary>Debug: show the frozen menu-key legend tab in Settings. Off by default.</summary>
+    public bool ShowMenuKeys { get; set; }
     public bool InvertScrollVertical { get; set; }
     public bool InvertScrollHorizontal { get; set; }
 
@@ -101,6 +103,7 @@ public sealed class UserPrefs {
             MatchmakingArea = MatchmakingArea,
             GameNickname = GameNickname,
             HideServiceStatus = HideServiceStatus,
+            ShowMenuKeys = ShowMenuKeys,
             InvertScrollVertical = InvertScrollVertical,
             InvertScrollHorizontal = InvertScrollHorizontal
         };
@@ -144,6 +147,7 @@ public sealed class UserPrefs {
         MatchmakingArea = other.MatchmakingArea;
         GameNickname = other.GameNickname;
         HideServiceStatus = other.HideServiceStatus;
+        ShowMenuKeys = other.ShowMenuKeys;
         InvertScrollVertical = other.InvertScrollVertical;
         InvertScrollHorizontal = other.InvertScrollHorizontal;
     }

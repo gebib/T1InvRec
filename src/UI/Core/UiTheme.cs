@@ -22,6 +22,9 @@ public static class UiTheme {
     public static readonly Color TextMuted = new(102, 120, 133);
     public static readonly Color TextAmber = new(212, 136, 71);
     public static readonly Color Gold = new(196, 165, 116);
+    /// <summary>Local-clock date on replay rows. Time uses <see cref="StampTime"/>.</summary>
+    public static readonly Color Stamp = Gold;
+    public static readonly Color StampTime = new(132, 158, 176);
     public static readonly Color Ink = new(13, 31, 45);
     public static readonly Color TabOn = new(196, 208, 214);
     public static readonly Color Scanline = new(8, 14, 20, 28);

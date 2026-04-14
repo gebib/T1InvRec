@@ -49,9 +49,9 @@ public sealed class UiEmblem : IUiFocusTarget {
 
         if (Hovered || Focused) {
             UiDraw.BreathingGlow(context, UiDraw.Inflate(Bounds, 10, 10), UiTheme.Cyan, context.MenuTime);
-            UiDraw.CornerBrackets(context, UiDraw.Inflate(Bounds, 12, 12), UiTheme.Cyan, 28, 3);
+            UiDraw.CornerBrackets(context, UiDraw.Inflate(Bounds, 12, 12), UiTheme.Cyan, 28, 1);
         } else if (Selected) {
-            UiDraw.GlowBorder(context, UiDraw.Inflate(Bounds, 8, 8), FactionGlow(Faction), 3);
+            UiDraw.Border(context, UiDraw.Inflate(Bounds, 8, 8), FactionGlow(Faction));
         }
     }
 

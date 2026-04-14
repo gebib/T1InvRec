@@ -59,17 +59,13 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
         LayoutNick();
         _focus.Set(_host, _nick, _hideRank, _area, _profile, _continue, _back);
         _focus.Update(input, previousInput);
-        if (ReferenceEquals(_focus.Current, _nick)) {
-            _host.Focus(_nick);
-        } else if (ReferenceEquals(_host.FocusedField, _nick)) {
-            _host.ClearFocus();
-        }
-
         _hideRank.Update(context, input, previousInput);
         _area.Update(context, input, previousInput);
         _nick.Update(context, input, previousInput);
-        if (_nick.Hovered && input.PrimaryPressed(previousInput)) {
+        if (_nick.Editing) {
             _host.Focus(_nick);
+        } else if (ReferenceEquals(_host.FocusedField, _nick)) {
+            _host.ClearFocus();
         }
 
         _continue.Update(context, input, previousInput);

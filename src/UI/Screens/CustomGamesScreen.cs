@@ -30,7 +30,7 @@ public sealed class CustomGamesScreen : UiScreen {
         _back.Bounds = MenuLayout.CenterColumn(900);
         _map.Bounds = new Rectangle(80, 140, 700, 40);
         _privacy.Bounds = new Rectangle(820, 140, 700, 40);
-        _map.Options = _host.PlayableMaps().Select(m => _host.T(m.DisplayNameKey)).DefaultIfEmpty(_host.T("map.hilo_bay.name")).ToList();
+        _map.Options = _host.PlayableMaps().Select(m => m.ShownName).DefaultIfEmpty("Hilo Bay").ToList();
         _privacy.Options = [
             _host.T("ui.custom.privacy.public"),
             _host.T("ui.custom.privacy.friends"),
@@ -54,6 +54,10 @@ public sealed class CustomGamesScreen : UiScreen {
         _ = LoadAsync();
     }
 
+    public override bool TryEscape() {
+        return _focus.TryLeaveScope();
+    }
+
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
         _create.Text = _host.T("ui.common.create");
@@ -62,16 +66,25 @@ public sealed class CustomGamesScreen : UiScreen {
         _privacy.Label = _host.T("ui.custom.privacy");
         UiFit.Apply(context, _create, _refresh, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
+        for (var i = 0; i < _lobbies.Count; i++) {
+            var lobby = _lobbies[i];
+            var row = Row(i);
+            var line = $"{lobby.Name,-16} {lobby.MapId,-16} {lobby.Players}/{lobby.MaxPlayers}    {lobby.Privacy,-10} {lobby.Host}";
+            _host.Social.AddNickInText(context, new Vector2(row.X + 8, row.Y + 8), line, lobby.Host, UiType.Caption, 24);
+        }
+
         var targets = new List<IUiFocusTarget> { _map, _privacy, _create, _refresh, _back };
         for (var i = 0; i < _lobbySpots.Length; i++) {
             _lobbySpots[i].Bounds = Row(i);
             _lobbySpots[i].WheelScope = _lobbySpots;
+            _lobbySpots[i].GroupBounds = new Rectangle(80, 280, 1760, 580);
             _lobbySpots[i].Visible = i < _lobbies.Count;
             if (_lobbySpots[i].Visible) {
                 targets.Add(_lobbySpots[i]);
             }
         }
 
+        _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
         _focus.Update(input, previousInput);
         _map.Update(context, input, previousInput);
@@ -79,6 +92,7 @@ public sealed class CustomGamesScreen : UiScreen {
         _create.Update(context, input, previousInput);
         _refresh.Update(context, input, previousInput);
         _back.Update(context, input, previousInput);
+        _host.Social.UpdateNicks(context, input, previousInput);
     }
 
     public override void Draw(UiContext context) {
@@ -93,7 +107,7 @@ public sealed class CustomGamesScreen : UiScreen {
         _refresh.Draw(context);
         var table = new Rectangle(80, 280, 1760, 580);
         UiDraw.Panel(context, table, UiTheme.PanelSolid, UiTheme.Border);
-        UiDraw.Text(context, _host.T("ui.custom.columns"), new Vector2(table.X + 16, table.Y + 12), UiTheme.Orange, UiType.Caption);
+        UiDraw.Text(context, _host.T("ui.custom.columns"), new Vector2(table.X + 16, table.Y + 12), UiTheme.TextAmber, UiType.Caption);
         if (_lobbies.Count == 0) {
             UiDraw.Text(context, _host.T("ui.custom.empty"), new Vector2(table.X + 16, table.Y + 48), UiTheme.TextMuted, UiType.Body);
         }
@@ -101,13 +115,13 @@ public sealed class CustomGamesScreen : UiScreen {
         for (var i = 0; i < _lobbies.Count; i++) {
             var row = Row(i);
             var lobby = _lobbies[i];
-            if (_lobbySpots[i].Focused) {
-                UiDraw.GlowBorder(context, row, UiTheme.Cyan, 2);
-            }
-
-            UiDraw.Text(context, $"{lobby.Name,-16} {lobby.MapId,-16} {lobby.Players}/{lobby.MaxPlayers}    {lobby.Privacy,-10} {lobby.Host}", new Vector2(row.X + 8, row.Y + 10), _lobbySpots[i].Focused ? UiTheme.CyanSoft : UiTheme.Text, UiType.Caption);
+            var focused = _lobbySpots[i].Focused;
+            var hovered = context.PointerLive && row.Contains(context.Pointer);
+            UiDraw.TableRow(context, row, focused, hovered && !focused);
+            UiDraw.Text(context, $"{lobby.Name,-16} {lobby.MapId,-16} {lobby.Players}/{lobby.MaxPlayers}    {lobby.Privacy,-10} {lobby.Host}", new Vector2(row.X + 8, row.Y + 8), focused ? UiTheme.Text : UiTheme.TextMuted, UiType.Caption);
         }
 
+        _focus.DrawComponentChrome(context);
         _back.Draw(context);
         MenuChrome.Draw(context, _host, _host.T("ui.custom.title"), _focus.Hint);
     }

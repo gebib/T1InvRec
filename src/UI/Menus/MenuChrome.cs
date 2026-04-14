@@ -11,6 +11,11 @@ namespace T1InvRec.UI.Menus;
 /// </summary>
 public static class MenuChrome {
     public static Rectangle GlobeBounds => new(1840, 16, 40, 40);
+    public static Rectangle FriendsBounds => new(1792, 16, 40, 40);
+
+    public static bool HitsHeaderButton(Point point) {
+        return GlobeBounds.Contains(point) || FriendsBounds.Contains(point);
+    }
 
     public static void Draw(UiContext context, MenuHost host, string screenTitle, string footerHint) {
         UiDraw.Fill(context, new Rectangle(0, 0, UiContext.DesignWidth, UiTheme.HeaderHeight), UiTheme.HeaderFill);
@@ -20,16 +25,25 @@ public static class MenuChrome {
         UiDraw.Text(context, UiBrand.Wordmark, new Vector2(28, 8), UiTheme.Gold, UiType.Title);
         UiDraw.Text(context, UiBrand.Tagline, new Vector2(28, 40), UiTheme.TextMuted, UiType.Small);
 
-        UiDraw.TextRight(context, UiBrand.Studio, new Vector2(1824, 10), UiTheme.Text, UiType.Caption);
+        var lockupRight = FriendsBounds.X - 16;
+        UiDraw.TextRight(context, UiBrand.Studio, new Vector2(lockupRight, 10), UiTheme.Text, UiType.Caption);
         if (!string.IsNullOrWhiteSpace(screenTitle)) {
-            UiDraw.TextRight(context, screenTitle, new Vector2(1824, 36), UiTheme.TextMuted, UiType.Small);
+            UiDraw.TextRight(context, screenTitle, new Vector2(lockupRight, 36), UiTheme.TextMuted, UiType.Small);
         }
 
+        DrawFriends(context, host);
         DrawGlobe(context, host);
         DrawFooter(context, host, footerHint);
     }
 
     public static void UpdateGlobe(UiContext context, MenuHost host, UiInputSnapshot input, UiInputSnapshot previous) {
+        if (host.ChromeFrame == host.FrameTick) {
+            return;
+        }
+
+        host.ChromeFrame = host.FrameTick;
+        host.Friends.Bounds = FriendsBounds;
+        host.Friends.Update(context, input, previous);
         host.Globe.Bounds = GlobeBounds;
         host.Globe.Update(context, input, previous);
         if (!host.LocalePicker.IsOpen && GlobeBounds.Contains(input.DesignPosition)) {
@@ -38,20 +52,46 @@ public static class MenuChrome {
                 host.LocalePicker.ApplyWheel(step);
             }
         }
+
+        host.Social.Tick(context, input, previous);
+        if (host.Social.WhisperVisible && !host.Social.OverlayOpen) {
+            host.Social.UpdateWhisper(context, input, previous);
+        }
+    }
+
+    private static void DrawFriends(UiContext context, MenuHost host) {
+        var bounds = FriendsBounds;
+        var hover = host.Friends.Hovered || host.Friends.Focused || host.Social.ListOpen;
+        var color = hover ? UiTheme.Cyan : UiTheme.CyanSoft;
+        var center = new Vector2(bounds.X + bounds.Width * 0.5f, bounds.Y + bounds.Height * 0.5f);
+        UiDraw.SoftDisc(context, center, 15.5f, new Color(UiTheme.BgRaised.R, UiTheme.BgRaised.G, UiTheme.BgRaised.B, (byte)220));
+        UiDraw.People(context, UiDraw.Inflate(bounds, -4, -4), color);
+        UiDraw.CountBadge(context, bounds, host.Social.Session.UnreadTotal);
+        DrawHeaderHit(context, bounds, host.Friends.Focused, host.Friends.Hovered || host.Social.ListOpen);
     }
 
     private static void DrawGlobe(UiContext context, MenuHost host) {
         var bounds = GlobeBounds;
         var hover = host.Globe.Hovered || host.Globe.Focused || host.LocalePicker.IsOpen;
-        UiDraw.Fill(context, bounds, hover ? UiControlTint.Multiply(UiTheme.BgRaised, UiControlTint.Hover) : UiTheme.BgRaised);
-        if (hover) {
+        var color = hover ? UiTheme.Cyan : UiTheme.CyanSoft;
+        var center = new Vector2(bounds.X + bounds.Width * 0.5f, bounds.Y + bounds.Height * 0.5f);
+        UiDraw.SoftDisc(context, center, 15.5f, new Color(UiTheme.BgRaised.R, UiTheme.BgRaised.G, UiTheme.BgRaised.B, (byte)220));
+        UiDraw.Globe(context, UiDraw.Inflate(bounds, -3, -3), color);
+        var locale = LocaleCatalog.Find(UiLocalizationBridge.CurrentLocale)?.Code ?? UiLocalizationBridge.CurrentLocale;
+        var flag = new Rectangle(bounds.Right - 20, bounds.Y - 1, 22, 15);
+        UiLocaleFlag.Draw(context, locale, flag);
+        DrawHeaderHit(context, bounds, host.Globe.Focused, host.Globe.Hovered || host.LocalePicker.IsOpen);
+    }
+
+    private static void DrawHeaderHit(UiContext context, Rectangle bounds, bool focused, bool hovered) {
+        if (focused) {
             UiDraw.OrangeEdge(context, bounds);
-        } else {
-            UiDraw.Border(context, bounds, UiTheme.Cyan);
+            return;
         }
 
-        var locale = LocaleCatalog.Find(UiLocalizationBridge.CurrentLocale)?.Code ?? UiLocalizationBridge.CurrentLocale;
-        UiLocaleFlag.Draw(context, locale, bounds);
+        if (hovered) {
+            UiDraw.Border(context, bounds, UiTheme.Cyan);
+        }
     }
 
     private static void DrawFooter(UiContext context, MenuHost host, string footerHint) {

@@ -1,6 +1,6 @@
 {
   "id": "acf_m01_eastern_watch",
-  "displayNameKey": "map.acf_m01.name",
+  "displayName": "Eastern Watch",
   "width": 96,
   "height": 96,
   "biome": "naval_docks",

@@ -47,6 +47,10 @@ public sealed class MissionListScreen : UiScreen {
         _scroll = 0;
     }
 
+    public override bool TryEscape() {
+        return _focus.TryLeaveScope();
+    }
+
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         _back.Text = _host.T("ui.common.back");
         UiFit.Apply(context, _back);
@@ -59,6 +63,7 @@ public sealed class MissionListScreen : UiScreen {
             var index = i + _scroll;
             _missionSpots[i].Bounds = Row(i);
             _missionSpots[i].WheelScope = _missionWheel;
+            _missionSpots[i].GroupBounds = new Rectangle(Row(0).X, Row(0).Y, Row(0).Width, Row(3).Bottom - Row(0).Y);
             _missionSpots[i].Visible = index < missions.Count;
             if (_missionSpots[i].Visible) {
                 targets.Add(_missionSpots[i]);
@@ -80,7 +85,8 @@ public sealed class MissionListScreen : UiScreen {
             }
         }
 
-        var keySteps = UiNav.ArrowVerticalSteps(input, previousInput);
+        var entered = _focus.Entered(_missionWheel);
+        var keySteps = entered ? UiNav.ArrowVerticalSteps(input, previousInput) : 0;
         var wheelSteps = pointerOnList ? -UiNav.Notches(input.WheelDelta) : 0;
         if (wheelSteps == 0 && pointerOnList) {
             wheelSteps = UiNav.Notches(input.HorizontalWheelDelta);
@@ -99,15 +105,19 @@ public sealed class MissionListScreen : UiScreen {
                 out nextIndex,
                 out nextScroll,
                 wrap: false);
-        } else if (focusedVisible >= 0 && wheelSteps != 0) {
-            stayInList = UiNav.TryStepVisible(
-                focusedVisible,
-                _scroll,
-                _missionSpots.Length,
-                missions.Count,
-                wheelSteps,
-                out nextIndex,
-                out nextScroll);
+        } else if (pointerOnList && wheelSteps != 0) {
+            if (entered && focusedVisible >= 0) {
+                stayInList = UiNav.TryStepVisible(
+                    focusedVisible,
+                    _scroll,
+                    _missionSpots.Length,
+                    missions.Count,
+                    wheelSteps,
+                    out nextIndex,
+                    out nextScroll);
+            } else {
+                _scroll = Math.Clamp(_scroll + wheelSteps, 0, Math.Max(0, missions.Count - _missionSpots.Length));
+            }
         }
 
         if (stayInList) {
@@ -116,7 +126,7 @@ public sealed class MissionListScreen : UiScreen {
         }
 
         for (var i = 0; i < _missionSpots.Length; i++) {
-            _missionSpots[i].CaptureVerticalArrows = stayInList;
+            _missionSpots[i].CaptureVerticalArrows = entered && focusedVisible >= 0 && (stayInList || keySteps == 0);
         }
 
         targets.Add(_back);
@@ -154,9 +164,6 @@ public sealed class MissionListScreen : UiScreen {
             var locked = !CampaignLocks.MissionUnlocked(_host.Flags, mission.Faction, mission.MissionIndex);
             var on = visible < _missionSpots.Length && _missionSpots[visible].Focused;
             UiDraw.Panel(context, row, UiTheme.PanelSolid, on ? accent : UiTheme.Border);
-            if (on) {
-                UiDraw.GlowBorder(context, row, accent, 2);
-            }
 
             var tex = context.MenuContent?.Emblem(mission.Faction, locked, false);
             var thumb = new Rectangle(row.X + 16, row.Y + 16, 140, 140);
@@ -181,6 +188,7 @@ public sealed class MissionListScreen : UiScreen {
         var list = new Rectangle(Row(0).X, Row(0).Y, Row(0).Width, Row(3).Bottom - Row(0).Y);
         _scrollBar.Track = ScrollTrack();
         _scrollBar.Draw(context, _scroll, 4, missions.Count);
+        _focus.DrawComponentChrome(context);
 
         _back.Draw(context);
         MenuChrome.Draw(context, _host, _host.T("ui.campaign.title"), _host.T(CampaignLocks.FullNameKey(_host.CampaignFaction)));

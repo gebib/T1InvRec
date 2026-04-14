@@ -21,10 +21,16 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "goto", "god", "fog", "win", "speed", "ai", "net", "save", "render", "audio" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "fog", "win", "speed", "ai", "net", "save", "render", "audio", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
+        Assert.Contains("set_terminal_window_sizexy", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(DebugTerminalWindow.DefaultSizeUsage, text, StringComparison.Ordinal);
+        Assert.Equal(1, session.Registry.Commands.Count(c =>
+            c.Name.Equals("set_terminal_transparancy", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(session.Registry.Commands, c =>
+            c.Name.Equals("set_terminal_transparency", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(session.Scrollback, line => line is { Kind: DebugLogKind.Input, Text: "> help" });
         Assert.Contains(session.Scrollback, line => line.Text.Contains("Registered commands", StringComparison.Ordinal));
     }
@@ -67,28 +73,98 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void Chrome_HasDcseWordmarkAndControlHints() {
-        Assert.Equal(6, DebugTerminalChrome.Wordmark.Length);
-        Assert.Contains("(_)", DebugTerminalChrome.Wordmark[4], StringComparison.Ordinal);
-        Assert.Contains("|___/|_|", DebugTerminalChrome.Wordmark[5], StringComparison.Ordinal);
+    public void Chrome_HasTitleAndControlHints() {
+        Assert.Equal("T1InvRec", DebugTerminalChrome.Title);
         var rows = DebugTerminalChrome.Rows(InputLabels.English);
         Assert.Contains(rows, item => item.Keys.Contains("quit / exit", StringComparison.Ordinal));
         Assert.Contains(rows, item => item.Keys == "Tab");
+        Assert.True(DebugTerminalChrome.IsTypedCommand("help"));
+        Assert.True(DebugTerminalChrome.IsTypedCommand("clear"));
+        Assert.True(DebugTerminalChrome.IsTypedCommand("quit / exit"));
+        Assert.False(DebugTerminalChrome.IsTypedCommand("Tab"));
         Assert.True(DebugTerminalChrome.ControlRowCount >= 1);
     }
 
     [Fact]
-    public void Chrome_BunchedParensShareColor_LoneCloseDoesNot() {
-        var dots = DebugTerminalChrome.BunchedParenMask(DebugTerminalChrome.Wordmark[4]);
-        var sBody = DebugTerminalChrome.BunchedParenMask(DebugTerminalChrome.Wordmark[3]);
-        var cluster = DebugTerminalChrome.Wordmark[4].IndexOf("(_)", StringComparison.Ordinal);
-        Assert.True(cluster >= 0);
-        Assert.True(dots[cluster]);
-        Assert.True(dots[cluster + 1]);
-        Assert.True(dots[cluster + 2]);
-        Assert.Equal(3, DebugTerminalChrome.Wordmark[4].Count(ch => ch == '('));
-        Assert.DoesNotContain(true, sBody);
-        Assert.Contains(')', DebugTerminalChrome.Wordmark[3]);
+    public void Transparency_100Percent_StaysSlightlyVisible() {
+        var style = new DebugTerminalStyle();
+        Assert.Equal(DebugTerminalStyle.OpaqueFillAlpha, style.FillAlpha);
+        Assert.True(DebugTerminalStyle.TryParsePercent("50%", out var half));
+        Assert.Equal(50, half);
+        Assert.True(DebugTerminalStyle.TryParsePercent("100%", out var full));
+        style.TransparencyPercent = full;
+        Assert.Equal(DebugTerminalStyle.GhostFillAlpha, style.FillAlpha);
+        Assert.True(style.FillAlpha > 0);
+        Assert.True(style.CaptionAlpha > style.FillAlpha);
+        Assert.True(DebugTerminalStyle.TryParsePercent("150", out var clamped));
+        Assert.Equal(100, clamped);
+        Assert.False(DebugTerminalStyle.TryParsePercent("nope", out _));
+    }
+
+    [Fact]
+    public void SetTerminalTransparancy_UpdatesStyle_IncludingMisspellingAlias() {
+        var session = CreateSession();
+        session.InsertText("set_terminal_transparancy 50%");
+        session.Submit();
+        Assert.Equal(50, session.Runtime.Style.TransparencyPercent);
+        session.InsertText("set_terminal_transparency 100%");
+        session.Submit();
+        Assert.Equal(100, session.Runtime.Style.TransparencyPercent);
+        Assert.Equal(DebugTerminalStyle.GhostFillAlpha, session.Runtime.Style.FillAlpha);
+    }
+
+    [Fact]
+    public void SetTerminalColors_ParseHexAndReset() {
+        var session = CreateSession();
+        session.InsertText("set_terminal_bg #102030");
+        session.Submit();
+        session.InsertText("set_terminal_frame 80 140 220");
+        session.Submit();
+        session.InsertText("set_terminal_input #fa0");
+        session.Submit();
+        Assert.Equal(new DebugRgb(0x10, 0x20, 0x30), session.Runtime.Style.Background);
+        Assert.Equal(new DebugRgb(80, 140, 220), session.Runtime.Style.Frame);
+        Assert.Equal(new DebugRgb(0xFF, 0xAA, 0x00), session.Runtime.Style.Input);
+        session.InsertText("set_terminal_reset");
+        session.Submit();
+        Assert.Equal(DebugTerminalStyle.DefaultBackground, session.Runtime.Style.Background);
+        Assert.Equal(0, session.Runtime.Style.TransparencyPercent);
+        Assert.Equal(DebugTerminalWindow.DefaultWidth, session.Runtime.Style.WindowWidth);
+        Assert.Equal(DebugTerminalWindow.DefaultHeight, session.Runtime.Style.WindowHeight);
+    }
+
+    [Fact]
+    public void SetTerminalWindowSizeXy_ParsesWxH() {
+        var session = CreateSession();
+        Assert.True(DebugTerminalWindow.TryParseSize("500x750", out var w, out var h));
+        Assert.Equal((500, 750), (w, h));
+        session.InsertText("set_terminal_window_sizexy 500x750");
+        session.Submit();
+        Assert.Equal(500, session.Runtime.Style.WindowWidth);
+        Assert.Equal(750, session.Runtime.Style.WindowHeight);
+        session.InsertText("set_terminal_window_sizexy 10x10");
+        session.Submit();
+        Assert.Equal(DebugTerminalWindow.MinWidth, session.Runtime.Style.WindowWidth);
+        Assert.Equal(DebugTerminalWindow.MinHeight, session.Runtime.Style.WindowHeight);
+        session.InsertText("set_terminal_reset");
+        session.Submit();
+        Assert.Equal(DebugTerminalWindow.DefaultWidth, session.Runtime.Style.WindowWidth);
+        Assert.Equal(DebugTerminalWindow.DefaultHeight, session.Runtime.Style.WindowHeight);
+    }
+
+    [Fact]
+    public void TerminalWindow_DefaultIsCentered_ClampAllowsLetterbox() {
+        var (x, y, width, height) = DebugTerminalWindow.DefaultBounds();
+        Assert.Equal((1920 - width) / 2, x);
+        Assert.Equal(DebugTerminalWindow.PlateMargin, y);
+        Assert.True(x > 0 && y > 0);
+        Assert.True(x + width < 1920);
+        Assert.True(y + height <= 1080);
+        var (left, _) = DebugTerminalWindow.ClampOrigin(-4000, y, width, height, -320, 0, 2560, 1080);
+        Assert.Equal(-320, left);
+        var close = DebugTerminalWindow.CloseBounds(x, y, width);
+        Assert.Equal(x + width - DebugTerminalWindow.CloseSize, close.X);
+        Assert.Equal(DebugTerminalWindow.CaptionHeight, close.Height);
     }
 
     [Fact]
@@ -115,6 +191,24 @@ public sealed class DebugTerminalTests {
         session.InsertText("unlock-campaigns off");
         session.Submit();
         Assert.False(session.Runtime.UnlockCampaigns);
+        Assert.Equal(new[] { true, false }, persisted);
+    }
+
+    [Fact]
+    public void ShowMk_DefaultsFalse_TogglesAndPersists() {
+        var session = CreateSession();
+        var persisted = new List<bool>();
+        session.Runtime.PersistShowMenuKeys = persisted.Add;
+        Assert.False(session.Runtime.ShowMenuKeys);
+        session.InsertText("show_mk");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line => line.Text.Contains("show_mk: false", StringComparison.Ordinal));
+        session.InsertText("show_mk true");
+        session.Submit();
+        Assert.True(session.Runtime.ShowMenuKeys);
+        session.InsertText("show_mk false");
+        session.Submit();
+        Assert.False(session.Runtime.ShowMenuKeys);
         Assert.Equal(new[] { true, false }, persisted);
     }
 

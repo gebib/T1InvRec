@@ -26,6 +26,7 @@ public static class DefaultMenuLayout {
         Bind(layout, MenuAction.Home, "Home");
         Bind(layout, MenuAction.End, "End");
         Bind(layout, MenuAction.EditCell, "F2");
+        Bind(layout, MenuAction.EditCell, "Insert");
         Bind(layout, MenuAction.OpenList, "Down", alt: true);
         Bind(layout, MenuAction.SelectRow, "Space", shift: true);
         Bind(layout, MenuAction.PageUp, "PageUp");

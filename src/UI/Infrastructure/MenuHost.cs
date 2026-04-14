@@ -7,10 +7,12 @@ using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Localization;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.Replays;
 using T1InvRec.Data.Prefs;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Localization;
 using T1InvRec.UI.Menus;
+using T1InvRec.UI.Social;
 using T1InvRec.UI.Widgets;
 using T1InvRec.UI.Screens;
 
@@ -39,17 +41,34 @@ public sealed class MenuHost {
         Lan.Kind = MatchKind.Lan;
         Custom = MatchSetup.DefaultSkirmish();
         Custom.Kind = MatchKind.Custom;
+        Social = new SocialChrome(this);
         Globe.Bounds = MenuChrome.GlobeBounds;
         Globe.UseAtlas = false;
+        Globe.DrawFrame = false;
         Globe.Style = UiButtonStyle.Compact;
-        Globe.GlowOnHover = true;
-        Globe.Clicked += () => LocalePicker.Toggle();
+        Globe.GlowOnHover = false;
+        Globe.Hint = "Language";
+        Globe.Clicked += () => {
+            Social.CloseOverlays();
+            LocalePicker.Toggle();
+        };
         Globe.WheelScope = LocalePicker;
+        Friends.Bounds = MenuChrome.FriendsBounds;
+        Friends.UseAtlas = false;
+        Friends.DrawFrame = false;
+        Friends.Style = UiButtonStyle.Compact;
+        Friends.GlowOnHover = false;
+        Friends.Hint = "Friends";
+        Friends.Clicked += () => Social.ToggleList();
         LocalePicker.Selected += SetLocale;
     }
 
     public UiButton Globe { get; } = new();
+    public UiButton Friends { get; } = new();
     public UiLocalePicker LocalePicker { get; } = new();
+    public SocialChrome Social { get; }
+    public int FrameTick { get; private set; }
+    public int ChromeFrame { get; set; } = -1;
 
     public UiScreenManager Screens { get; }
     public UiContent Content { get; }
@@ -87,6 +106,7 @@ public sealed class MenuHost {
 
     public UiModal Modal { get; } = new();
     public BattleReturn BattleReturn { get; set; } = BattleReturn.Root;
+    public bool LeaveText { get; set; }
     private readonly Dictionary<string, UiScreen> _warm = new(StringComparer.Ordinal);
 
     public string DataHash => Pack?.DataHash ?? "";
@@ -94,6 +114,7 @@ public sealed class MenuHost {
     public string StatusLine => Studio?.StatusLine ?? "";
 
     public void Tick(GameTime gameTime) {
+        FrameTick++;
         Time += (float)gameTime.ElapsedGameTime.TotalSeconds;
         Audio.EnsureAmbient();
     }
@@ -135,6 +156,10 @@ public sealed class MenuHost {
             return true;
         }
 
+        if (Social.TryBack()) {
+            return true;
+        }
+
         if (UiCycleField.Open is not null) {
             UiCycleField.CloseOpen();
             return true;
@@ -144,11 +169,20 @@ public sealed class MenuHost {
             return true;
         }
 
+        if (UiFocusList.TryLeaveActive()) {
+            return true;
+        }
+
+        if (FocusedField is { Editing: true }) {
+            LeaveText = true;
+            return true;
+        }
+
         return Screens.TryPop();
     }
 
     public bool TryForward() {
-        if (Modal.Visible || UiLocalePicker.Open is not null || UiCycleField.Open is not null) {
+        if (Modal.Visible || UiLocalePicker.Open is not null || UiCycleField.Open is not null || Social.OverlayOpen) {
             return false;
         }
 
@@ -241,8 +275,37 @@ public sealed class MenuHost {
         FocusedField = null;
     }
 
+    public bool ConsumeLeaveText() {
+        if (!LeaveText) {
+            return false;
+        }
+
+        LeaveText = false;
+        return true;
+    }
+
     public void AcceptText(char c) {
-        FocusedField?.AcceptChar(c);
+        var field = TypeField();
+        if (field is null) {
+            return;
+        }
+
+        field.AcceptChar(c);
+        if (field.Editing) {
+            Focus(field);
+        }
+    }
+
+    private UiTextField? TypeField() {
+        if (FocusedField is { Editing: true }) {
+            return FocusedField;
+        }
+
+        if (UiTextField.TypeTarget is { CanTypeToEdit: true } hovered) {
+            return hovered;
+        }
+
+        return FocusedField is { CanTypeToEdit: true } ? FocusedField : null;
     }
 
     public void OpenReplays() {
@@ -311,17 +374,41 @@ public sealed class MenuHost {
         if (input.TabPressed(previous) || input.FocusPrevPressed(previous)) {
             UiLocalePicker.CloseOpen();
             UiCycleField.CloseOpen();
+            Social.CloseOverlays();
             return false;
+        }
+
+        if (Social.HandleChords(input, previous)) {
+            UiLocalePicker.CloseOpen();
+            UiCycleField.CloseOpen();
+            return true;
         }
 
         if (UiPageTabs.Step(input, previous) != 0) {
             UiLocalePicker.CloseOpen();
             UiCycleField.CloseOpen();
+            Social.CloseOverlays();
             return false;
         }
 
         if (UiLocalePicker.Open is not null) {
             return LocalePicker.UpdateOpen(context, input, previous);
+        }
+
+        if (Social.OverlayOpen) {
+            MenuChrome.UpdateGlobe(context, this, input, previous);
+            if (Social.OverlayOpen) {
+                Social.UpdateOverlay(context, input, previous);
+            }
+
+            Social.UpdateNicks(context, input, previous);
+            return true;
+        }
+
+        if (Social.Consumes(input)) {
+            MenuChrome.UpdateGlobe(context, this, input, previous);
+            Social.UpdateNicks(context, input, previous);
+            return true;
         }
 
         if (UiCycleField.Open is null) {
@@ -332,6 +419,7 @@ public sealed class MenuHost {
     }
 
     public void DrawOverlays(UiContext context) {
+        Social.Draw(context);
         LocalePicker.DrawOpen(context);
         UiCycleField.Open?.DrawOpen(context);
         Modal.Draw(context);
@@ -506,6 +594,7 @@ public sealed class MenuHost {
     }
 
     public IReadOnlyList<string> LocalReplayIds { get; set; } = [];
+    public ReplayStore? Replays { get; set; }
 
     public void ResumePause() {
         ResumeFromPause?.Invoke();

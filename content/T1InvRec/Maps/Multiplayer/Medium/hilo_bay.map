@@ -1,6 +1,6 @@
 {
   "id": "hilo_bay",
-  "displayNameKey": "map.hilo_bay.name",
+  "displayName": "Hilo Bay",
   "width": 128,
   "height": 128,
   "biome": "hilo_urban_beach",

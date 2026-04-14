@@ -160,6 +160,7 @@ public sealed class UiModal {
             _seedFocus = false;
             if (list is { Count: > 0 } && ListIndex < _listSpots.Count) {
                 _focus.Focus(_listSpots[ListIndex]);
+                _focus.EnterScope(this);
             }
         }
 

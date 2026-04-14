@@ -156,7 +156,176 @@ public sealed class UiNavTests {
     }
 
     [Fact]
-    public void FocusList_WheelOverTableStaysInTable() {
+    public void FocusList_ArrowSkipsTableUntilEnter() {
+        var table = new object();
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        var back = Spot(0, 400);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB, back);
+        list.Focus(cellA);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(back.Focused);
+        Assert.False(cellB.Focused);
+        Assert.False(list.Entered(table));
+
+        list.Focus(cellA);
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(list.Entered(table));
+        Assert.True(cellA.Focused);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(cellB.Focused);
+        Assert.False(back.Focused);
+    }
+
+    [Fact]
+    public void FocusList_SecondEnterClicksRow() {
+        var table = new object();
+        var fired = false;
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        cellA.Clicked += () => fired = true;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB);
+        list.Focus(cellA);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.False(fired);
+        Assert.True(list.Entered(table));
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(fired);
+    }
+
+    [Fact]
+    public void FocusList_EscapeLeavesTable() {
+        var table = new object();
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB);
+        list.Focus(cellA);
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(list.Entered(table));
+        Assert.True(list.TryLeaveScope());
+        Assert.False(list.Entered(table));
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(cellA.Focused);
+    }
+
+    [Fact]
+    public void FocusList_EscapeLeavesTableWithoutSelectingARow() {
+        var table = new object();
+        var fired = false;
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        var play = Spot(200, 0);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        cellA.GroupBounds = new Rectangle(0, 0, 40, 120);
+        cellB.GroupBounds = new Rectangle(0, 0, 40, 120);
+        cellA.Clicked += () => fired = true;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB, play);
+        list.Focus(cellA);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(list.Entered(table));
+        Assert.True(cellA.Focused);
+        Assert.False(fired);
+
+        Assert.True(list.TryLeaveScope());
+        Assert.False(list.Entered(table));
+        Assert.False(fired);
+        Assert.False(cellA.Focused);
+        Assert.False(cellB.Focused);
+        Assert.True(list.ComponentChrome.Width > 0);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(play.Focused);
+        Assert.False(list.Entered(table));
+    }
+
+    [Fact]
+    public void FocusList_EscapeEndsTextEditAndKeepsTheField() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "name" };
+        var below = Spot(0, 80);
+        var list = new UiFocusList();
+        list.Set(field, below);
+        list.Focus(field);
+        field.BeginEdit();
+        Assert.True(list.TryLeaveScope());
+        Assert.True(field.Focused);
+        Assert.False(field.Editing);
+        Assert.False(below.Focused);
+    }
+
+    [Fact]
+    public void FocusList_EscapeClosesDropdownAndKeepsTheField() {
+        var field = new UiCycleField { Bounds = new Rectangle(0, 0, 160, 40), Options = ["All maps", "Hilo"] };
+        var below = Spot(0, 80);
+        field.Index = 0;
+        var list = new UiFocusList();
+        list.Set(field, below);
+        list.Focus(field);
+        field.OpenList();
+        Assert.True(ReferenceEquals(UiCycleField.Open, field));
+        Assert.True(list.TryLeaveScope());
+        Assert.Null(UiCycleField.Open);
+        Assert.True(field.Focused);
+        Assert.False(below.Focused);
+        UiCycleField.CloseOpen();
+    }
+
+    [Fact]
+    public void FocusList_ArrowIgnoresHoverOnTable() {
+        var table = new object();
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        var back = Spot(0, 400);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB, back);
+        list.Focus(cellA);
+
+        var overB = new Point(10, 90);
+        var down = new UiInputSnapshot(overB, false, DownDown: true);
+        var idle = new UiInputSnapshot(overB, false);
+        list.Update(down, idle);
+        Assert.True(back.Focused);
+        Assert.False(cellB.Focused);
+    }
+
+    [Fact]
+    public void FocusList_WheelAwayFromTableTravels() {
+        var table = new object();
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        var back = Spot(0, 400);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB, back);
+        list.Focus(cellA);
+
+        var overBack = new UiInputSnapshot(new Point(10, 410), false, WheelDelta: -120);
+        var previous = new UiInputSnapshot(new Point(10, 410), false);
+        list.Update(overBack, previous);
+        Assert.True(back.Focused);
+        Assert.False(cellB.Focused);
+    }
+
+    [Fact]
+    public void FocusList_WheelOverClosedTableStaysOnTable() {
         var table = new object();
         var cellA = Spot(0, 0);
         var cellB = Spot(0, 80);
@@ -168,13 +337,14 @@ public sealed class UiNavTests {
         list.Focus(cellA);
 
         list.Update(Snap(wheel: -120), default);
-        Assert.True(cellB.Focused);
+        Assert.False(cellB.Focused);
         Assert.False(back.Focused);
+        Assert.False(list.Entered(table));
 
-        var onB = new UiInputSnapshot(new Point(10, 90), false, WheelDelta: -120);
-        var prevB = new UiInputSnapshot(new Point(10, 90), false);
-        list.Update(onB, prevB);
-        Assert.True(cellA.Focused);
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(list.Entered(table));
+        list.Update(Snap(wheel: -120), default);
+        Assert.True(cellB.Focused);
         Assert.False(back.Focused);
     }
 
@@ -342,6 +512,97 @@ public sealed class UiNavTests {
     }
 
     [Fact]
+    public void FocusList_TabTreatsTableAsOneComponent() {
+        var table = new object();
+        var search = Spot(0, 0);
+        var cellA = Spot(0, 80);
+        var cellB = Spot(0, 120);
+        var play = Spot(200, 80);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        cellA.GroupBounds = new Rectangle(0, 80, 40, 80);
+        cellB.GroupBounds = new Rectangle(0, 80, 40, 80);
+        var list = new UiFocusList();
+        list.Set(search, cellA, cellB, play);
+        list.Focus(search);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), default);
+        Assert.False(cellA.Focused);
+        Assert.False(cellB.Focused);
+        Assert.False(play.Focused);
+        Assert.True(list.ComponentChrome.Width > 0);
+        Assert.False(list.Entered(table));
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), default);
+        Assert.True(play.Focused);
+        Assert.False(list.Entered(table));
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), default);
+        Assert.True(search.Focused);
+    }
+
+    [Fact]
+    public void FocusList_TabExitsActiveTableThenMovesOn() {
+        var table = new object();
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        var play = Spot(200, 0);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB, play);
+        list.Focus(cellA);
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(list.Entered(table));
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(cellB.Focused);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), default);
+        Assert.False(list.Entered(table));
+        Assert.True(play.Focused);
+    }
+
+    [Fact]
+    public void FocusList_ClickOutsideLeavesTable() {
+        var table = new object();
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        var list = new UiFocusList();
+        list.Set(cellA, cellB);
+        list.Focus(cellA);
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(list.Entered(table));
+
+        var away = new Point(800, 800);
+        list.Update(new UiInputSnapshot(away, true), new UiInputSnapshot(away, false));
+        Assert.False(list.Entered(table));
+    }
+
+    [Fact]
+    public void FocusList_SelectingRowReleasesArrows() {
+        var table = new object();
+        var fired = false;
+        var cellA = Spot(0, 0);
+        var play = Spot(200, 0);
+        cellA.WheelScope = table;
+        cellA.Clicked += () => fired = true;
+        var list = new UiFocusList();
+        list.Set(cellA, play);
+        list.Focus(cellA);
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(list.Entered(table));
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default);
+        Assert.True(fired);
+        Assert.False(list.Entered(table));
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, RightDown: true), default);
+        Assert.True(play.Focused);
+    }
+
+    [Fact]
     public void FocusList_TabWrapsThroughEveryCanFocusItem() {
         var a = Spot(0, 0);
         var b = Spot(80, 0);
@@ -364,6 +625,152 @@ public sealed class UiNavTests {
     }
 
     [Fact]
+    public void FocusList_SelectedTextField_ArrowsKeepNavigating() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "name" };
+        var below = Spot(0, 80);
+        var right = Spot(160, 0);
+        var list = new UiFocusList();
+        list.Set(field, below, right);
+        list.Focus(field);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, RightDown: true), default);
+        Assert.True(right.Focused);
+        Assert.False(field.Focused);
+        list.Focus(field);
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(below.Focused);
+        Assert.False(field.Focused);
+    }
+
+    [Fact]
+    public void FocusList_PointerOnTableRowFocusesThatRow() {
+        var table = new object();
+        var cellA = Spot(0, 0);
+        var cellB = Spot(0, 80);
+        cellA.WheelScope = table;
+        cellB.WheelScope = table;
+        cellA.GroupBounds = new Rectangle(0, 0, 40, 120);
+        cellB.GroupBounds = new Rectangle(0, 0, 40, 120);
+        var list = new UiFocusList();
+        list.Set(cellA, cellB);
+        list.Focus(cellA);
+
+        var overB = new UiInputSnapshot(new Point(10, 90), false);
+        var fromA = new UiInputSnapshot(new Point(10, 10), false);
+        list.Update(overB, fromA);
+        Assert.True(cellB.Focused);
+        Assert.False(cellA.Focused);
+        Assert.Equal(0, list.ComponentChrome.Width);
+    }
+
+    [Fact]
+    public void FocusList_EditingTextField_LeftStays_DownLeaves() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "name" };
+        var below = Spot(0, 80);
+        var right = Spot(160, 0);
+        var list = new UiFocusList();
+        list.Set(field, below, right);
+        list.Focus(field);
+        field.BeginEdit();
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, RightDown: true), default);
+        Assert.True(field.Focused);
+        Assert.True(field.Editing);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(below.Focused);
+        Assert.False(field.Focused);
+        Assert.False(field.Editing);
+    }
+
+    [Fact]
+    public void TextField_CapturesKeysOnlyWhileEditing() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "name", Focused = true };
+        Assert.False(field.CaptureTextEdit);
+        Assert.False(field.CaptureHorizontalArrows);
+        Assert.True(UiTextField.BeginEditPressed(new UiInputSnapshot(Point.Zero, false, ConfirmDown: true), default));
+        Assert.True(UiTextField.BeginEditPressed(new UiInputSnapshot(Point.Zero, false, EditCellDown: true), default));
+        field.BeginEdit();
+        Assert.True(field.Editing);
+        Assert.True(field.CaptureTextEdit);
+        field.Focused = false;
+        Assert.False(field.Editing);
+        Assert.False(field.CaptureTextEdit);
+    }
+
+    [Fact]
+    public void FocusList_PointerLockedField_DownStays() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "name" };
+        var below = Spot(0, 80);
+        var list = new UiFocusList();
+        list.Set(field, below);
+        list.Focus(field);
+        field.BeginEdit(gateChars: true, pointerLocked: true);
+
+        list.Update(new UiInputSnapshot(Point.Zero, false, DownDown: true), default);
+        Assert.True(field.Focused);
+        Assert.True(field.Editing);
+        Assert.True(field.PointerLocked);
+        Assert.False(below.Focused);
+    }
+
+    [Fact]
+    public void TextField_PlaceholderSitsOnTheLeftLikeTypedText() {
+        var origin = UiTextField.AlignFieldText(new Rectangle(48, 148, 420, 40), textWidth: 180, glyphHeight: 14, centerX: false);
+        Assert.Equal(48 + 10, origin.X);
+        Assert.Equal(148 + 1 + (38 - 14) / 2f, origin.Y);
+    }
+
+    [Fact]
+    public void TextField_TypedTextStaysLeftAndSharesRow() {
+        var origin = UiTextField.AlignFieldText(new Rectangle(48, 148, 420, 40), textWidth: 80, glyphHeight: 14, centerX: false);
+        Assert.Equal(48 + 10, origin.X);
+        Assert.Equal(148 + 1 + (38 - 14) / 2f, origin.Y);
+    }
+
+    [Fact]
+    public void TextField_TypedCharStartsEditWhenFocused() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "", Focused = true };
+        field.AcceptChar('h');
+        Assert.True(field.Editing);
+        Assert.Equal("h", field.Text);
+    }
+
+    [Fact]
+    public void TextField_TypedCharIgnoredWhenIdle() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "" };
+        field.AcceptChar('h');
+        Assert.False(field.Editing);
+        Assert.Equal("", field.Text);
+    }
+
+    [Fact]
+    public void FocusList_LeaveTextEndsEditAndStaysOnField() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "q" };
+        var below = Spot(0, 80);
+        var list = new UiFocusList();
+        list.Set(field, below);
+        list.Focus(field);
+        field.BeginEdit();
+        list.LeaveText = true;
+        list.Update(default, default);
+        Assert.True(field.Focused);
+        Assert.False(field.Editing);
+        Assert.False(below.Focused);
+    }
+
+    [Fact]
+    public void FocusList_TabStillLeavesTextField() {
+        var field = new UiTextField { Bounds = new Rectangle(0, 0, 120, 32), Text = "q" };
+        var below = Spot(0, 80);
+        var list = new UiFocusList();
+        list.Set(field, below);
+        list.Focus(field);
+        list.Update(new UiInputSnapshot(Point.Zero, false, TabDown: true), default);
+        Assert.True(below.Focused);
+    }
+
+    [Fact]
     public void ActivatePressed_CountsConfirmAndMiddleClick() {
         var previous = new UiInputSnapshot(Point.Zero, false);
         var middle = new UiInputSnapshot(Point.Zero, false, MiddleDown: true);
@@ -371,6 +778,35 @@ public sealed class UiNavTests {
         Assert.True(middle.ActivatePressed(previous));
         Assert.True(space.ActivatePressed(previous));
         Assert.False(middle.PrimaryPressed(previous));
+    }
+
+    [Fact]
+    public void NavTrace_UsesButtonHintWhenTextIsEmpty() {
+        var friends = new UiButton { Bounds = new Rectangle(0, 0, 40, 40), Hint = "Friends" };
+        Assert.Contains("Friends", UiNavTrace.Describe(friends, entered: false, keyOnGroup: false, index: 0), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FocusList_LogsHoverAndClick() {
+        var button = new UiButton { Bounds = new Rectangle(0, 0, 80, 40), Text = "Play" };
+        var list = new UiFocusList();
+        list.Set(button);
+        var lines = new List<string>();
+        UiNavTrace.Reset();
+        UiNavTrace.Sink = lines.Add;
+        try {
+            var over = new UiInputSnapshot(new Point(10, 10), false);
+            var away = new UiInputSnapshot(new Point(400, 400), false);
+            list.Update(over, away);
+            Assert.Contains(lines, line => line.Contains("hover", StringComparison.Ordinal) && line.Contains("Play", StringComparison.Ordinal));
+
+            var click = new UiInputSnapshot(new Point(10, 10), true);
+            list.Update(click, over);
+            Assert.Contains(lines, line => line.Contains("click", StringComparison.Ordinal) && line.Contains("Play", StringComparison.Ordinal));
+        } finally {
+            UiNavTrace.Sink = null;
+            UiNavTrace.Reset();
+        }
     }
 
     [Fact]

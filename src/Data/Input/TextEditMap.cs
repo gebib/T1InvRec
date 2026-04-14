@@ -6,6 +6,17 @@ namespace T1InvRec.Data.Input;
 public static class TextEditMap {
     public static IReadOnlyList<TextEditBinding> Bindings { get; } = Create();
 
+    public static bool Mutates(TextEditAction action) {
+        return action is TextEditAction.Backspace
+            or TextEditAction.Delete
+            or TextEditAction.DeleteWordBack
+            or TextEditAction.DeleteWordForward
+            or TextEditAction.Paste
+            or TextEditAction.Cut
+            or TextEditAction.Undo
+            or TextEditAction.Redo;
+    }
+
     public static bool Repeats(TextEditAction action) {
         return action is TextEditAction.MoveLeft
             or TextEditAction.MoveRight

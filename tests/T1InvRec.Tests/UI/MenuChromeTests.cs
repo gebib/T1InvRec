@@ -1,6 +1,7 @@
 using System.Text.Json;
 using T1InvRec.Tests;
 using T1InvRec.UI.Core;
+using T1InvRec.UI.Menus;
 using T1InvRec.UI.Widgets;
 
 namespace T1InvRec.Tests.UI;
@@ -24,6 +25,12 @@ public sealed class MenuChromeTests {
     }
 
     [Fact]
+    public void FriendsButton_IsLeftOfGlobe() {
+        Assert.True(MenuChrome.FriendsBounds.X < MenuChrome.GlobeBounds.X);
+        Assert.True(MenuChrome.FriendsBounds.Right <= MenuChrome.GlobeBounds.X);
+    }
+
+    [Fact]
     public void BrandLockup_IsNotALocalizationKey() {
         Assert.Equal("T1INVREC", UiBrand.Wordmark);
         Assert.Equal("T1INVREC", UiBrand.Tagline);
@@ -31,9 +38,18 @@ public sealed class MenuChromeTests {
     }
 
     [Fact]
-    public void ControlsTab_ShipsFunctionalMouseArt() {
-        var path = Path.Combine(TestPaths.ContentRoot, "UI", "Menus", "GenericMouse.png");
-        Assert.True(File.Exists(path), path);
-        Assert.True(new FileInfo(path).Length > 1000);
+    public void SuperweaponIcons_AreShipped() {
+        foreach (var name in new[] {
+            "AntimatterAnnihilator.png",
+            "TempestGenerator.png",
+            "TsarDevastator.png",
+            "SwarmProtocol.png",
+            "GravityInverter.png",
+            "EventHorizonWeapon.png"
+        }) {
+            var path = Path.Combine(TestPaths.ContentRoot, "UI", "Superweapons", name);
+            Assert.True(File.Exists(path), path);
+            Assert.True(new FileInfo(path).Length > 1000);
+        }
     }
 }

@@ -49,6 +49,20 @@ public sealed class UiContent : IDisposable {
             }
         }
 
+        var superweapons = Path.Combine(root, "UI", "Superweapons");
+        if (Directory.Exists(superweapons)) {
+            foreach (var file in Directory.EnumerateFiles(superweapons, "*.png")) {
+                TryLoad(device, superweapons, Path.GetFileNameWithoutExtension(file));
+            }
+        }
+
+        var icons = Path.Combine(root, "UI", "Icons");
+        if (Directory.Exists(icons)) {
+            foreach (var file in Directory.EnumerateFiles(icons, "*.png")) {
+                TryLoad(device, icons, Path.GetFileNameWithoutExtension(file));
+            }
+        }
+
         var steam = Path.Combine(root, "UI", "Steam");
         TryLoad(device, steam, "default_avatar");
 
@@ -97,6 +111,10 @@ public sealed class UiContent : IDisposable {
         return texture;
     }
 
+    public Texture2D? Superweapon(string stem) {
+        return string.IsNullOrWhiteSpace(stem) ? null : TryGet(stem, out var texture) ? texture : null;
+    }
+
     public bool TryGet(string name, out Texture2D texture) {
         return _textures.TryGetValue(name, out texture!);
     }
@@ -107,7 +125,7 @@ public sealed class UiContent : IDisposable {
             return;
         }
 
-        _textures[stem] = Texture2D.FromFile(device, path);
+        _textures[stem] = UiMippedTexture.FromFile(device, path);
     }
 
     public void Dispose() {

@@ -81,6 +81,21 @@ public static class MenuLayoutStore {
         }
 
         EnsureSpaceConfirm(layout);
+        EnsureEditCellInsert(layout);
+    }
+
+    public static void EnsureEditCellInsert(MenuKeyLayout layout) {
+        foreach (var binding in layout.Bindings) {
+            if (binding.Action == MenuAction.EditCell
+                && string.Equals(binding.Key, "Insert", StringComparison.OrdinalIgnoreCase)
+                && !binding.Ctrl
+                && !binding.Shift
+                && !binding.Alt) {
+                return;
+            }
+        }
+
+        layout.Bindings.Add(new MenuBinding { Action = MenuAction.EditCell, Key = "Insert" });
     }
 
     private static string WriteTarget(string? hint) {

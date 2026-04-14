@@ -27,6 +27,21 @@ public readonly record struct LetterboxFit(
             OffsetX + (int)Math.Round(designX * Scale),
             OffsetY + (int)Math.Round(designY * Scale));
     }
+
+    /// <summary>
+    ///     Client area in design units. Wider/taller windows extend past 0..1920×1080 into the letterbox.
+    /// </summary>
+    public (int X, int Y, int Width, int Height) DesignWorkArea() {
+        if (Scale <= 0f) {
+            return (0, 0, DesignWidth, DesignHeight);
+        }
+
+        return (
+            (int)Math.Floor(-OffsetX / (double)Scale),
+            (int)Math.Floor(-OffsetY / (double)Scale),
+            (int)Math.Ceiling(ViewWidth / (double)Scale),
+            (int)Math.Ceiling(ViewHeight / (double)Scale));
+    }
 }
 
 /// <summary>

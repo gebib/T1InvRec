@@ -22,17 +22,11 @@ public sealed class CustomMatchHubScreen : UiScreen {
     private IReadOnlyList<MenuLobbyRow> _lobbies = [];
     private IReadOnlyList<MenuCommanderRow> _commanders = [];
     private IReadOnlyList<MenuChatLine> _chatLines = [];
-    private readonly List<int?> _tabs = [null];
-    private readonly Stack<int?> _closedTabs = new();
     private readonly UiFocusList _focus = new();
     private readonly UiHotspot[] _lobbySpots = Enumerable.Range(0, 24).Select(_ => new UiHotspot()).ToArray();
     private readonly UiHotspot[] _commanderSpots = Enumerable.Range(0, 20).Select(_ => new UiHotspot()).ToArray();
-    private readonly UiHotspot[] _tabSpots = Enumerable.Range(0, 8).Select(_ => new UiHotspot()).ToArray();
-    private readonly UiHotspot[] _menuSpots = [new(), new(), new(), new()];
-    private int _tab;
     private int _selectedLobby;
     private int _selectedCommander = -1;
-    private int _menuCommander = -1;
     private bool _wired;
     private float _poll;
     private int _filterIndex = -1;
@@ -94,57 +88,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
                 };
             }
 
-            for (var i = 0; i < _tabSpots.Length; i++) {
-                var tab = i;
-                _tabSpots[i].Clicked += () => {
-                    if (tab >= _tabs.Count) {
-                        return;
-                    }
-
-                    _tab = tab;
-                    _ = LoadChatAsync();
-                };
-            }
-
-            _menuSpots[0].Clicked += () => {
-                if (_menuCommander < 0 || _menuCommander >= _commanders.Count) {
-                    return;
-                }
-
-                OpenChat(_commanders[_menuCommander].AccountId);
-                _menuCommander = -1;
-            };
-            _menuSpots[1].Clicked += () => {
-                if (_menuCommander < 0 || _menuCommander >= _commanders.Count) {
-                    return;
-                }
-
-                var target = _commanders[_menuCommander];
-                _ = _host.Studio?.SetFriendAsync(target.AccountId, !target.Friend);
-                _menuCommander = -1;
-                _ = LoadAsync();
-            };
-            _menuSpots[2].Clicked += () => {
-                if (_menuCommander < 0 || _menuCommander >= _commanders.Count) {
-                    return;
-                }
-
-                var target = _commanders[_menuCommander];
-                _ = _host.Studio?.SetFavoriteAsync(target.AccountId, !target.Favorite);
-                _menuCommander = -1;
-                _ = LoadAsync();
-            };
-            _menuSpots[3].Clicked += () => {
-                if (_menuCommander < 0 || _menuCommander >= _commanders.Count) {
-                    return;
-                }
-
-                var target = _commanders[_menuCommander];
-                _ = _host.Studio?.SetBlockAsync(target.AccountId, !target.Blocked);
-                _menuCommander = -1;
-                _ = LoadAsync();
-            };
-
+            _host.Social.Changed += () => _ = LoadAsync();
             _wired = true;
         }
 
@@ -155,6 +99,10 @@ public sealed class CustomMatchHubScreen : UiScreen {
         }
 
         _ = LoadAsync();
+    }
+
+    public override bool TryEscape() {
+        return _focus.TryLeaveScope();
     }
 
     public override void OnExit() {
@@ -172,32 +120,50 @@ public sealed class CustomMatchHubScreen : UiScreen {
         _filter.Label = "";
         UiFit.Apply(context, _create, _refresh, _join, _spectate, _quick, _ranked, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        var cycled = HandleChatTabChords(input, previousInput);
-        if (!cycled && _menuCommander >= 0 && _menuCommander < _commanders.Count) {
-            for (var i = 0; i < _menuSpots.Length; i++) {
-                _menuSpots[i].Bounds = MenuItem(i);
-                _menuSpots[i].Visible = true;
-            }
-
-            _focus.Set(_menuSpots);
-            _focus.Update(input, previousInput);
-            if (_menuCommander >= 0 && input.PrimaryPressed(previousInput) && !MenuPanel().Contains(input.DesignPosition)) {
-                _menuCommander = -1;
-            }
-
-            _poll += 1f / 60f;
-            if (_poll > 0.75f) {
-                _poll = 0;
-                _ = LoadAsync();
-            }
-
-            return;
+        for (var i = 0; i < _commanders.Count; i++) {
+            var row = CommanderRow(i);
+            var mark = _commanders[i].Online ? "● " : "○ ";
+            _host.Social.AddNickInText(
+                context,
+                new Vector2(row.X + 8, row.Y + 4),
+                mark + _commanders[i].Name,
+                _commanders[i].Name,
+                UiType.Caption,
+                22,
+                _commanders[i].AccountId,
+                _commanders[i].Online);
         }
+
+        for (var i = 0; i < _lobbies.Count; i++) {
+            var lobby = _lobbies[i];
+            var row = LobbyRow(i);
+            var line = $"{lobby.Name}  {lobby.MapId}  {lobby.Players}/{lobby.MaxPlayers}  {lobby.Host}";
+            _host.Social.AddNickInText(context, new Vector2(row.X + 8, row.Y + 4), line, lobby.Host, UiType.Caption, 22);
+        }
+
+        if (_selectedLobby >= 0 && _selectedLobby < _lobbies.Count) {
+            _host.Social.AddNickInText(
+                context,
+                new Vector2(1292, 704),
+                _lobbies[_selectedLobby].Host,
+                _lobbies[_selectedLobby].Host,
+                UiType.Caption,
+                22);
+        }
+
+        var chatShown = _chatLines.Take(18).ToList();
+        _log.BindChat(
+            chatShown.Select(line => line.FromName + ": " + line.Text).ToList(),
+            new Vector2(1280, 180),
+            18,
+            UiType.Caption);
+        _host.Social.AddChatNicks(context, _log, chatShown);
 
         var targets = new List<IUiFocusTarget> { _filter, _create, _refresh, _join, _spectate, _quick, _ranked, _back, _chat };
         for (var i = 0; i < _commanderSpots.Length; i++) {
             _commanderSpots[i].Bounds = CommanderRow(i);
             _commanderSpots[i].WheelScope = _commanderSpots;
+            _commanderSpots[i].GroupBounds = new Rectangle(32, 100, 440, 850);
             _commanderSpots[i].Visible = i < _commanders.Count;
             if (_commanderSpots[i].Visible) {
                 targets.Add(_commanderSpots[i]);
@@ -207,39 +173,25 @@ public sealed class CustomMatchHubScreen : UiScreen {
         for (var i = 0; i < _lobbySpots.Length; i++) {
             _lobbySpots[i].Bounds = LobbyRow(i);
             _lobbySpots[i].WheelScope = _lobbySpots;
+            _lobbySpots[i].GroupBounds = new Rectangle(488, 170, 760, 780);
             _lobbySpots[i].Visible = i < _lobbies.Count;
             if (_lobbySpots[i].Visible) {
                 targets.Add(_lobbySpots[i]);
             }
         }
 
-        for (var i = 0; i < _tabSpots.Length; i++) {
-            _tabSpots[i].Bounds = ChatTab(i);
-            _tabSpots[i].Visible = i < _tabs.Count;
-            if (_tabSpots[i].Visible) {
-                targets.Add(_tabSpots[i]);
-            }
-        }
-
+        _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
         _focus.Update(input, previousInput);
-        if (cycled) {
-            _host.ClearFocus();
-            _focus.Focus(_tabSpots[Math.Clamp(_tab, 0, _tabs.Count - 1)]);
-        }
         _filter.Update(context, input, previousInput);
-        _log.BindChat(
-            _chatLines.Take(18).Select(line => line.FromName + ": " + line.Text).ToList(),
-            new Vector2(1280, 180),
-            18,
-            UiType.Caption);
         _log.Update(context, input, previousInput);
+        _host.Social.UpdateNicks(context, input, previousInput);
         _chat.DeferClipboardChords = _log.Hovered || _log.HasSelection || _log.Doc.Armed;
         _chat.Update(context, input, previousInput);
         if (_chat.Hovered && input.PrimaryPressed(previousInput)) {
             _log.Doc.ClearSelection();
         }
-        if (ReferenceEquals(_focus.Current, _chat)) {
+        if (_chat.Editing) {
             _host.Focus(_chat);
         } else if (ReferenceEquals(_host.FocusedField, _chat)) {
             _host.ClearFocus();
@@ -248,12 +200,6 @@ public sealed class CustomMatchHubScreen : UiScreen {
         if (_filterIndex != _filter.Index) {
             _filterIndex = _filter.Index;
             _ = LoadAsync();
-        }
-
-        for (var i = 0; i < _commanders.Count; i++) {
-            if (CommanderRow(i).Contains(input.DesignPosition) && input.SecondaryPressed(previousInput)) {
-                _menuCommander = i;
-            }
         }
 
         for (var i = 0; i < _lobbies.Count; i++) {
@@ -268,15 +214,6 @@ public sealed class CustomMatchHubScreen : UiScreen {
             _ = LoadAsync();
         } else if (input.NewPressed(previousInput)) {
             _ = CreateAsync();
-        }
-
-        for (var i = 0; i < _tabs.Count; i++) {
-            var tab = ChatTab(i);
-            var close = new Rectangle(tab.Right - 18, tab.Y + 6, 14, 14);
-            if (i > 0 && close.Contains(input.DesignPosition) && input.PrimaryPressed(previousInput)) {
-                CloseTabAt(i);
-                break;
-            }
         }
 
         _poll += 1f / 60f;
@@ -301,58 +238,31 @@ public sealed class CustomMatchHubScreen : UiScreen {
         _filter.Draw(context);
         for (var i = 0; i < _commanders.Count; i++) {
             var row = CommanderRow(i);
-            var color = _commanderSpots[i].Focused ? UiTheme.CyanSoft : (_commanders[i].Online ? UiTheme.Text : UiTheme.TextMuted);
+            var focused = _commanderSpots[i].Focused;
+            var hovered = context.PointerLive && row.Contains(context.Pointer);
+            UiDraw.TableRow(context, row, focused, hovered && !focused);
+            var color = _commanders[i].Online ? UiTheme.Text : UiTheme.TextMuted;
             var mark = _commanders[i].Online ? "● " : "○ ";
-            UiDraw.Text(context, mark + _commanders[i].Name, new Vector2(row.X, row.Y), color, UiType.Caption);
-        }
-
-        if (_menuCommander >= 0 && _menuCommander < _commanders.Count) {
-            var target = _commanders[_menuCommander];
-            var labels = new[] {
-                _host.T("ui.mp.chat"),
-                target.Friend ? _host.T("ui.mp.unfriend") : _host.T("ui.mp.friend"),
-                target.Favorite ? _host.T("ui.mp.unfavorite") : _host.T("ui.mp.favorite"),
-                target.Blocked ? _host.T("ui.mp.unblock") : _host.T("ui.mp.block")
-            };
-            UiDraw.Panel(context, MenuPanel(), UiTheme.PanelSolid, UiTheme.Orange);
-            for (var i = 0; i < labels.Length; i++) {
-                var row = MenuItem(i);
-                var on = _menuSpots[i].Focused;
-                if (on) {
-                    UiDraw.OrangeEdge(context, row);
-                }
-
-                var color = i == 3 && !target.Blocked ? UiTheme.Red : on ? UiTheme.CyanSoft : UiTheme.Text;
-                UiDraw.Text(context, labels[i], new Vector2(row.X + 14, row.Y + 6), color, UiType.Caption);
-            }
+            UiDraw.Text(context, mark + _commanders[i].Name, new Vector2(row.X + 8, row.Y + 4), color, UiType.Caption);
         }
 
         UiDraw.Panel(context, new Rectangle(488, 170, 760, 780), UiTheme.PanelSolid, UiTheme.Border);
-        UiDraw.Text(context, _host.T("ui.custom.columns"), new Vector2(504, 184), UiTheme.Orange, UiType.Caption);
+        UiDraw.Text(context, _host.T("ui.custom.columns"), new Vector2(504, 184), UiTheme.TextAmber, UiType.Caption);
         if (_lobbies.Count == 0) {
             UiDraw.Text(context, _host.T("ui.custom.empty"), new Vector2(504, 220), UiTheme.TextMuted, UiType.Small);
         }
 
         for (var i = 0; i < _lobbies.Count; i++) {
+            var row = LobbyRow(i);
             var lobby = _lobbies[i];
-            var color = _lobbySpots[i].Focused ? UiTheme.CyanSoft : UiTheme.Text;
-            UiDraw.Text(context, $"{lobby.Name}  {lobby.MapId}  {lobby.Players}/{lobby.MaxPlayers}  {lobby.Host}", new Vector2(504, 220 + i * 28), color, UiType.Caption);
+            var focused = _lobbySpots[i].Focused;
+            var hovered = context.PointerLive && row.Contains(context.Pointer);
+            UiDraw.TableRow(context, row, focused, hovered && !focused);
+            UiDraw.Text(context, $"{lobby.Name}  {lobby.MapId}  {lobby.Players}/{lobby.MaxPlayers}  {lobby.Host}", new Vector2(row.X + 8, row.Y + 4), focused ? UiTheme.Text : UiTheme.TextMuted, UiType.Caption);
         }
 
         UiDraw.Panel(context, new Rectangle(1264, 100, 620, 850), UiTheme.PanelSolid, UiTheme.Border);
-        for (var i = 0; i < _tabs.Count; i++) {
-            var tab = ChatTab(i);
-            UiDraw.Fill(context, tab, i == _tab ? UiTheme.BgRaised : UiTheme.PanelSolid);
-            if (i == _tab || _tabSpots[i].Focused) {
-                UiDraw.OrangeEdge(context, tab);
-            } else {
-                UiDraw.Border(context, tab, UiTheme.Border);
-            }
-
-            var label = _tabs[i] is null ? _host.T("ui.mp.chat_all") : PeerName(_tabs[i]!.Value);
-            UiDraw.Text(context, label, new Vector2(tab.X + 8, tab.Y + 8), UiTheme.Text, UiType.Caption);
-        }
-
+        UiDraw.Text(context, _host.T("ui.mp.chat_all"), new Vector2(1280, 112), UiTheme.Orange, UiType.Body);
         _log.DrawLines(context, UiTheme.CyanSoft);
 
         var mini = new Rectangle(1280, 620, 580, 260);
@@ -372,6 +282,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
         _spectate.Draw(context);
         _quick.Draw(context);
         _ranked.Draw(context);
+        _focus.DrawComponentChrome(context);
         _back.Draw(context);
         MenuChrome.Draw(context, _host, _host.T("ui.custom.title"), "");
     }
@@ -390,6 +301,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
             _ => "all"
         };
         _commanders = await _host.Studio.FetchCommandersAsync(filter);
+        _host.Social.Session.Apply(_commanders, _host.Studio.AccountId);
         _lobbies = await _host.Studio.FetchLobbiesAsync();
         await LoadChatAsync();
     }
@@ -399,8 +311,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
             return;
         }
 
-        var peer = _tabs[Math.Clamp(_tab, 0, _tabs.Count - 1)];
-        _chatLines = await _host.Studio.FetchChatAsync(peer);
+        _chatLines = await _host.Studio.FetchChatAsync(null);
     }
 
     private async Task SendChatAsync(string text) {
@@ -412,8 +323,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
             return;
         }
 
-        var peer = _tabs[Math.Clamp(_tab, 0, _tabs.Count - 1)];
-        await _host.Studio!.SendChatAsync(peer, text.Trim());
+        await _host.Studio!.SendChatAsync(null, text.Trim());
         _chat.Text = "";
         await LoadChatAsync();
     }
@@ -449,89 +359,11 @@ public sealed class CustomMatchHubScreen : UiScreen {
         }
     }
 
-    private bool HandleChatTabChords(UiInputSnapshot input, UiInputSnapshot previous) {
-        if (input.CloseTabPressed(previous)) {
-            _menuCommander = -1;
-            CloseCurrentTab();
-            return true;
-        }
-
-        if (input.ReopenTabPressed(previous)) {
-            _menuCommander = -1;
-            ReopenClosedTab();
-            return true;
-        }
-
-        if (!UiPageTabs.TryCycle(ref _tab, _tabs.Count, input, previous)) {
-            return false;
-        }
-
-        _menuCommander = -1;
-        _ = LoadChatAsync();
-        return true;
-    }
-
-    private void OpenChat(int accountId) {
-        if (!_tabs.Contains(accountId)) {
-            _tabs.Add(accountId);
-        }
-
-        _tab = _tabs.IndexOf(accountId);
-        _ = LoadChatAsync();
-    }
-
-    private void CloseCurrentTab() {
-        CloseTabAt(_tab);
-    }
-
-    private void CloseTabAt(int index) {
-        if (index <= 0 || index >= _tabs.Count) {
-            return;
-        }
-
-        _closedTabs.Push(_tabs[index]);
-        _tabs.RemoveAt(index);
-        _tab = Math.Clamp(_tab > index ? _tab - 1 : _tab, 0, _tabs.Count - 1);
-        _ = LoadChatAsync();
-    }
-
-    private void ReopenClosedTab() {
-        if (_closedTabs.Count == 0) {
-            return;
-        }
-
-        var id = _closedTabs.Pop();
-        if (id is null || _tabs.Contains(id)) {
-            return;
-        }
-
-        _tabs.Add(id);
-        _tab = _tabs.Count - 1;
-        _ = LoadChatAsync();
-    }
-
-    private string PeerName(int id) {
-        return _commanders.FirstOrDefault(c => c.AccountId == id)?.Name ?? id.ToString();
-    }
-
-    private Rectangle MenuPanel() {
-        return new Rectangle(210, 196 + _menuCommander * 32, 170, 112);
-    }
-
-    private Rectangle MenuItem(int index) {
-        var panel = MenuPanel();
-        return new Rectangle(panel.X, panel.Y + index * 28, panel.Width, 26);
-    }
-
     private static Rectangle CommanderRow(int index) {
         return new Rectangle(48, 170 + index * 32, 400, 28);
     }
 
     private static Rectangle LobbyRow(int index) {
         return new Rectangle(500, 216 + index * 28, 720, 26);
-    }
-
-    private static Rectangle ChatTab(int index) {
-        return new Rectangle(1276 + index * 120, 112, 112, 32);
     }
 }

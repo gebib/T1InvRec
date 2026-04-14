@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using T1InvRec.Data.Layout;
 using T1InvRec.Data.Loading;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.HUD;
@@ -49,7 +50,7 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         _context.MenuTime = Host.Time;
         _context.MenuContent = Content;
         _context.MenuKeys = Host.MenuKeys;
-        _context.Typing = Host.FocusedField is { Focused: true };
+        _context.Typing = Host.FocusedField is { Editing: true };
         _context.InvertScrollVertical = Host.Prefs.InvertScrollVertical;
         _context.InvertScrollHorizontal = Host.Prefs.InvertScrollHorizontal;
         Screens.Update(_context);
@@ -84,7 +85,7 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         Host.Tick(gameTime);
         _context.MenuContent = Content;
         _context.MenuKeys = Host.MenuKeys;
-        _context.Typing = Host.FocusedField is { Focused: true };
+        _context.Typing = Host.FocusedField is { Editing: true };
         _context.InvertScrollVertical = Host.Prefs.InvertScrollVertical;
         _context.InvertScrollHorizontal = Host.Prefs.InvertScrollHorizontal;
         var input = _context.CaptureInput();
@@ -134,6 +135,20 @@ public sealed class UiRuntimeBootstrap : IDisposable {
 
     public Point DesignPointer() {
         return _context?.ReadDesignPointer() ?? default;
+    }
+
+    /// <summary>
+    ///     Client area in 1920×1080 design units. Wider windows extend past the centered plate.
+    /// </summary>
+    public Rectangle DesignWorkArea() {
+        if (_context is null) {
+            return new Rectangle(0, 0, UiContext.DesignWidth, UiContext.DesignHeight);
+        }
+
+        var viewport = _context.GraphicsDevice.Viewport;
+        var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
+        var (x, y, width, height) = fit.DesignWorkArea();
+        return new Rectangle(x, y, width, height);
     }
 
     public void UpdateInGameChat(InGameChatController chat, GameTime gameTime) {

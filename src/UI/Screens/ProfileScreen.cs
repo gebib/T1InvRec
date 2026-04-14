@@ -85,41 +85,64 @@ public sealed class ProfileScreen : UiScreen {
         _kick.Disabled = !mine || _memberRows.Count == 0;
         UiFit.Apply(context, _createClan, _joinClan, _deleteClan, _accept, _kick, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        _focus.Set(_host, _nick, _clanName, _createClan, _clans, _joinClan, _deleteClan, _requests, _accept, _members, _kick, _back);
-        _focus.Update(input, previousInput);
-        if (_focus.Current is UiTextField field && (ReferenceEquals(field, _nick) || ReferenceEquals(field, _clanName))) {
-            _host.Focus(field);
-            _nickEditing = ReferenceEquals(field, _nick) || _nickEditing;
-        } else if (ReferenceEquals(_host.FocusedField, _nick) || ReferenceEquals(_host.FocusedField, _clanName)) {
-            _host.ClearFocus();
+        _requests.Layout(context);
+        _members.Layout(context);
+        if (_requestRows.Count > 0) {
+            var request = _requestRows[Math.Clamp(_requests.Index, 0, _requestRows.Count - 1)];
+            AddCycleNick(context, _requests, request.FromName, request.FromId);
         }
 
-        if (!_nickEditing) {
+        if (_memberRows.Count > 0) {
+            var person = _memberRows[Math.Clamp(_members.Index, 0, _memberRows.Count - 1)];
+            AddCycleNick(context, _members, person.Name, person.AccountId);
+        }
+
+        var targets = new List<IUiFocusTarget> {
+            _nick, _clanName, _createClan, _clans, _joinClan, _deleteClan, _requests, _accept, _members, _kick, _back
+        };
+        _host.Social.AppendNicks(targets);
+        _focus.Set(_host, [.. targets]);
+        _focus.Update(input, previousInput);
+        if (!_nick.Focused && !_nick.Editing) {
             var nameHit = new Rectangle(80, 160, 520, 44);
             if (nameHit.Contains(input.DesignPosition) && input.PrimaryPressed(previousInput)) {
-                _nickEditing = true;
-                _host.Focus(_nick);
+                _focus.Focus(_nick);
             }
         }
 
-        if (_nickEditing) {
-            _nick.Update(context, input, previousInput);
-        }
-
+        _nick.Update(context, input, previousInput);
         _clanName.Update(context, input, previousInput);
-        if (_clanName.Hovered && input.PrimaryPressed(previousInput)) {
+        _nickEditing = _nick.Focused || _nick.Editing;
+        if (_nick.Editing) {
+            _host.Focus(_nick);
+        } else if (_clanName.Editing) {
             _host.Focus(_clanName);
+        } else if (ReferenceEquals(_host.FocusedField, _nick) || ReferenceEquals(_host.FocusedField, _clanName)) {
+            _host.ClearFocus();
         }
 
         _clans.Update(context, input, previousInput);
         _requests.Update(context, input, previousInput);
         _members.Update(context, input, previousInput);
+        _host.Social.UpdateNicks(context, input, previousInput);
         _createClan.Update(context, input, previousInput);
         _deleteClan.Update(context, input, previousInput);
         _joinClan.Update(context, input, previousInput);
         _accept.Update(context, input, previousInput);
         _kick.Update(context, input, previousInput);
         _back.Update(context, input, previousInput);
+    }
+
+    private void AddCycleNick(UiContext context, UiCycleField field, string name, int accountId) {
+        var box = field.ValueRect();
+        if (string.IsNullOrWhiteSpace(name) || box.Width <= 0) {
+            return;
+        }
+
+        var size = UiDraw.Measure(context, name, UiType.Small);
+        var x = box.X + (int)((box.Width - size.X) * 0.5f);
+        var y = box.Y + (int)((box.Height - size.Y) * 0.5f);
+        _host.Social.AddNick(new Rectangle(x, y, Math.Max(10, (int)size.X), Math.Max(14, (int)size.Y)), name, accountId);
     }
 
     public override void Draw(UiContext context) {

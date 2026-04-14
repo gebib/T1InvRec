@@ -1,6 +1,6 @@
 {
   "id": "acf_m02_the_watchers",
-  "displayNameKey": "map.acf_m02.name",
+  "displayName": "The Watchers",
   "width": 128,
   "height": 128,
   "biome": "ocean_fog",

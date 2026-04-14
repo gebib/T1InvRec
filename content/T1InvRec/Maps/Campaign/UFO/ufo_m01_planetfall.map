@@ -1,6 +1,6 @@
 {
   "id": "ufo_m01_planetfall",
-  "displayNameKey": "map.ufo_m01.name",
+  "displayName": "Planetfall",
   "width": 128,
   "height": 128,
   "biome": "volcanic_summit",

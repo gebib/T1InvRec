@@ -36,6 +36,7 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
     public bool Disabled { get; set; }
     public bool Focused { get; set; }
     public bool UseAtlas { get; set; } = true;
+    public bool DrawFrame { get; set; } = true;
     public bool GlowOnHover { get; set; }
     public bool ActivateOnConfirm { get; set; } = true;
     public UiButtonStyle Style { get; set; } = UiButtonStyle.Menu;
@@ -78,6 +79,14 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
 
         var hot = _hover || Focused;
         var state = UiControlTint.Resolve(Locked, Disabled, _pressed, _hover, Focused);
+        if (!DrawFrame) {
+            if (!string.IsNullOrEmpty(Text)) {
+                UiDraw.TextCentered(context, Text, Bounds, hot ? UiTheme.CyanSoft : UiTheme.Text, Style == UiButtonStyle.Compact ? UiType.Body : UiType.Label);
+            }
+
+            return;
+        }
+
         var native = UseAtlas
             && context.MenuContent?.Buttons is { Texture: not null } atlas
             && atlas.TryGet("normal", out var frame)

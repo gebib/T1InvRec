@@ -5,7 +5,12 @@ namespace T1InvRec.Data.Definitions;
 /// </summary>
 public sealed class MapDef {
     public string Id { get; set; } = "";
+    /// <summary>
+    ///     Authoritative map name from the map file. Maps (shipped or user-made) are not localized.
+    /// </summary>
+    public string DisplayName { get; set; } = "";
     public string DisplayNameKey { get; set; } = "";
+    public string ShownName => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
     public int Width { get; set; }
     public int Height { get; set; }
     public string Biome { get; set; } = "";

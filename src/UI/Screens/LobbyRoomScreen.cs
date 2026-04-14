@@ -70,26 +70,53 @@ public sealed class LobbyRoomScreen : UiScreen {
         _start.Hint = canStart ? "" : _host.T("ui.skirmish.rule.min_teams");
         UiFit.Apply(context, _ready, _start, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        _focus.Set(_host, _map, _ready, _start, _back, _chat);
+        var chatShown = _messages.Take(22).ToList();
+        _log.BindChat(
+            chatShown.Select(line => line.FromName + ": " + line.Text).ToList(),
+            new Vector2(1280, 160),
+            22,
+            UiType.Caption);
+        _host.Social.AddChatNicks(context, _log, chatShown);
+        if (_lobby is not null) {
+            var slots = Math.Min(_lobby.Slots.Count, Math.Max(2, _lobby.MaxPlayers));
+            for (var i = 0; i < slots; i++) {
+                var slot = _lobby.Slots[i];
+                if (slot.Empty || string.IsNullOrWhiteSpace(slot.Nickname)) {
+                    continue;
+                }
+
+                var row = new Rectangle(48, 250 + i * 40, 1160, 36);
+                var label = $"{slot.Nickname}  {slot.Faction}  {(slot.Ready ? _host.T("ui.common.ready") : "")}";
+                _host.Social.AddNickInText(
+                    context,
+                    new Vector2(row.X + 12, row.Y + 8),
+                    label,
+                    slot.Nickname,
+                    UiType.Caption,
+                    20,
+                    slot.AccountId,
+                    online: true);
+            }
+        }
+
+        var targets = new List<IUiFocusTarget> { _map, _ready, _start, _back, _chat };
+        _host.Social.AppendNicks(targets);
+        _focus.Set(_host, [.. targets]);
         _focus.Update(input, previousInput);
-        if (ReferenceEquals(_focus.Current, _chat)) {
+
+        _map.Update(context, input, previousInput);
+        _log.Update(context, input, previousInput);
+        _host.Social.UpdateNicks(context, input, previousInput);
+        _chat.DeferClipboardChords = _log.Hovered || _log.HasSelection || _log.Doc.Armed;
+        _chat.Update(context, input, previousInput);
+        if (_chat.Editing) {
             _host.Focus(_chat);
         } else if (ReferenceEquals(_host.FocusedField, _chat)) {
             _host.ClearFocus();
         }
 
-        _map.Update(context, input, previousInput);
-        _log.BindChat(
-            _messages.Take(22).Select(line => line.FromName + ": " + line.Text).ToList(),
-            new Vector2(1280, 160),
-            22,
-            UiType.Caption);
-        _log.Update(context, input, previousInput);
-        _chat.DeferClipboardChords = _log.Hovered || _log.HasSelection || _log.Doc.Armed;
-        _chat.Update(context, input, previousInput);
         if (_chat.Hovered && input.PrimaryPressed(previousInput)) {
             _log.Doc.ClearSelection();
-            _host.Focus(_chat);
         } else if (input.PrimaryPressed(previousInput) && !_chat.Bounds.Contains(input.DesignPosition) && !_log.Bounds.Contains(input.DesignPosition)) {
             if (ReferenceEquals(_host.FocusedField, _chat)) {
                 _host.ClearFocus();
@@ -117,8 +144,11 @@ public sealed class LobbyRoomScreen : UiScreen {
             for (var i = 0; i < slots; i++) {
                 var slot = _lobby.Slots[i];
                 var row = new Rectangle(48, 250 + i * 40, 1160, 36);
-                UiDraw.Fill(context, row, UiTheme.BgRaised);
-                UiDraw.Border(context, row, slot.Ready ? UiTheme.Green : UiTheme.Border);
+                var hovered = context.PointerLive && row.Contains(context.Pointer);
+                UiDraw.TableRow(context, row, !slot.Empty && slot.Ready, hovered);
+                if (slot.Ready) {
+                    UiDraw.Border(context, row, UiTheme.Green);
+                }
                 var label = slot.Empty
                     ? _host.T("ui.skirmish.slot_open")
                     : $"{slot.Nickname}  {slot.Faction}  {(slot.Ready ? _host.T("ui.common.ready") : "")}";

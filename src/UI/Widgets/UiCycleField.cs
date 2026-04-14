@@ -37,6 +37,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     public bool CaptureHorizontalArrows => false;
     public bool CapturePointerWheel => CanFocus;
     public object WheelScope { get; set; }
+    public Rectangle GroupBounds { get; set; }
 
     public UiCycleField() {
         WheelScope = this;
@@ -57,10 +58,14 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
         SkipUnavailable(1);
     }
 
-    public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
+    public void Layout(UiContext context) {
         if (context is not null) {
             LayoutValue(context);
         }
+    }
+
+    public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
+        Layout(context);
 
         if (ReferenceEquals(Open, this)) {
             Hovered = input.PointerOver(ValueRect());
@@ -79,11 +84,11 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             return;
         }
 
-        if (Hovered && input.PrimaryPressed(previousInput)) {
+        if (Hovered && input.PrimaryPressed(previousInput) && !UiFocusList.ActivatedThisFrame) {
             OpenList();
         }
 
-        if (Focused && input.ActivatePressed(previousInput)) {
+        if (Focused && input.ActivatePressed(previousInput) && !UiFocusList.ScopeArmedThisFrame) {
             OpenList();
         }
     }
@@ -103,7 +108,19 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
         var moved = !_pointerPrimed || UiNav.PointerMoved(input, previous);
         _lastPointer = input.DesignPosition;
         _pointerPrimed = true;
-        var listDelta = UiNav.ListSteps(input, previous);
+        var overList = ListRect().Contains(input.DesignPosition);
+        var keyDelta = UiNav.ArrowVerticalSteps(input, previous);
+        if (keyDelta == 0) {
+            if (input.RightPressed(previous)) {
+                keyDelta++;
+            }
+
+            if (input.LeftPressed(previous)) {
+                keyDelta--;
+            }
+        }
+
+        var listDelta = keyDelta != 0 ? keyDelta : overList ? UiNav.WheelSteps(input) : 0;
         if (moved && UiNav.PointerSelects(input, previous)) {
             for (var i = 0; i < Options.Count; i++) {
                 if (ItemRect(i).Contains(input.DesignPosition) && OptionOk(i)) {

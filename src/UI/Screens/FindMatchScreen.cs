@@ -59,13 +59,17 @@ public sealed class FindMatchScreen : UiScreen {
         _cancel.Disabled = !_searching;
         UiFit.Apply(context, _one, _two, _cancel, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        _focus.Set(_host, _one, _two, _cancel, _back, _chat);
+        var chatShown = _chatLines.Take(22).ToList();
+        _log.BindChat(
+            chatShown.Select(line => line.FromName + ": " + line.Text).ToList(),
+            new Vector2(1280, 160),
+            22,
+            UiType.Caption);
+        _host.Social.AddChatNicks(context, _log, chatShown);
+        var targets = new List<IUiFocusTarget> { _one, _two, _cancel, _back, _chat };
+        _host.Social.AppendNicks(targets);
+        _focus.Set(_host, [.. targets]);
         _focus.Update(input, previousInput);
-        if (ReferenceEquals(_focus.Current, _chat)) {
-            _host.Focus(_chat);
-        } else if (ReferenceEquals(_host.FocusedField, _chat)) {
-            _host.ClearFocus();
-        }
 
         if (_searching) {
             _dotTimer += 1f / 60f;
@@ -79,17 +83,18 @@ public sealed class FindMatchScreen : UiScreen {
         _two.Update(context, input, previousInput);
         _cancel.Update(context, input, previousInput);
         _back.Update(context, input, previousInput);
-        _log.BindChat(
-            _chatLines.Take(22).Select(line => line.FromName + ": " + line.Text).ToList(),
-            new Vector2(1280, 160),
-            22,
-            UiType.Caption);
         _log.Update(context, input, previousInput);
+        _host.Social.UpdateNicks(context, input, previousInput);
         _chat.DeferClipboardChords = _log.Hovered || _log.HasSelection || _log.Doc.Armed;
         _chat.Update(context, input, previousInput);
+        if (_chat.Editing) {
+            _host.Focus(_chat);
+        } else if (ReferenceEquals(_host.FocusedField, _chat)) {
+            _host.ClearFocus();
+        }
+
         if (_chat.Hovered && input.PrimaryPressed(previousInput)) {
             _log.Doc.ClearSelection();
-            _host.Focus(_chat);
         }
 
         _poll += 1f / 60f;

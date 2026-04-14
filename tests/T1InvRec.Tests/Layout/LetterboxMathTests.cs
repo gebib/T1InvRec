@@ -22,6 +22,7 @@ public sealed class LetterboxMathTests {
         Assert.Equal((0, 0), fit.ScreenToDesign(320, 180));
         Assert.Equal((1920, 1080), fit.ScreenToDesign(2240, 1260));
         Assert.Equal((1280, 720), fit.DesignToScreen(960, 540));
+        Assert.Equal((-320, -180, 2560, 1440), fit.DesignWorkArea());
     }
 
     [Fact]
@@ -39,6 +40,7 @@ public sealed class LetterboxMathTests {
         Assert.Equal(1f, fit.Scale);
         Assert.Equal(320, fit.OffsetX);
         Assert.Equal(0, fit.OffsetY);
+        Assert.Equal((-320, 0, 2560, 1080), fit.DesignWorkArea());
     }
 
     [Fact]

@@ -36,9 +36,9 @@ public sealed class SkirmishScreen : UiScreen {
         _victory.Bounds = new Rectangle(80, 670, 700, 40);
         _speed.Bounds = new Rectangle(80, 720, 700, 40);
         _difficulty.Bounds = new Rectangle(80, 770, 700, 40);
-        _map.Options = _host.PlayableMaps().Select(m => _host.T(m.DisplayNameKey)).ToList();
+        _map.Options = _host.PlayableMaps().Select(m => m.ShownName).ToList();
         if (_map.Options.Count == 0) {
-            _map.Options = [_host.T("map.hilo_bay.name")];
+            _map.Options = ["Hilo Bay"];
         }
 
         var maps = _host.PlayableMaps().Select(m => m.Id).ToList();

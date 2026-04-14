@@ -1,6 +1,6 @@
 {
   "id": "naaf_m01_first_contact",
-  "displayNameKey": "map.naaf_m01.name",
+  "displayName": "First Contact",
   "width": 128,
   "height": 128,
   "biome": "jungle_volcanic",

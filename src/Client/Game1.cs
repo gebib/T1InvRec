@@ -15,6 +15,7 @@ using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
 using T1InvRec.Data.Prefs;
+using T1InvRec.Data.Replays;
 using T1InvRec.Platform.Interfaces;
 using T1InvRec.Platform.Online;
 using T1InvRec.Render;
@@ -177,7 +178,7 @@ public class Game1 : Game {
         }
 
         if (_input.Stack.TerminalOpen) {
-            _terminal.Update(gameTime, _ui.DesignPointer());
+            _terminal.Update(gameTime, _ui.DesignPointer(), _ui.DesignWorkArea());
             if (_terminal.Session.Runtime.ConsumeCloseOverlay()) {
                 if (_input.Stack.TerminalOpen) {
                     InputRouter.ToggleTerminal(_input.Stack);
@@ -382,7 +383,8 @@ public class Game1 : Game {
         host.InputLayout = _input.Layout;
         MenuLayoutStore.LoadOrCreate();
         host.MenuKeys = DefaultMenuLayout.Create();
-        host.LocalReplayIds = ListLocalReplays();
+        host.Replays = ReplayStore.Open(Path.Combine(AppContext.BaseDirectory, "replays"));
+        host.LocalReplayIds = host.Replays.List().Select(r => r.Id).ToArray();
         host.EditorRequested += OnEditorRequested;
         host.QuitRequested += Exit;
         host.MatchRequested += OnMatchRequested;
@@ -481,6 +483,14 @@ public class Game1 : Game {
                 if (_ui.Host is not null) {
                     _ui.Host.Prefs.HideServiceStatus = on;
                 }
+            },
+            ShowMenuKeys = _prefs.Prefs.ShowMenuKeys,
+            PersistShowMenuKeys = on => {
+                _prefs.Prefs.ShowMenuKeys = on;
+                _prefs.Save();
+                if (_ui.Host is not null) {
+                    _ui.Host.Prefs.ShowMenuKeys = on;
+                }
             }
         };
 
@@ -490,6 +500,7 @@ public class Game1 : Game {
         }
 
         var session = new DebugTerminalSession(DebugCommandCatalog.CreateDefault(), runtime);
+        UiNavTrace.Sink = line => session.WriteLine(line, DebugLogKind.Group);
         return new DebugTerminalOverlay(session);
     }
 
@@ -533,19 +544,6 @@ public class Game1 : Game {
         if (_ui.Host is not null) {
             _ui.Host.Flags = flags;
         }
-    }
-
-    private static IReadOnlyList<string> ListLocalReplays() {
-        var dir = Path.Combine(AppContext.BaseDirectory, "replays");
-        if (!Directory.Exists(dir)) {
-            return [];
-        }
-
-        return Directory.EnumerateFiles(dir)
-            .Select(Path.GetFileName)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Cast<string>()
-            .ToArray();
     }
 
     private void OnWindowTextInput(object? sender, TextInputEventArgs e) {

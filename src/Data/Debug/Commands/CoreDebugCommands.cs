@@ -19,6 +19,7 @@ public static class CoreDebugCommands {
         registry.Register("unlock_cam", "unlock_cam [true|false]", "Core", UnlockCampaigns, "unlock_campaigns", "unlock-campaigns");
         registry.Register("credits", "credits", "Core", Credits);
         MenuDebugCommands.Register(registry);
+        TerminalDebugCommands.Register(registry);
     }
 
     private static void Help(DebugCommandContext ctx) {

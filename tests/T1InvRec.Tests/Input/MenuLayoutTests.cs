@@ -23,6 +23,7 @@ public sealed class MenuLayoutTests {
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.ReopenTab && b.Key == "T" && b.Ctrl && b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.Refresh && b.Key == "F5");
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.EditCell && b.Key == "F2");
+        Assert.Contains(layout.Bindings, b => b.Action == MenuAction.EditCell && b.Key == "Insert" && !b.Ctrl && !b.Shift && !b.Alt);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.OpenList && b.Key == "Down" && b.Alt);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.SelectRow && b.Key == "Space" && b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.JumpStart && b.Key == "Home" && b.Ctrl);
@@ -85,7 +86,7 @@ public sealed class MenuLayoutTests {
         MenuLayoutStore.MergeDefaults(layout);
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.Confirm && b.Key == "Enter");
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.Confirm && b.Key == "Space");
-        Assert.Contains(layout.Bindings, b => b.Action == MenuAction.EditCell);
+        Assert.Contains(layout.Bindings, b => b.Action == MenuAction.EditCell && b.Key == "Insert");
         Assert.Contains(layout.Bindings, b => b.Action == MenuAction.PageDown);
     }
 

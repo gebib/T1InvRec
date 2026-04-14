@@ -13,7 +13,7 @@ public enum UiNavDir {
 ///     Picks the nearest focusable control in a compass direction (TV-style menu movement).
 /// </summary>
 public static class UiSpatialNav {
-    public static int? Nearest(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir) {
+    public static int? Nearest(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir, object? skipScope = null) {
         if (current < 0 || current >= items.Count) {
             return First(items);
         }
@@ -23,7 +23,7 @@ public static class UiSpatialNav {
         int? best = null;
         var bestScore = float.MaxValue;
         for (var i = 0; i < items.Count; i++) {
-            if (i == current || !items[i].CanFocus) {
+            if (i == current || !items[i].CanFocus || SameScope(items[i], skipScope)) {
                 continue;
             }
 
@@ -46,7 +46,7 @@ public static class UiSpatialNav {
     ///     When nothing lies further in <paramref name="dir"/>, pick the item on the opposite edge
     ///     (same column/row if possible) so selection can loop.
     /// </summary>
-    public static int? Wrap(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir) {
+    public static int? Wrap(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir, object? skipScope = null) {
         if (current < 0 || current >= items.Count) {
             return First(items);
         }
@@ -55,7 +55,7 @@ public static class UiSpatialNav {
         int? best = null;
         var bestScore = float.MaxValue;
         for (var i = 0; i < items.Count; i++) {
-            if (i == current || !items[i].CanFocus) {
+            if (i == current || !items[i].CanFocus || SameScope(items[i], skipScope)) {
                 continue;
             }
 
@@ -88,8 +88,12 @@ public static class UiSpatialNav {
         return best;
     }
 
-    public static int? NearestOrWrap(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir) {
-        return Nearest(items, current, dir) ?? Wrap(items, current, dir);
+    public static int? NearestOrWrap(IReadOnlyList<IUiFocusTarget> items, int current, UiNavDir dir, object? skipScope = null) {
+        return Nearest(items, current, dir, skipScope) ?? Wrap(items, current, dir, skipScope);
+    }
+
+    public static bool SameScope(IUiFocusTarget item, object? scope) {
+        return scope is not null && ReferenceEquals(item.WheelScope, scope);
     }
 
     public static int? First(IReadOnlyList<IUiFocusTarget> items) {

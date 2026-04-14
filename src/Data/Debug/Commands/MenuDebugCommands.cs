@@ -11,6 +11,7 @@ public static class MenuDebugCommands {
         registry.Register("mp_first", "mp_first [true|false]", "Menu", MpFirstTime, "mp_first_time", "mp-first-time");
         registry.Register("set_rank", "set_rank <name|0-11>", "Menu", SetRank, "set-rank");
         registry.Register("hide_svc", "hide_svc [true|false]", "Menu", HideServiceStatus, "hide_service_status");
+        registry.Register("show_mk", "show_mk [true|false]", "Menu", ShowMenuKeys, "show_menu_keys", "show-menu-keys");
         registry.Register("goto", "goto <screen>", "Menu", Goto);
     }
 
@@ -88,6 +89,23 @@ public static class MenuDebugCommands {
 
         ctx.Runtime.PersistHideServiceStatus?.Invoke(parsed.Value);
         ctx.Print("hide_svc: " + CoreDebugCommands.Flag(parsed.Value));
+    }
+
+    private static void ShowMenuKeys(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print("show_mk: " + CoreDebugCommands.Flag(ctx.Runtime.ShowMenuKeys));
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: show_mk [true|false]");
+            return;
+        }
+
+        ctx.Runtime.ShowMenuKeys = parsed.Value;
+        ctx.Runtime.PersistShowMenuKeys?.Invoke(parsed.Value);
+        ctx.Print("show_mk: " + CoreDebugCommands.Flag(parsed.Value));
     }
 
     private static void Goto(DebugCommandContext ctx) {

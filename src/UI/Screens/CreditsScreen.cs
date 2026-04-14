@@ -40,8 +40,8 @@ public sealed class CreditsScreen : UiScreen {
         }
 
         if (!_scrollBar.Busy
-            && ((input.PrimaryPressed(previousInput) && !_host.Globe.FocusBounds.Contains(input.DesignPosition))
-                || (input.ActivatePressed(previousInput) && !_host.Globe.Focused))) {
+            && ((input.PrimaryPressed(previousInput) && !MenuChrome.HitsHeaderButton(input.DesignPosition))
+                || (input.ActivatePressed(previousInput) && !_host.Globe.Focused && !_host.Friends.Focused))) {
             _host.TryBack();
         }
     }

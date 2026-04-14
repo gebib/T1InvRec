@@ -63,6 +63,12 @@ public sealed class SkirmishSetupScreen : UiScreen {
             _pos[i].Bounds = _table.Cell(i, 2);
             _faction[i].Bounds = _table.Cell(i, 3);
             _color[i].Bounds = _table.Cell(i, 4);
+            var tableChrome = new Rectangle(_table.X - 12, 100, _table.Width + 24, 840);
+            _kind[i].GroupBounds = tableChrome;
+            _team[i].GroupBounds = tableChrome;
+            _pos[i].GroupBounds = tableChrome;
+            _faction[i].GroupBounds = tableChrome;
+            _color[i].GroupBounds = tableChrome;
             _kind[i].Options = i == 0 ? [_host.T("ui.skirmish.slot_you")] : openOptions;
             _team[i].Options = Enumerable.Range(0, SlotPalette.TeamCount).Select(SlotPalette.TeamLetter).ToList();
             _faction[i].Options = CampaignLocks.PlayableEmblems.Select(f => _host.T(CampaignLocks.NameKey(f))).ToList();
@@ -230,12 +236,13 @@ public sealed class SkirmishSetupScreen : UiScreen {
 
         _load.Draw(context);
         _back.Draw(context);
+        _focus.DrawComponentChrome(context);
         _start.Draw(context);
         MenuChrome.Draw(context, _host, _host.T("ui.skirmish.title"), _start.Hint);
     }
 
     public override bool TryEscape() {
-        return false;
+        return _focus.TryLeaveScope();
     }
 
     private IUiFocusTarget[] FocusTargets(int visible) {
@@ -420,17 +427,14 @@ public sealed class SkirmishSetupScreen : UiScreen {
 
     private void DrawMinimap(UiContext context, Rectangle bounds) {
         var n = VisibleSlots();
+        var seats = new List<(int Position, int ColorIndex)>();
         for (var position = 0; position < n; position++) {
-            var x = bounds.X + 24 + (position % 4) * 140;
-            var y = bounds.Y + 24 + (position / 4) * 140;
             var occupant = MatchSlotRules.OccupantAt(_host.Skirmish, position);
             if (occupant is not null && occupant.ColorIndex >= 0) {
-                var (r, g, b) = SlotPalette.Hex[Math.Clamp(occupant.ColorIndex, 0, SlotPalette.Count - 1)];
-                UiDraw.Fill(context, new Rectangle(x, y, 28, 28), new Color(r, g, b));
-                UiDraw.Text(context, (position + 1).ToString(), new Vector2(x + 36, y + 4), UiTheme.Text, UiType.Small);
-            } else {
-                UiDraw.Text(context, "?", new Vector2(x + 6, y + 2), UiTheme.Orange, UiType.Label);
+                seats.Add((position + 1, occupant.ColorIndex));
             }
         }
+
+        UiMinimap.DrawSeats(context, bounds, n, seats);
     }
 }
