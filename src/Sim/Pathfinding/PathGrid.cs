@@ -1,8 +1,49 @@
+using T1InvRec.Data.Definitions;
+
 namespace T1InvRec.Sim.Pathfinding;
 
-/// <summary>
-///     Navigation grid derived from map passability.
-/// </summary>
+/*
+ * File: src/Sim/Pathfinding/PathGrid.cs
+ *
+ * Walkability grid from MapDef. Water and trees blocked; buildings stamp extra blocks.
+ */
+
+/// <summary>Navigation grid derived from map tiles and buildings.</summary>
 public sealed class PathGrid {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    private readonly bool[] _blocked;
+
+    public PathGrid(MapDef map) {
+        Width = map.Width;
+        Height = map.Height;
+        _blocked = new bool[Width * Height];
+        for (var y = 0; y < Height; y++) {
+            for (var x = 0; x < Width; x++) {
+                var t = map.TileAt(x, y);
+                _blocked[y * Width + x] = t is 'W' or 'T';
+            }
+        }
+    }
+
+    public int Width { get; }
+    public int Height { get; }
+
+    public bool IsWalkable(int x, int y) {
+        if ((uint)x >= (uint)Width || (uint)y >= (uint)Height) {
+            return false;
+        }
+
+        return !_blocked[y * Width + x];
+    }
+
+    public void SetBlocked(int x, int y, int footprint, bool blocked) {
+        for (var dy = 0; dy < footprint; dy++) {
+            for (var dx = 0; dx < footprint; dx++) {
+                var tx = x + dx;
+                var ty = y + dy;
+                if ((uint)tx < (uint)Width && (uint)ty < (uint)Height) {
+                    _blocked[ty * Width + tx] = blocked;
+                }
+            }
+        }
+    }
 }

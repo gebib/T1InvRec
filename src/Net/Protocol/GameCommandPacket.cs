@@ -1,8 +1,16 @@
+using T1InvRec.Sim.Commands;
+
 namespace T1InvRec.Net.Protocol;
 
-/// <summary>
-///     Wire format for command batches.
-/// </summary>
+/*
+ * File: src/Net/Protocol/GameCommandPacket.cs
+ *
+ * One player's command batch for a target tick (empty list = no orders).
+ */
+
+/// <summary>Wire batch of commands for one tick from one player.</summary>
 public sealed class GameCommandPacket {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    public int Tick { get; init; }
+    public int PlayerId { get; init; }
+    public IReadOnlyList<GameCommand> Commands { get; init; } = [];
 }

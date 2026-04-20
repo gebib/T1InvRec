@@ -1,8 +1,22 @@
+using T1InvRec.Sim.Commands;
+
 namespace T1InvRec.Net.Lockstep;
 
-/// <summary>
-///     Groups move/attack commands for bandwidth efficiency.
-/// </summary>
+/*
+ * File: src/Net/Lockstep/CommandBatcher.cs
+ *
+ * Collects local orders issued during the current present frame.
+ */
+
+/// <summary>Accumulates local GameCommands for the next delayed tick.</summary>
 public sealed class CommandBatcher {
-    // TODO: Implement per GDD a0-a5 and a3_GameArchitecture.md.
+    private readonly List<GameCommand> _pending = [];
+
+    public void Add(GameCommand command) => _pending.Add(command);
+
+    public IReadOnlyList<GameCommand> Drain() {
+        var copy = _pending.ToArray();
+        _pending.Clear();
+        return copy;
+    }
 }

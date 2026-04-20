@@ -1,4 +1,5 @@
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Gameplay;
 
 namespace T1InvRec.Data.Definitions;
 
@@ -23,4 +24,15 @@ public sealed class BuildingDef {
     public string SpriteAtlas { get; set; } = "";
     public string HudIcon { get; set; } = "";
     public string Portrait { get; set; } = "";
+
+    public int MaxHp => HitPoints;
+    public int VisionTiles => 8;
+    public int CostCredits => Cost.Credits > 0 ? Cost.Credits : Cost.Ore;
+    public int BuildTicks => Math.Max(20, CostCredits / 25);
+    public int Footprint => Math.Max(1, Math.Max(WidthTiles, HeightTiles));
+    public string[] ProducedUnitIds => ProducesUnitIds;
+    public string[] PlaceableBuildingIds { get; } = [];
+    public bool CanPlaceBuildings => Role == "hq";
+    public string SidebarTab => Role is "radar" || IsSuperweapon ? "defense" : "buildings";
+    public string Sprite => SkirmishKit.Sprite(Id);
 }

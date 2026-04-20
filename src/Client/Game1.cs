@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Backend.Api;
 using T1InvRec.Client.Debug;
+using T1InvRec.Client.Gameplay;
 using T1InvRec.Client.Input;
 using T1InvRec.Client.Saving;
 using T1InvRec.Client.Services;
@@ -18,8 +19,6 @@ using T1InvRec.Data.Prefs;
 using T1InvRec.Data.Replays;
 using T1InvRec.Platform.Interfaces;
 using T1InvRec.Platform.Online;
-using T1InvRec.Render;
-using T1InvRec.Render.Instancing;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.HUD;
 using T1InvRec.UI.ImGui;
@@ -42,7 +41,7 @@ public class Game1 : Game {
     private InputMap _input = null!;
     private DataPack? _pack;
     private Texture2D _pixel = null!;
-    private WorldRenderer? _world;
+    private readonly MatchPlay _match = new();
     private UserPreferencesStore _prefs = null!;
     private SpriteBatch _spriteBatch = null!;
     private StudioMenuClient? _studio;
@@ -99,10 +98,13 @@ public class Game1 : Game {
         _uiFont.DefaultCharacter = ' ';
         _pixel = UiPixel.Create(GraphicsDevice);
         var sdf = TryLoadEffect(UiSdfText.ContentName);
-        var instancing = TryLoadEffect(InstancedUnitRenderer.EffectContentName);
         var typeface = UiTypeface.Load();
         _ui.Initialize(GraphicsDevice, _spriteBatch, _uiFont, _pixel, sdf, typeface);
-        _world = new WorldRenderer(GraphicsDevice, instancing);
+        if (_pack is not null) {
+            _match.Load(GraphicsDevice, _spriteBatch, _pixel, _uiFont, _pack);
+            _match.ReturnedToMenu += ExitBattleToMenu;
+        }
+
         WireMenuHost();
         _ui.LoadPrimaryScreen();
         LoadSteamAvatar();
@@ -121,7 +123,8 @@ public class Game1 : Game {
         UnwireMenuHost();
         _display.ResolutionChanged -= OnResolutionChanged;
         _editor.Dispose();
-        _world?.Dispose();
+        _match.ReturnedToMenu -= ExitBattleToMenu;
+        _match.Dispose();
         _ui.Dispose();
         _codeFont?.Dispose();
         _backend?.Dispose();
@@ -208,12 +211,18 @@ public class Game1 : Game {
             } else if (_shell.ShowsPauseChrome) {
                 _ui.UpdatePause(gameTime);
             } else if (_shell.ShowsWorld) {
+                var playable = !_shell.ShowsPauseChrome && !_chat.Open;
+                _match.Update(gameTime, playable);
                 _ui.UpdateInGameChat(_chat, gameTime);
                 if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
                     _input.Stack.TryPop(InputContext.Text);
                 }
             }
         }
+
+        var hideOsCursor = _shell.ShowsWorld && !_shell.ShowsPauseChrome && !_chat.Open && !_input.Stack.TerminalOpen;
+        IsMouseVisible = !hideOsCursor;
+        _match.ShowCursor = hideOsCursor;
 
         UiCursor.Apply();
         base.Update(gameTime);
@@ -234,9 +243,7 @@ public class Game1 : Game {
 
             _spriteBatch.End();
         } else if (_shell.ShowsWorld) {
-            var vp = GraphicsDevice.Viewport;
-            var viewProjection = Matrix.CreateOrthographicOffCenter(0f, vp.Width, vp.Height, 0f, 0f, 1f);
-            _world?.Draw(in viewProjection, 0);
+            _match.Draw();
             if (_shell.ShowsPauseChrome) {
                 _ui.DrawPause();
             }
@@ -321,6 +328,7 @@ public class Game1 : Game {
             _ui.Host.PendingSpeedrunWall = false;
         }
 
+        _match.Stop();
         _ui.ExitPause();
         _shell.EnterMenu();
         _ui.Host?.OpenRoot();
@@ -333,6 +341,7 @@ public class Game1 : Game {
     }
 
     private void ExitBattleToMenu() {
+        _match.Stop();
         _ui.ExitPause();
         _shell.EnterMenu();
         _ui.Host?.RestoreAfterBattle();
@@ -416,8 +425,11 @@ public class Game1 : Game {
     }
 
     private void OnMatchRequested(MatchLaunch launch) {
-        _ = launch;
         BeginLoading();
+        if (_pack is not null) {
+            _match.Start(launch, _prefs.Prefs.StartingCredits);
+        }
+
         EndLoadingToGameplay();
     }
 

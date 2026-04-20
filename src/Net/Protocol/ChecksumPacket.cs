@@ -1,8 +1,14 @@
 namespace T1InvRec.Net.Protocol;
 
-/// <summary>
-///     Periodic state checksum exchange.
-/// </summary>
+/*
+ * File: src/Net/Protocol/ChecksumPacket.cs
+ *
+ * Periodic state fingerprint exchange.
+ */
+
+/// <summary>Checksum announcement for a completed tick.</summary>
 public sealed class ChecksumPacket {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    public int Tick { get; init; }
+    public int PlayerId { get; init; }
+    public int Hash { get; init; }
 }

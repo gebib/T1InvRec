@@ -1,8 +1,79 @@
+using T1InvRec.Sim.Core;
+
 namespace T1InvRec.Sim.Stores;
 
-/// <summary>
-///     Data-oriented unit entity storage.
-/// </summary>
+/*
+ * File: src/Sim/Stores/UnitStore.cs
+ *
+ * Alive unit list + id lookup. Sequential ids. Scan-based queries for the skeletal scale.
+ */
+
+public enum UnitOrder {
+    Idle,
+    Move,
+    Attack,
+    AttackMove,
+    Harvest,
+    ReturnOre
+}
+
+/// <summary>Mutable runtime state for one unit.</summary>
+public sealed class UnitState {
+    public EntityId Id;
+    public int PlayerId;
+    public required string DefId;
+    public FixedVector2 Position;
+    public int Hp;
+    public UnitOrder Order;
+    public EntityId Target;
+    public FixedVector2 Goal;
+    public int Cooldown;
+    public int Cargo;
+    public List<FixedVector2> Path = [];
+    public int PathIndex;
+    public int Facing;
+    public bool Moving;
+    public bool Alive = true;
+}
+
+/// <summary>Data-oriented-ish unit storage (list + dictionary).</summary>
 public sealed class UnitStore {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    private readonly Dictionary<int, UnitState> _byId = new();
+    private readonly List<UnitState> _alive = [];
+    private int _nextId = 1;
+
+    public IReadOnlyList<UnitState> Alive => _alive;
+
+    public UnitState Create(int playerId, string defId, FixedVector2 position, int hp) {
+        var unit = new UnitState {
+            Id = new EntityId(_nextId++),
+            PlayerId = playerId,
+            DefId = defId,
+            Position = position,
+            Hp = hp
+        };
+        _byId[unit.Id.Value] = unit;
+        _alive.Add(unit);
+        return unit;
+    }
+
+    public UnitState? Get(EntityId id) {
+        return id.IsNone ? null : _byId.GetValueOrDefault(id.Value);
+    }
+
+    public void Kill(UnitState unit) {
+        unit.Alive = false;
+        _alive.Remove(unit);
+    }
+
+    public int CountFor(int playerId) {
+        var n = 0;
+        foreach (var unit in _alive) {
+            if (unit.PlayerId == playerId) {
+                n++;
+            }
+        }
+
+        return n;
+    }
 }

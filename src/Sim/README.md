@@ -1,13 +1,12 @@
 # `Sim` — deterministic simulation
 
-⚙️ **Authoritative game brain.** Units, buildings, combat, economy, pathfinding, fog, AI, replay. Runs in **fixed ticks**. Same inputs + same data hash ⇒ same checksum (required for lockstep and
-replays).
+⚙️ **Authoritative game brain.** Units, buildings, combat, economy, pathfinding, fog, AI, replay. Runs in **fixed ticks**. Same inputs + same data hash ⇒ same checksum (required for lockstep and replays).
 
-|                          |                                            |
-|--------------------------|--------------------------------------------|
-| **Namespace / assembly** | `T1InvRec.Sim`                             |
-| **Depends on**           | `Data` **only**                            |
-| **Used by**              | Client, Net, tests, `Cli` replay (`patch`) |
+| | |
+|---|---|
+| **Namespace / assembly** | `T1InvRec.Sim` |
+| **Depends on** | `Data` **only** |
+| **Used by** | Client, Net, tests, `Cli` replay (`patch`) |
 
 ```text
 Sim/

@@ -1,6 +1,7 @@
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Definitions.TechTrees;
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Gameplay;
 
 namespace T1InvRec.Data.Loading;
 
@@ -40,11 +41,11 @@ public sealed class DefinitionRegistry {
     public IReadOnlyDictionary<string, MapDef> Maps { get; }
 
     public bool TryGetBuilding(string id, out BuildingDef def) {
-        return Buildings.TryGetValue(id, out def!);
+        return Buildings.TryGetValue(SkirmishKit.ResolveBuildingId(id), out def!);
     }
 
     public bool TryGetUnit(string id, out UnitDef def) {
-        return Units.TryGetValue(id, out def!);
+        return Units.TryGetValue(SkirmishKit.ResolveUnitId(id), out def!);
     }
 
     public bool TryGetWeapon(string id, out WeaponDef def) {
@@ -53,6 +54,44 @@ public sealed class DefinitionRegistry {
 
     public bool TryGetMap(string id, out MapDef def) {
         return Maps.TryGetValue(id, out def!);
+    }
+
+    public bool TryGetFaction(FactionId id, out FactionDef def) {
+        return Factions.TryGetValue(id.ToString(), out def!);
+    }
+
+    public bool HasUnit(string id) => TryGetUnit(id, out _);
+    public bool HasBuilding(string id) => TryGetBuilding(id, out _);
+
+    public UnitDef Unit(string id) {
+        return TryGetUnit(id, out var def) ? def : throw new KeyNotFoundException("Unit " + id);
+    }
+
+    public BuildingDef Building(string id) {
+        return TryGetBuilding(id, out var def) ? def : throw new KeyNotFoundException("Building " + id);
+    }
+
+    public MapDef Map(string id) {
+        var runtime = SkirmishKit.RuntimeMapId(id, this);
+        return TryGetMap(runtime, out var def) ? def : throw new KeyNotFoundException("Map " + id);
+    }
+
+    public WeaponDef? Weapon(string id) {
+        return string.IsNullOrWhiteSpace(id) ? null : Weapons.GetValueOrDefault(id);
+    }
+
+    public FactionDef Faction(string id) {
+        if (Factions.TryGetValue(id, out var def)) {
+            return def;
+        }
+
+        foreach (var pair in Factions) {
+            if (pair.Key.Equals(id, StringComparison.OrdinalIgnoreCase)) {
+                return pair.Value;
+            }
+        }
+
+        throw new KeyNotFoundException("Faction " + id);
     }
 
     public IEnumerable<BuildingDef> BuildingsFor(FactionId faction) {

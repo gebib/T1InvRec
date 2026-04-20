@@ -1,8 +1,181 @@
+using T1InvRec.Data.Loading;
+using T1InvRec.Sim.Core;
+using T1InvRec.Sim.Stores;
+
 namespace T1InvRec.Sim.Combat;
 
-/// <summary>
-///     Resolves targeting, damage, and death.
-/// </summary>
+/*
+ * File: src/Sim/Combat/CombatSystem.cs
+ *
+ * Auto-acquires hostiles in range and applies weapon damage on cooldown.
+ * - Emits WorldEvent via callback for 3D audio (shot/death) without referencing Audio.
+ */
+
+/// <summary>Combat event for presentation (audio/VFX).</summary>
+public readonly struct CombatEvent {
+    public CombatEvent(string kind, FixedVector2 position, int playerId) {
+        Kind = kind;
+        Position = position;
+        PlayerId = playerId;
+    }
+
+    public string Kind { get; }
+    public FixedVector2 Position { get; }
+    public int PlayerId { get; }
+}
+
+/// <summary>Resolves targeting and damage.</summary>
 public sealed class CombatSystem {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    public List<CombatEvent> Events { get; } = [];
+
+    public void Tick(DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
+        Events.Clear();
+        foreach (var unit in units.Alive.ToArray()) {
+            if (!unit.Alive) {
+                continue;
+            }
+
+            var def = data.Unit(unit.DefId);
+            var weapon = data.Weapon(def.WeaponId);
+            if (weapon is null) {
+                continue;
+            }
+
+            if (unit.Cooldown > 0) {
+                unit.Cooldown--;
+            }
+
+            if (unit.Order is UnitOrder.Move or UnitOrder.Harvest or UnitOrder.ReturnOre) {
+                continue;
+            }
+
+            var targetUnit = units.Get(unit.Target);
+            var targetBuilding = buildings.Get(unit.Target);
+            if (targetUnit is not { Alive: true } && targetBuilding is not { Alive: true }) {
+                unit.Target = Acquire(units, buildings, unit, weapon.RangeTiles);
+                targetUnit = units.Get(unit.Target);
+                targetBuilding = buildings.Get(unit.Target);
+            }
+
+            if (unit.Target.IsNone) {
+                continue;
+            }
+
+            var targetPos = targetUnit?.Position ?? FixedVector2.FromTile(targetBuilding!.TileX, targetBuilding.TileY);
+            var range = weapon.RangeTiles * FixedVector2.UnitsPerTile;
+            var delta = targetPos - unit.Position;
+            if (delta.LengthSquared > (long)range * range) {
+                unit.Order = UnitOrder.AttackMove;
+                unit.Goal = targetPos;
+                continue;
+            }
+
+            if (unit.Cooldown > 0) {
+                continue;
+            }
+
+            unit.Cooldown = weapon.CooldownTicks;
+            Events.Add(new CombatEvent("shot", unit.Position, unit.PlayerId));
+
+            if (targetUnit is { Alive: true }) {
+                targetUnit.Hp -= weapon.Damage;
+                if (targetUnit.Hp <= 0) {
+                    Events.Add(new CombatEvent("explode", targetUnit.Position, targetUnit.PlayerId));
+                    units.Kill(targetUnit);
+                    unit.Target = EntityId.None;
+                }
+            } else if (targetBuilding is { Alive: true }) {
+                targetBuilding.Hp -= weapon.Damage;
+                if (targetBuilding.Hp <= 0) {
+                    Events.Add(new CombatEvent("explode", FixedVector2.FromTile(targetBuilding.TileX, targetBuilding.TileY), targetBuilding.PlayerId));
+                    buildings.Kill(targetBuilding);
+                    unit.Target = EntityId.None;
+                }
+            }
+        }
+
+        TickTurrets(data, units, buildings);
+    }
+
+    private static EntityId Acquire(UnitStore units, BuildingStore buildings, UnitState self, int rangeTiles) {
+        var range = rangeTiles * FixedVector2.UnitsPerTile;
+        var rangeSq = (long)range * range;
+        EntityId best = EntityId.None;
+        long bestD = long.MaxValue;
+
+        foreach (var other in units.Alive) {
+            if (!other.Alive || other.PlayerId == self.PlayerId) {
+                continue;
+            }
+
+            var d = (other.Position - self.Position).LengthSquared;
+            if (d <= rangeSq && d < bestD) {
+                bestD = d;
+                best = other.Id;
+            }
+        }
+
+        if (!best.IsNone) {
+            return best;
+        }
+
+        foreach (var building in buildings.Alive) {
+            if (!building.Alive || building.PlayerId == self.PlayerId) {
+                continue;
+            }
+
+            var pos = FixedVector2.FromTile(building.TileX, building.TileY);
+            var d = (pos - self.Position).LengthSquared;
+            if (d <= rangeSq && d < bestD) {
+                bestD = d;
+                best = building.Id;
+            }
+        }
+
+        return best;
+    }
+
+    private void TickTurrets(DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
+        foreach (var building in buildings.Alive.ToArray()) {
+            if (!building.Alive || !building.IsComplete) {
+                continue;
+            }
+
+            var def = data.Building(building.DefId);
+            var weapon = data.Weapon(def.WeaponId);
+            if (weapon is null) {
+                continue;
+            }
+
+            if (building.Cooldown > 0) {
+                building.Cooldown--;
+                continue;
+            }
+
+            var origin = FixedVector2.FromTile(building.TileX, building.TileY);
+            var dummy = new UnitState { Id = building.Id, PlayerId = building.PlayerId, DefId = building.DefId, Position = origin, Alive = true };
+            var target = Acquire(units, buildings, dummy, weapon.RangeTiles);
+            if (target.IsNone) {
+                continue;
+            }
+
+            building.Cooldown = weapon.CooldownTicks;
+            Events.Add(new CombatEvent("shot", origin, building.PlayerId));
+            var targetUnit = units.Get(target);
+            var targetBuilding = buildings.Get(target);
+            if (targetUnit is { Alive: true }) {
+                targetUnit.Hp -= weapon.Damage;
+                if (targetUnit.Hp <= 0) {
+                    Events.Add(new CombatEvent("explode", targetUnit.Position, targetUnit.PlayerId));
+                    units.Kill(targetUnit);
+                }
+            } else if (targetBuilding is { Alive: true }) {
+                targetBuilding.Hp -= weapon.Damage;
+                if (targetBuilding.Hp <= 0) {
+                    Events.Add(new CombatEvent("explode", FixedVector2.FromTile(targetBuilding.TileX, targetBuilding.TileY), targetBuilding.PlayerId));
+                    buildings.Kill(targetBuilding);
+                }
+            }
+        }
+    }
 }

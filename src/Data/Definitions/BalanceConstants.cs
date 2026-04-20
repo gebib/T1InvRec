@@ -11,4 +11,7 @@ public sealed class BalanceConstants {
     public int StartingWater { get; set; } = 0;
     public int StartingSpecimens { get; set; } = 0;
     public int UfoUplinkGeoMinimum { get; set; } = 260;
+
+    public int TicksPerSecond => TickRateHz;
+    public int HarvestPerTick => 8;
 }

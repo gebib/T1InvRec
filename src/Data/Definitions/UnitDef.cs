@@ -1,4 +1,5 @@
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Gameplay;
 
 namespace T1InvRec.Data.Definitions;
 
@@ -20,4 +21,15 @@ public sealed class UnitDef {
     public string SpriteAtlas { get; set; } = "";
     public string HudIcon { get; set; } = "";
     public string Portrait { get; set; } = "";
+
+    public int MaxHp => HitPoints;
+    public int VisionTiles => Math.Max(1, Sight);
+    public int CostCredits => Cost.Credits > 0 ? Cost.Credits : Cost.Ore;
+    public int BuildTicks => Math.Max(12, CostCredits / 20);
+    public bool CanHarvest => string.Equals(Category, "harvester", StringComparison.OrdinalIgnoreCase);
+    public int CargoCapacity => CanHarvest ? 200 : 0;
+    public int Radius => 1;
+    public int MoveSpeed => Math.Max(48, Speed) * 4;
+    public string SidebarTab => Category is "infantry" or "hero" ? "infantry" : "vehicles";
+    public string Sprite => SkirmishKit.Sprite(Id);
 }

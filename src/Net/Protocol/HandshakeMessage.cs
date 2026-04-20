@@ -1,8 +1,18 @@
 namespace T1InvRec.Net.Protocol;
 
-/// <summary>
-///     Pre-match version and hash handshake.
-/// </summary>
+/*
+ * File: src/Net/Protocol/HandshakeMessage.cs
+ *
+ * Match start agreement: map, seed, hashes, ranked flag, player slot.
+ */
+
+/// <summary>Lockstep handshake payload.</summary>
 public sealed class HandshakeMessage {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    public string MapId { get; init; } = "";
+    public int Seed { get; init; }
+    public string DataHash { get; init; } = "";
+    public string SimHash { get; init; } = "";
+    public bool Ranked { get; init; }
+    public int AssignedPlayerId { get; init; }
+    public int DelayTicks { get; init; } = 2;
 }

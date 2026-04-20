@@ -1,8 +1,38 @@
+using T1InvRec.Data.Loading;
+using T1InvRec.Sim.Stores;
+
 namespace T1InvRec.Sim.FogOfWar;
 
-/// <summary>
-///     Per-player visibility and explored state.
-/// </summary>
+/*
+ * File: src/Sim/FogOfWar/FogOfWarSystem.cs
+ *
+ * Chebyshev vision. Once revealed, a tile stays fully visible forever (no return to black).
+ */
+
+/// <summary>Updates permanent explored fog from living friendly entities.</summary>
 public sealed class FogOfWarSystem {
-    // TODO: Implement per GDD and a3_GameArchitecture.md.
+    public void Tick(FogGrid grid, DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
+        // Do not Clear — explored tiles remain bright.
+        foreach (var unit in units.Alive) {
+            var range = Math.Max(1, data.Unit(unit.DefId).VisionTiles);
+            Reveal(grid, unit.PlayerId, unit.Position.TileX, unit.Position.TileY, range);
+        }
+
+        foreach (var building in buildings.Alive) {
+            if (!building.IsComplete) {
+                continue;
+            }
+
+            var range = Math.Max(1, data.Building(building.DefId).VisionTiles);
+            Reveal(grid, building.PlayerId, building.TileX, building.TileY, range);
+        }
+    }
+
+    private static void Reveal(FogGrid grid, int playerId, int cx, int cy, int range) {
+        for (var dy = -range; dy <= range; dy++) {
+            for (var dx = -range; dx <= range; dx++) {
+                grid.SetVisible(playerId, cx + dx, cy + dy);
+            }
+        }
+    }
 }

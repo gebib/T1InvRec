@@ -1,31 +1,82 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using T1InvRec.Render.Instancing;
+using T1InvRec.Data.Definitions;
+using T1InvRec.Data.Loading;
+using T1InvRec.Render.Camera;
+using T1InvRec.Render.Selection;
+using T1InvRec.Render.FogOfWar;
+using T1InvRec.Render.Shaders;
+using T1InvRec.Render.Sprites;
+using T1InvRec.Render.Terrain;
+using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render;
 
-/// <summary>
-///     Match world draw. Units go through GPU instancing + Texture2DArray — never SpriteBatch.
-///     HUD chrome stays in <c>T1InvRec.UI</c>.
-/// </summary>
-public sealed class WorldRenderer : IDisposable {
-    private readonly InstancedUnitRenderer _units;
-    private readonly UnitDrawItem[] _items;
+/*
+ * File: src/Render/WorldRenderer.cs
+ *
+ * Orchestrates terrain + entity draw. Map boundary = FA2-style parallelogram (red outer, blue playable).
+ */
 
-    public WorldRenderer(GraphicsDevice device, Effect? instancingEffect, int capacity = InstancedUnitRenderer.DefaultCapacity) {
-        _units = new InstancedUnitRenderer(device, instancingEffect, capacity);
-        _items = new UnitDrawItem[capacity];
+/// <summary>World draw entry used by Game1 during skirmish.</summary>
+public sealed class WorldRenderer {
+    private readonly TerrainRenderer _terrain = new();
+    private readonly SpriteBatchRenderer _sprites = new();
+    private readonly FogOfWarRenderer _fog = new();
+    public MinimapRenderer Minimap { get; } = new();
+    public DayNightCycle DayNight { get; } = new();
+
+    public void Draw(
+        GraphicsDevice device,
+        SpriteBatch spriteBatch,
+        MapDef map,
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        IReadOnlyDictionary<string, Texture2D> textures,
+        Texture2D pixel,
+        IReadOnlyDictionary<int, Color> playerColors,
+        IReadOnlySet<int> selected,
+        int worldVw,
+        int worldVh,
+        bool fogEnabled = false,
+        int localPlayer = 0) {
+        device.Clear(Color.Lerp(new Color(10, 14, 22), DayNight.Ambient, 0.15f));
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        _terrain.Draw(spriteBatch, map, snapshot, camera, textures, pixel, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
+        _fog.Draw(spriteBatch, pixel, map, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
+        _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
+        DrawMapParallelogramBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
+        spriteBatch.End();
     }
 
-    public InstancedUnitRenderer Units => _units;
-    public UnitDrawItem[] Items => _items;
-
-    public void Draw(in Matrix viewProjection, int unitCount) {
-        _units.Upload(_items, unitCount);
-        _units.Draw(in viewProjection);
+    private static void DrawMapParallelogramBounds(
+        SpriteBatch spriteBatch,
+        Texture2D pixel,
+        MapDef map,
+        IsometricCamera camera,
+        int vw,
+        int vh) {
+        var outer = camera.MapParallelogramView(map.Width, map.Height, vw, vh);
+        var inner = camera.MapPlayableParallelogramView(map.Width, map.Height, vw, vh, insetFraction: 0.045f);
+        var red = new Color(220, 36, 36);
+        var blue = new Color(40, 120, 255);
+        DrawClosedPoly(spriteBatch, pixel, outer, red, thickness: 3f);
+        DrawClosedPoly(spriteBatch, pixel, inner, blue, thickness: 2f);
     }
 
-    public void Dispose() {
-        _units.Dispose();
+    private static void DrawClosedPoly(SpriteBatch spriteBatch, Texture2D pixel, Vector2[] pts, Color color, float thickness) {
+        for (var i = 0; i < pts.Length; i++) {
+            var a = pts[i];
+            var b = pts[(i + 1) % pts.Length];
+            var d = b - a;
+            var len = d.Length();
+            if (len < 1f) {
+                continue;
+            }
+
+            var angle = MathF.Atan2(d.Y, d.X);
+            spriteBatch.Draw(pixel, a, null, color, angle, Vector2.Zero, new Vector2(len, thickness), SpriteEffects.None, 0f);
+        }
     }
 }

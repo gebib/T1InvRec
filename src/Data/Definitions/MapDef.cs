@@ -21,12 +21,97 @@ public sealed class MapDef {
     public List<MapResourceNodeDef> Resources { get; set; } = [];
     public List<MapRectDef> WaterRects { get; set; } = [];
     public List<MapCellDef> BlockedTiles { get; set; } = [];
+
+    private char[]? _tiles;
+
+    public IReadOnlyList<MapOreNode> Ore {
+        get {
+            var nodes = new List<MapOreNode>();
+            foreach (var resource in Resources) {
+                if (resource.Type is "ore" or "oil") {
+                    nodes.Add(new MapOreNode { X = resource.X, Y = resource.Y, Amount = 2500 });
+                }
+            }
+
+            return nodes;
+        }
+    }
+
+    public char TileAt(int x, int y) {
+        if ((uint)x >= (uint)Width || (uint)y >= (uint)Height) {
+            return 'W';
+        }
+
+        EnsureTiles();
+        return _tiles![y * Width + x];
+    }
+
+    public (int X, int Y) LandCell(int x, int y) {
+        if (TileAt(x, y) is not 'W' and not 'T') {
+            return (x, y);
+        }
+
+        for (var r = 1; r < 24; r++) {
+            for (var dy = -r; dy <= r; dy++) {
+                for (var dx = -r; dx <= r; dx++) {
+                    var tx = x + dx;
+                    var ty = y + dy;
+                    if (TileAt(tx, ty) is not 'W' and not 'T') {
+                        return (tx, ty);
+                    }
+                }
+            }
+        }
+
+        return (Math.Clamp(x, 0, Math.Max(0, Width - 1)), Math.Clamp(y, 0, Math.Max(0, Height - 1)));
+    }
+
+    private void EnsureTiles() {
+        if (_tiles is not null) {
+            return;
+        }
+
+        var w = Math.Max(1, Width);
+        var h = Math.Max(1, Height);
+        _tiles = new char[w * h];
+        Array.Fill(_tiles, 'G');
+        foreach (var rect in WaterRects) {
+            StampRect(rect, 'W');
+        }
+
+        foreach (var cell in BlockedTiles) {
+            if ((uint)cell.X < (uint)w && (uint)cell.Y < (uint)h) {
+                _tiles[cell.Y * w + cell.X] = 'T';
+            }
+        }
+    }
+
+    private void StampRect(MapRectDef rect, char tile) {
+        var w = Math.Max(1, Width);
+        var h = Math.Max(1, Height);
+        var x0 = Math.Clamp(rect.X, 0, w);
+        var y0 = Math.Clamp(rect.Y, 0, h);
+        var x1 = Math.Clamp(rect.X + Math.Max(0, rect.W), 0, w);
+        var y1 = Math.Clamp(rect.Y + Math.Max(0, rect.H), 0, h);
+        for (var y = y0; y < y1; y++) {
+            for (var x = x0; x < x1; x++) {
+                _tiles![y * w + x] = tile;
+            }
+        }
+    }
 }
 
 public sealed class MapSpawnDef {
     public int Slot { get; set; }
     public int X { get; set; }
     public int Y { get; set; }
+    public int Player => Slot;
+}
+
+public sealed class MapOreNode {
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Amount { get; set; } = 2500;
 }
 
 public sealed class MapResourceNodeDef {
