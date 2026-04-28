@@ -61,7 +61,7 @@ export const PHASE_PT07: Phase = {
         "pt07-s6",
         "Fog of war: start fully fogged; revealed tiles stay revealed (no re-fog).",
         C,
-        "Debug: fog reveal / fog reset. Enemies in unrevealed cells are not selectable or attackable from the player's command set.",
+        "Debug: set_fog [true|false]. Enemies in unrevealed cells are not selectable or attackable from the player's command set.",
       ),
       todo(
         "pt07-s7",

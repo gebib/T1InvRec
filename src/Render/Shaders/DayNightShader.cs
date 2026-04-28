@@ -13,9 +13,38 @@ namespace T1InvRec.Render.Shaders;
 public sealed class DayNightCycle {
     public float MinutesPerCycle { get; init; } = 4f;
     public float TimeOfDay { get; private set; } = 0.35f;
+    public bool Frozen { get; private set; }
+    public int? FrozenHour { get; private set; }
 
-    public void Update(float dt) {
-        TimeOfDay = (TimeOfDay + dt / (MinutesPerCycle * 60f)) % 1f;
+    public void FreezeAtHour(int hour) {
+        var h = Math.Clamp(hour, 0, 23);
+        Frozen = true;
+        FrozenHour = h;
+        TimeOfDay = h / 24f;
+    }
+
+    public void Update(float dt, float speed = 1f) {
+        if (Frozen) {
+            return;
+        }
+
+        var scale = speed <= 0f ? 0f : speed;
+        TimeOfDay = (TimeOfDay + dt * scale / (MinutesPerCycle * 60f)) % 1f;
+        if (TimeOfDay < 0f) {
+            TimeOfDay += 1f;
+        }
+    }
+
+    public string ClockText {
+        get {
+            var total = (int)MathF.Floor(TimeOfDay * 24f * 60f);
+            if (total < 0) {
+                total = 0;
+            }
+
+            total %= 24 * 60;
+            return (total / 60).ToString("00") + ":" + (total % 60).ToString("00");
+        }
     }
 
     public Color Ambient {

@@ -27,6 +27,7 @@ public readonly struct CombatEvent {
 /// <summary>Resolves targeting and damage.</summary>
 public sealed class CombatSystem {
     public List<CombatEvent> Events { get; } = [];
+    public Func<int, int, bool>? IsAllied { get; set; }
 
     public void Tick(DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
         Events.Clear();
@@ -82,6 +83,7 @@ public sealed class CombatSystem {
                 if (targetUnit.Hp <= 0) {
                     Events.Add(new CombatEvent("explode", targetUnit.Position, targetUnit.PlayerId));
                     units.Kill(targetUnit);
+                    unit.Xp += VeterancySystem.KillXp;
                     unit.Target = EntityId.None;
                 }
             } else if (targetBuilding is { Alive: true }) {
@@ -89,6 +91,7 @@ public sealed class CombatSystem {
                 if (targetBuilding.Hp <= 0) {
                     Events.Add(new CombatEvent("explode", FixedVector2.FromTile(targetBuilding.TileX, targetBuilding.TileY), targetBuilding.PlayerId));
                     buildings.Kill(targetBuilding);
+                    unit.Xp += VeterancySystem.StructureXp;
                     unit.Target = EntityId.None;
                 }
             }
@@ -97,14 +100,14 @@ public sealed class CombatSystem {
         TickTurrets(data, units, buildings);
     }
 
-    private static EntityId Acquire(UnitStore units, BuildingStore buildings, UnitState self, int rangeTiles) {
+    private EntityId Acquire(UnitStore units, BuildingStore buildings, UnitState self, int rangeTiles) {
         var range = rangeTiles * FixedVector2.UnitsPerTile;
         var rangeSq = (long)range * range;
         EntityId best = EntityId.None;
         long bestD = long.MaxValue;
 
         foreach (var other in units.Alive) {
-            if (!other.Alive || other.PlayerId == self.PlayerId) {
+            if (!other.Alive || other.PlayerId == self.PlayerId || Allied(self.PlayerId, other.PlayerId)) {
                 continue;
             }
 
@@ -120,7 +123,7 @@ public sealed class CombatSystem {
         }
 
         foreach (var building in buildings.Alive) {
-            if (!building.Alive || building.PlayerId == self.PlayerId) {
+            if (!building.Alive || building.PlayerId == self.PlayerId || Allied(self.PlayerId, building.PlayerId)) {
                 continue;
             }
 
@@ -134,6 +137,8 @@ public sealed class CombatSystem {
 
         return best;
     }
+
+    private bool Allied(int a, int b) => IsAllied?.Invoke(a, b) == true;
 
     private void TickTurrets(DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
         foreach (var building in buildings.Alive.ToArray()) {

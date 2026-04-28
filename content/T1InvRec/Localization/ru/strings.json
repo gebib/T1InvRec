@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Колёсико мыши",
         "ui.options.mouse.drag": "Перетаскивание",
         "ui.options.resolution": "Разрешение",
+        "ui.options.resolution_recommended": "{0} (рекомендуется)",
         "ui.options.volume_master": "Общая громкость",
         "ui.options.volume_music": "Музыка",
         "ui.options.volume_sfx": "SFX",

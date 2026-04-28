@@ -8,20 +8,22 @@ public static class TerminalDebugCommands {
         registry.Register(
             "set_terminal_transparancy",
             "set_terminal_transparancy <0-100%>",
+            "Sets window fill transparency (0-100%).",
             "Terminal",
             SetTransparency,
             "set_terminal_transparency",
             "term_alpha");
-        registry.Register("set_terminal_bg", "set_terminal_bg <#rrggbb>", "Terminal", SetColor, "term_bg");
-        registry.Register("set_terminal_frame", "set_terminal_frame <#rrggbb>", "Terminal", SetColor, "term_frame");
-        registry.Register("set_terminal_input", "set_terminal_input <#rrggbb>", "Terminal", SetColor, "term_input");
-        registry.Register("set_terminal_output", "set_terminal_output <#rrggbb>", "Terminal", SetColor, "term_output");
-        registry.Register("set_terminal_error", "set_terminal_error <#rrggbb>", "Terminal", SetColor, "term_error");
-        registry.Register("set_terminal_command", "set_terminal_command <#rrggbb>", "Terminal", SetColor, "term_command");
-        registry.Register("set_terminal_reset", "set_terminal_reset", "Terminal", Reset, "term_reset");
+        registry.Register("set_terminal_bg", "set_terminal_bg <#rrggbb>", "Sets the terminal background color.", "Terminal", SetColor, "term_bg");
+        registry.Register("set_terminal_frame", "set_terminal_frame <#rrggbb>", "Sets the terminal frame color.", "Terminal", SetColor, "term_frame");
+        registry.Register("set_terminal_input", "set_terminal_input <#rrggbb>", "Sets the input-line color.", "Terminal", SetColor, "term_input");
+        registry.Register("set_terminal_output", "set_terminal_output <#rrggbb>", "Sets output text color.", "Terminal", SetColor, "term_output");
+        registry.Register("set_terminal_error", "set_terminal_error <#rrggbb>", "Sets error text color.", "Terminal", SetColor, "term_error");
+        registry.Register("set_terminal_command", "set_terminal_command <#rrggbb>", "Sets help command-name color.", "Terminal", SetColor, "term_command");
+        registry.Register("set_terminal_reset", "set_terminal_reset", "Restores default colors, alpha, and size.", "Terminal", Reset, "term_reset");
         registry.Register(
             "set_terminal_window_sizexy",
             "set_terminal_window_sizexy " + DebugTerminalWindow.DefaultSizeUsage,
+            "Sets the terminal window size in pixels.",
             "Terminal",
             SetWindowSize,
             "set_terminal_size",

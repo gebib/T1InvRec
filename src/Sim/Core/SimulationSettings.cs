@@ -1,4 +1,5 @@
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Menus;
 
 namespace T1InvRec.Sim.Core;
 
@@ -13,6 +14,7 @@ public sealed class SimPlayerSlot {
     public FactionId Faction { get; init; } = FactionId.NAAF;
     public bool IsHuman { get; init; }
     public int SpawnSlot { get; init; }
+    public AiDifficulty Difficulty { get; init; } = AiDifficulty.Competent;
 }
 
 /// <summary>Per-match sim flags (not a platform concern).</summary>

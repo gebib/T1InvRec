@@ -13,12 +13,14 @@ using T1InvRec.Data.Campaign;
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Layout;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
 using T1InvRec.Data.Prefs;
 using T1InvRec.Data.Replays;
 using T1InvRec.Platform.Interfaces;
 using T1InvRec.Platform.Online;
+using T1InvRec.Render;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.HUD;
 using T1InvRec.UI.ImGui;
@@ -50,6 +52,8 @@ public class Game1 : Game {
     private Texture2D? _steamAvatar;
     private DebugTerminalOverlay _terminal = null!;
     private readonly InGameChatController _chat = new();
+    private readonly RtsCursor _shellCursor = new();
+    private Dictionary<string, Texture2D> _cursorTextures = new(StringComparer.OrdinalIgnoreCase);
     private SpriteFont _uiFont = null!;
 
     public Game1() : this(ClientLaunchOptions.Parse([])) {
@@ -62,7 +66,10 @@ public class Game1 : Game {
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         IsFixedTimeStep = false;
-        _graphics.PreferMultiSampling = false;
+        _graphics.PreferMultiSampling = true;
+        _graphics.PreparingDeviceSettings += (_, e) => {
+            e.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = 4;
+        };
         _graphics.SynchronizeWithVerticalRetrace = true;
         _display = new DisplayPolicy(this, _graphics);
         _display.ApplyLaunch();
@@ -75,6 +82,12 @@ public class Game1 : Game {
         _input = new InputMap(InputLayoutStore.LoadOrCreate());
         _campaign = CampaignProgressStore.LoadOrCreate();
         _prefs = UserPreferencesStore.LoadOrCreate();
+        var native = DisplayPolicy.NativeDesktopSize();
+        var recommended = DisplayResolutions.Recommend(native.Width, native.Height);
+        if (_prefs.CreatedNew) {
+            _prefs.Prefs.Resolution = recommended;
+            _prefs.Save();
+        }
         _steam = PlatformBootstrap.CreateAccountService();
         if (_steam is DevAccountService fake) {
             fake.ApplyClaim(fake.GetSteamId64(), fake.GetDisplayName(), DevAccountService.UniqueDeviceId());
@@ -101,12 +114,18 @@ public class Game1 : Game {
         var typeface = UiTypeface.Load();
         _ui.Initialize(GraphicsDevice, _spriteBatch, _uiFont, _pixel, sdf, typeface);
         if (_pack is not null) {
-            _match.Load(GraphicsDevice, _spriteBatch, _pixel, _uiFont, _pack);
+            _match.Load(GraphicsDevice, _spriteBatch, _pixel, _uiFont, typeface, _pack);
             _match.ReturnedToMenu += ExitBattleToMenu;
         }
 
         WireMenuHost();
+        if (_ui.Host is not null) {
+            _match.BindMenuAudio(_ui.Host.Audio);
+            _match.PlayMenuMusic();
+        }
+
         _ui.LoadPrimaryScreen();
+        LoadCursors();
         LoadSteamAvatar();
 
         _codeFont = CodeFont.Load();
@@ -125,6 +144,11 @@ public class Game1 : Game {
         _editor.Dispose();
         _match.ReturnedToMenu -= ExitBattleToMenu;
         _match.Dispose();
+        foreach (var tex in _cursorTextures.Values) {
+            tex.Dispose();
+        }
+
+        _cursorTextures.Clear();
         _ui.Dispose();
         _codeFont?.Dispose();
         _backend?.Dispose();
@@ -141,7 +165,9 @@ public class Game1 : Game {
             _input.InvertScrollHorizontal = host.Prefs.InvertScrollHorizontal;
         }
 
-        foreach (var evt in _input.Update(gameTime)) {
+        var inputEvents = _input.Update(gameTime);
+        if (IsActive) {
+            foreach (var evt in inputEvents) {
             if (evt.Kind != InputEventKind.Pressed) {
                 continue;
             }
@@ -178,6 +204,7 @@ public class Game1 : Game {
             if (evt.Action == InputAction.MenuForward) {
                 HandleMenuForward();
             }
+            }
         }
 
         if (_input.Stack.TerminalOpen) {
@@ -205,6 +232,19 @@ public class Game1 : Game {
             _ui.Host?.Goto(screen);
         }
 
+        if (_shell.InMatch) {
+            _match.FrozenHour = _terminal.Session.Runtime.FrozenHour;
+            _match.GameSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.GameSpeedSetting);
+            _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
+            _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
+            _match.FogOfWar = _terminal.Session.Runtime.FogOfWar;
+            _match.HearEnemyBaseControl = _terminal.Session.Runtime.HearEnemyBaseControl;
+            _match.UiScale = DisplayResolutions.UiScale(_prefs.Prefs.Resolution);
+            if (_input.Stack.TerminalOpen) {
+                _match.ApplyClock(_match.FrozenHour, 0f, _match.DayNightSpeed);
+            }
+        }
+
         if (!_input.Stack.TerminalOpen) {
             if (_shell.ShowsMenu) {
                 _ui.Update(gameTime);
@@ -212,7 +252,7 @@ public class Game1 : Game {
                 _ui.UpdatePause(gameTime);
             } else if (_shell.ShowsWorld) {
                 var playable = !_shell.ShowsPauseChrome && !_chat.Open;
-                _match.Update(gameTime, playable);
+                _match.Update(gameTime, playable, playable && IsActive ? inputEvents : []);
                 _ui.UpdateInGameChat(_chat, gameTime);
                 if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
                     _input.Stack.TryPop(InputContext.Text);
@@ -220,9 +260,9 @@ public class Game1 : Game {
             }
         }
 
-        var hideOsCursor = _shell.ShowsWorld && !_shell.ShowsPauseChrome && !_chat.Open && !_input.Stack.TerminalOpen;
-        IsMouseVisible = !hideOsCursor;
-        _match.ShowCursor = hideOsCursor;
+        var customCursor = IsActive && !UiCursor.WantText && _cursorTextures.ContainsKey("cursor_default");
+        IsMouseVisible = !customCursor;
+        _match.ShowCursor = false;
 
         UiCursor.Apply();
         base.Update(gameTime);
@@ -236,7 +276,7 @@ public class Game1 : Game {
             _ui.DrawMenuEnvironment();
             _ui.Draw();
         } else if (_shell.ShowsEditor) {
-            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            _spriteBatch.Begin(samplerState: DrawBatch.Sampler);
             if (_editor.Draw(gameTime, _spriteBatch, updateInput: IsActive && !_input.Stack.TerminalOpen)) {
                 EnterMenu();
             }
@@ -257,6 +297,7 @@ public class Game1 : Game {
             _ui.DrawOverlay(_terminal.Draw);
         }
 
+        DrawShellCursor();
         base.Draw(gameTime);
     }
 
@@ -386,6 +427,8 @@ public class Game1 : Game {
         host.Pack = _pack;
         host.Flags = _campaign.Flags;
         host.Prefs = _prefs.Prefs;
+        var desktop = DisplayPolicy.NativeDesktopSize();
+        host.RecommendedResolution = DisplayResolutions.Recommend(desktop.Width, desktop.Height);
         host.Studio = _studio;
         host.Steam = _steamSession;
         host.SteamAvatar = _steamAvatar;
@@ -428,6 +471,7 @@ public class Game1 : Game {
         BeginLoading();
         if (_pack is not null) {
             _match.Start(launch, _prefs.Prefs.StartingCredits);
+            _terminal.Session.Runtime.FogOfWar = _match.FogOfWar;
         }
 
         EndLoadingToGameplay();
@@ -514,6 +558,42 @@ public class Game1 : Game {
         var session = new DebugTerminalSession(DebugCommandCatalog.CreateDefault(), runtime);
         UiNavTrace.Sink = line => session.WriteLine(line, DebugLogKind.Group);
         return new DebugTerminalOverlay(session);
+    }
+
+    private void LoadCursors() {
+        foreach (var tex in _cursorTextures.Values) {
+            tex.Dispose();
+        }
+
+        _cursorTextures.Clear();
+        var root = _pack?.ContentRoot ?? Path.Combine("content", "T1InvRec");
+        foreach (var name in new[] { "default", "select", "move", "attack", "harvest", "no", "place", "repair", "sell" }) {
+            var path = Path.Combine(root, "_disposable", "cursors", name + "_disposable.png");
+            if (!File.Exists(path)) {
+                continue;
+            }
+
+            using var stream = File.OpenRead(path);
+            _cursorTextures["cursor_" + name] = Texture2D.FromStream(GraphicsDevice, stream);
+        }
+    }
+
+    private void DrawShellCursor() {
+        if (IsMouseVisible || !_cursorTextures.ContainsKey("cursor_default")) {
+            return;
+        }
+
+        var inMatch = _shell.ShowsWorld && !_shell.ShowsPauseChrome && !_chat.Open && !_input.Stack.TerminalOpen && _match.Running;
+        DrawBatch.Begin(_spriteBatch);
+        if (inMatch) {
+            _match.DrawCursor(_spriteBatch);
+        } else {
+            _shellCursor.Kind = RtsCursorKind.Default;
+            _shellCursor.PlaceSpriteKey = null;
+            _shellCursor.Draw(_spriteBatch, _cursorTextures);
+        }
+
+        _spriteBatch.End();
     }
 
     private void LoadSteamAvatar() {

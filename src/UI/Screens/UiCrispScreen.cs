@@ -50,7 +50,7 @@ public sealed class UiCrispScreen : UiScreen {
             $"Viewport:   {vp.Width}x{vp.Height}",
             $"UI logical: {UiContext.DesignWidth}x{UiContext.DesignHeight}",
             $"Scale:      {context.Scale:0.###}  offset {context.DesignOffset.X},{context.DesignOffset.Y}",
-            $"Sampler:    LinearClamp (text/AA)  PointClamp (native photos)",
+            $"Sampler:    LinearClamp (all player-facing draws)",
             $"MSAA:       {msaa}"
         ];
         for (var i = 0; i < diag.Length; i++) {

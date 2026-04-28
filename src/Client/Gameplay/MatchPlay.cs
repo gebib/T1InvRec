@@ -6,6 +6,7 @@ using T1InvRec.Client.Core;
 using T1InvRec.Client.Input;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
+using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
 using T1InvRec.Render;
@@ -14,6 +15,8 @@ using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
 using T1InvRec.UI.HUD;
 using T1InvRec.UI.Infrastructure;
+using T1InvRec.UI.Localization;
+using T1InvRec.UI.Core;
 
 namespace T1InvRec.Client.Gameplay;
 
@@ -41,25 +44,32 @@ public sealed class MatchPlay : IDisposable {
     private int _localPlayer;
     private FactionId _localFaction = FactionId.NAAF;
     private int _announcedWinner = -1;
-    private string? _lastReady;
     private bool _fog;
     private float _speed = 1f;
     private bool _hudWired;
+    private readonly List<(int Id, string Name, Color Color)> _seatInfo = [];
 
     public bool Running => _loop.Sim is not null;
     public HudOverlay Hud => _hud;
 
-    public void Load(GraphicsDevice device, SpriteBatch batch, Texture2D pixel, SpriteFont font, DataPack pack) {
+    public void Load(GraphicsDevice device, SpriteBatch batch, Texture2D pixel, SpriteFont font, UiTypeface? typeface, DataPack pack) {
         _device = device;
         _batch = batch;
         _pixel = pixel;
         _font = font;
+        _hud.Typeface = typeface;
         _data = pack.Registry;
         DisposeTextures();
         _textures = LoadTextures(device, pack.ContentRoot, pack.Registry);
         _audio.LoadFrom(pack.ContentRoot);
         WireHud();
     }
+
+    public void BindMenuAudio(T1InvRec.UI.Menus.MenuAudioHook hook) {
+        hook.PlaySfx = id => _audio.PlayBark(id);
+    }
+
+    public void PlayMenuMusic() => _audio.PlayMusic("menu");
 
     public void Start(MatchLaunch launch, int startingCredits) {
         if (_data is null) {
@@ -79,6 +89,7 @@ public sealed class MatchPlay : IDisposable {
 
         var players = new List<SimPlayerSlot>();
         _playerColors.Clear();
+        _seatInfo.Clear();
         var humanIndex = occupied.FindIndex(s => s.Kind == MatchSlotKind.Human);
         _localPlayer = humanIndex < 0 ? 0 : humanIndex;
         _localFaction = occupied[_localPlayer].Faction == FactionId.None ? FactionId.NAAF : occupied[_localPlayer].Faction;
@@ -87,22 +98,25 @@ public sealed class MatchPlay : IDisposable {
             var colorIndex = Math.Clamp(slot.ColorIndex, 0, SlotPalette.Count - 1);
             var (r, g, b) = SlotPalette.Hex[colorIndex];
             _playerColors[i] = new Color(r, g, b);
+            _seatInfo.Add((i, SlotLabel(slot, i), _playerColors[i]));
             players.Add(new SimPlayerSlot {
                 PlayerId = i,
                 Faction = slot.Faction == FactionId.None ? FactionId.NAAF : slot.Faction,
                 IsHuman = slot.Kind == MatchSlotKind.Human,
-                SpawnSlot = slot.Position >= 0 ? slot.Position : i
+                SpawnSlot = slot.Position >= 0 ? slot.Position : i,
+                Difficulty = slot.Difficulty
             });
         }
 
         _fog = setup.FogOfWar;
-        _speed = setup.GameSpeed <= 0 ? 1f : setup.GameSpeed;
+        _speed = 1f;
         _announcedWinner = -1;
-        _lastReady = null;
         _input.Selected.Clear();
         _input.PlaceDefId = null;
         _input.RepairMode = false;
         _input.SellMode = false;
+        _input.DiplomacyOpen = false;
+        _input.Beacons.Clear();
         _hud.RepairMode = false;
         _hud.SellMode = false;
         _hud.Tab = Ra2Tab.Buildings;
@@ -114,7 +128,7 @@ public sealed class MatchPlay : IDisposable {
             Players = players
         });
         _commands.Bind(_loop.Session);
-        FocusLocalHq();
+        FocusLocalHq(resetZoom: true);
         _audio.PlayMusic("skirmish");
         _audio.PlayBark("battle_control_online");
     }
@@ -126,32 +140,62 @@ public sealed class MatchPlay : IDisposable {
         _audio.PlayMusic("menu");
     }
 
-    public void Update(GameTime gameTime, bool playable) {
+    public void Update(GameTime gameTime, bool playable, IReadOnlyList<InputEvent>? events = null) {
         if (_loop.Sim is null || _data is null || _device is null) {
             return;
         }
 
         var vw = _device.Viewport.Width;
         var vh = _device.Viewport.Height;
-        _hud.Layout(vw, vh);
+        _camera.ResolutionScale = UiScale;
         _hud.Time = (float)gameTime.TotalGameTime.TotalSeconds;
-        var worldVw = Math.Max(64, vw - _hud.SidebarWidth);
-        _world.DayNight.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+        var worldVw = Math.Max(64, vw);
+        ApplyClock(FrozenHour, (float)gameTime.ElapsedGameTime.TotalSeconds, DayNightSpeed);
 
-        var mouse = Mouse.GetState();
+        var mouse = DeviceInput.Mouse();
         if (playable) {
-            _loop.Pump(gameTime.ElapsedGameTime.TotalSeconds * _speed, (kind, x, y) => {
+            _loop.Pump(gameTime.ElapsedGameTime.TotalSeconds * _speed, (kind, x, y, playerId) => {
+                if (AudioManager.IsBaseControl(kind) && !HearEnemyBaseControl && !IsFriendly(playerId)) {
+                    return;
+                }
+
                 var screen = _camera.WorldToView(x, y, worldVw, vh);
-                _audio.PlayWorld(kind, x, y, screen, worldVw, vh, _camera.Zoom);
+                _audio.PlayWorld(kind, x, y, screen, worldVw, vh, _camera.ViewScale);
+                if (kind is "shot" or "explode" or "place") {
+                    _input.NoteAction(T1InvRec.Sim.Core.FixedVector2.FromTile(x / 1024, y / 1024));
+                }
             });
             _commands.Bind(_loop.Session);
             if (_loop.Snapshot is { } live) {
-                _input.Update(_loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vh, _hud.Sidebar.X, gameTime);
-                _hud.RepairMode = _input.RepairMode;
-                _hud.SellMode = _input.SellMode;
-                _cursor.Kind = _input.Cursor;
-                _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed);
-                _hudBridge.ApplyHud(_hud, live, _data, _localPlayer, _localFaction, ref _lastReady, id => _input.BeginPlace(id));
+                _hudBridge.ApplyHud(_hud, live, _data, _localPlayer, _localFaction);
+            }
+        }
+
+        _hud.Layout(vw, vh, UiScale);
+
+        if (playable) {
+            if (_loop.Snapshot is { } live) {
+                if (!InputListen.WindowActive) {
+                    _input.ResetPointer();
+                    _hud.ResetPointer();
+                } else {
+                    _input.PointerOverBuildGrid = _hud.WantsWheel(new Point(mouse.X, mouse.Y));
+                    _input.Update(
+                        _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
+                        _hud.Sidebar, _hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? []);
+                    _hud.RepairMode = _input.RepairMode;
+                    _hud.SellMode = _input.SellMode;
+                    _hud.DiplomacyOpen = _input.DiplomacyOpen;
+                    _hud.DiplomacyRows = _seatInfo
+                        .Where(s => s.Id != _localPlayer)
+                        .Select(s => new HudOverlay.DiplomacyRow(s.Id, s.Name, _loop.Sim.Allied(_localPlayer, s.Id), s.Color))
+                        .ToList();
+                    _cursor.Kind = _input.Cursor;
+                    _cursor.PlaceSpriteKey = PlaceSpriteKey;
+                    _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed);
+                }
+
+                _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, worldVw, vh);
                 if (live.WinnerPlayerId >= 0 && _announcedWinner != live.WinnerPlayerId) {
                     _announcedWinner = live.WinnerPlayerId;
                     _audio.PlayBark(live.WinnerPlayerId == _localPlayer ? "you_are_victorious" : "you_have_lost");
@@ -159,7 +203,7 @@ public sealed class MatchPlay : IDisposable {
             }
 
             var look = _camera.ScreenToTile(worldVw / 2, vh / 2, worldVw, vh);
-            _audio.UpdateListener(look.tileX * 1024, look.tileY * 1024, _camera.Zoom);
+            _audio.UpdateListener(look.tileX * 1024, look.tileY * 1024, _camera.ViewScale);
         } else {
             _cursor.Kind = RtsCursorKind.Default;
         }
@@ -173,13 +217,13 @@ public sealed class MatchPlay : IDisposable {
         var snapshot = _loop.Snapshot;
         var vw = _device.Viewport.Width;
         var vh = _device.Viewport.Height;
-        _hud.Layout(vw, vh);
-        var worldVw = Math.Max(64, vw - _hud.SidebarWidth);
+        _hud.Layout(vw, vh, UiScale);
+        var worldVw = Math.Max(64, vw);
         _world.Draw(
             _device, _batch, _loop.Sim.Map, _data, snapshot, _camera,
-            _textures, _pixel, _playerColors, _input.Selected, worldVw, vh, _fog, _localPlayer);
-        _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-        var box = _input.CurrentBox(Mouse.GetState().X, Mouse.GetState().Y);
+            _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId);
+        DrawBatch.Begin(_batch);
+        var box = _input.CurrentBox(DeviceInput.Mouse().X, DeviceInput.Mouse().Y);
         if (box is { } r) {
             _batch.Draw(_pixel, new Rectangle(r.X, r.Y, r.Width, 1), Color.Lime);
             _batch.Draw(_pixel, new Rectangle(r.X, r.Bottom, r.Width, 1), Color.Lime);
@@ -187,35 +231,91 @@ public sealed class MatchPlay : IDisposable {
             _batch.Draw(_pixel, new Rectangle(r.Right, r.Y, 1, r.Height), Color.Lime);
         }
 
+        DrawPlacementTiles(worldVw, vh);
+        _batch.End();
+        _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UiBatch.Sampler);
+        DrawBuildingLabels(snapshot, worldVw, vh);
+        _hud.ClockText = _world.DayNight.ClockText;
         _hud.Draw(_batch, _pixel, _font, _textures);
+        _batch.End();
+        DrawBatch.Begin(_batch);
         _world.Minimap.Draw(_batch, _pixel, _loop.Sim.Map, snapshot, _playerColors, _hud.MinimapBounds, _fog, _localPlayer);
+        DrawBeacons(_loop.Sim.Map, _hud.MinimapBounds);
         if (ShowCursor) {
-            _cursor.Kind = _input.Cursor;
-            _cursor.Draw(_batch, _textures);
+            DrawCursor(_batch);
         }
 
         _batch.End();
     }
 
+    public bool ShowTileGrid { get; set; }
+    public bool HearEnemyBaseControl { get; set; }
+    public float UiScale { get; set; } = 1f;
+    public bool FogOfWar {
+        get => _fog;
+        set => _fog = value;
+    }
     public bool ShowCursor { get; set; } = true;
+    public RtsCursorKind CursorKind => _input.Cursor;
+    public string? PlaceSpriteKey {
+        get {
+            if (_input.PlaceDefId is null || _data is null || !_data.HasBuilding(_input.PlaceDefId)) {
+                return null;
+            }
+
+            return _data.Building(_input.PlaceDefId).Sprite;
+        }
+    }
+
+    public void DrawCursor(SpriteBatch batch) {
+        _cursor.Kind = _input.Cursor;
+        _cursor.PlaceSpriteKey = PlaceSpriteKey;
+        _cursor.Draw(batch, _textures);
+    }
+
+    public int? FrozenHour { get; set; }
+    public float GameSpeed {
+        get => _speed;
+        set => _speed = Math.Clamp(value, 0f, 20f);
+    }
+    public float DayNightSpeed { get; set; } = 1f;
+
+    /// <summary>Locks or advances the day/night cycle. Uses real time and its own speed, never sim speed.</summary>
+    public void ApplyClock(int? frozenHour, float dt = 0f, float dayNightSpeed = 1f) {
+        if (frozenHour is { } hour) {
+            _world.DayNight.FreezeAtHour(hour);
+            return;
+        }
+
+        if (dt > 0f) {
+            _world.DayNight.Update(dt, dayNightSpeed);
+        }
+    }
 
     public void Dispose() {
         Stop();
         DisposeTextures();
     }
 
-    private void FocusLocalHq() {
+    private void FocusLocalHq() => FocusLocalHq(resetZoom: false);
+
+    private void FocusLocalHq(bool resetZoom) {
         if (_loop.Sim is null) {
             return;
         }
 
+        if (resetZoom) {
+            _camera.Zoom = 1f;
+        }
+
         var hq = _loop.Sim.Buildings.FindHq(_localPlayer);
-        _camera.Zoom = 1f;
         if (hq is not null) {
             _camera.LookAtTile(hq.TileX, hq.TileY);
-        } else {
+        } else if (resetZoom) {
             _camera.FitMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, 1280, 720);
         }
+
+        _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, 1280, 720);
     }
 
     private void WireHud() {
@@ -244,10 +344,25 @@ public sealed class MatchPlay : IDisposable {
             }
 
             _camera.Pan = IsometricCamera.WorldToScreen((int)(u * _loop.Sim.Map.Width * 1024), (int)(v * _loop.Sim.Map.Height * 1024));
+            if (_device is not null) {
+                _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, Math.Max(64, _device.Viewport.Width), _device.Viewport.Height);
+            }
         };
+        _hud.DiplomacyAllyToggled += id => _loop.Sim?.ToggleAlly(_localPlayer, id);
         _input.UnitSelectedBark += () => _audio.PlayBark("sir");
         _input.MoveBark += () => _audio.PlayBark("acknowledged");
         _input.AttackBark += () => _audio.PlayBark("yes_sir");
+        _input.CheerBark += () => _audio.PlayBark("sir");
+        _input.TabRequested += tab => {
+            if (tab == Ra2Tab.Buildings && _hud.BuildingsUnlocked
+                || tab == Ra2Tab.Defense && _hud.DefenseUnlocked
+                || tab == Ra2Tab.Infantry && _hud.InfantryUnlocked
+                || tab == Ra2Tab.Vehicles && _hud.VehiclesUnlocked) {
+                _hud.Tab = tab;
+            }
+        };
+        _input.HomeCamera += FocusLocalHq;
+        _input.HudWheel += delta => _hud.ScrollBy(delta);
         _hud.ReturnToMenu += () => ReturnedToMenu?.Invoke();
     }
 
@@ -273,40 +388,64 @@ public sealed class MatchPlay : IDisposable {
 
     private static Dictionary<string, Texture2D> LoadTextures(GraphicsDevice device, string contentRoot, DefinitionRegistry data) {
         var loaded = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
-        void Add(string key, string rel) {
+        Texture2D FromPng(string path, bool mip) {
+            using var stream = File.OpenRead(path);
+            var raw = Texture2D.FromStream(device, stream);
+            if (!mip) {
+                return raw;
+            }
+
+            var built = UiMippedTexture.Build(device, raw, minSizeForMips: 24);
+            if (!ReferenceEquals(built, raw)) {
+                raw.Dispose();
+            }
+
+            return built;
+        }
+
+        void Add(string key, string rel, bool mip = true) {
             var path = Path.Combine(contentRoot, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path) || loaded.ContainsKey(key)) {
                 return;
             }
 
-            using var stream = File.OpenRead(path);
-            loaded[key] = Texture2D.FromStream(device, stream);
+            loaded[key] = FromPng(path, mip);
         }
 
         void AddPrefer(string key, params string[] rels) {
+            AddPreferMip(key, mip: true, rels);
+        }
+
+        void AddPreferMip(string key, bool mip, params string[] rels) {
             foreach (var rel in rels) {
                 var path = Path.Combine(contentRoot, rel.Replace('/', Path.DirectorySeparatorChar));
                 if (!File.Exists(path)) {
                     continue;
                 }
 
-                using var stream = File.OpenRead(path);
-                loaded[key] = Texture2D.FromStream(device, stream);
+                loaded[key] = FromPng(path, mip);
                 return;
             }
         }
 
-        Add("grass", "Environment/Terrain/grass.png");
-        Add("water", "Environment/Terrain/water.png");
-        Add("tree", "Environment/Foliage/tree.png");
-        Add("ore", "Environment/Props/ore.png");
-        AddPrefer("icon_barracks", "UI/HUD/icon_barracks.png");
-        AddPrefer("icon_warfactory", "UI/HUD/icon_warfactory_src.png", "UI/HUD/icon_warfactory.png");
-        AddPrefer("icon_turret", "UI/HUD/icon_turret_src.png", "UI/HUD/icon_turret.png");
-        AddPrefer("icon_infantry", "UI/HUD/icon_infantry.png");
-        AddPrefer("icon_tank", "UI/HUD/icon_tank_src.png", "UI/HUD/icon_tank.png");
-        AddPrefer("icon_harvester", "UI/HUD/icon_harvester_src.png", "UI/HUD/icon_harvester.png");
-        Add("icon_hq", "UI/HUD/icon_hq.png");
+        AddPreferMip("grass", false, "_disposable/terrain/grass_disposable.png");
+        AddPreferMip("dirt", false, "_disposable/terrain/dirt_disposable.png");
+        AddPreferMip("water", false, "_disposable/terrain/water_disposable.png");
+        AddPrefer("tree", "_disposable/terrain/tree_disposable.png");
+        for (var i = 1; i < 24; i++) {
+            AddPrefer("tree" + i, $"_disposable/terrain/tree{i}_disposable.png");
+        }
+        AddPrefer("ore", "_disposable/terrain/ore_disposable.png");
+        AddPrefer("oil", "_disposable/terrain/oil_disposable.png");
+        AddPrefer("waternode", "_disposable/terrain/waternode_disposable.png");
+        AddPrefer("geo", "_disposable/terrain/geo_disposable.png");
+        foreach (var icon in new[] {
+            "hq", "power", "refinery", "barracks", "factory", "radar", "airfield", "naval",
+            "tech", "repair", "superweapon", "infantry", "harvester", "tank", "heavytank", "aircraft", "boat"
+        }) {
+            AddPrefer("icon_" + icon, $"_disposable/hud/icon_{icon}_disposable.png");
+        }
+
         Add("tab_buildings", "UI/HUD/tab_buildings.png");
         Add("tab_defense", "UI/HUD/tab_defense.png");
         Add("tab_infantry", "UI/HUD/tab_infantry.png");
@@ -314,7 +453,7 @@ public sealed class MatchPlay : IDisposable {
         Add("btn_repair", "UI/HUD/btn_repair.png");
         Add("btn_sell", "UI/HUD/btn_sell.png");
         foreach (var cursor in new[] { "default", "select", "move", "attack", "harvest", "no", "place", "repair", "sell" }) {
-            Add("cursor_" + cursor, $"UI/Cursors/{cursor}.png");
+            AddPrefer("cursor_" + cursor, $"_disposable/cursors/{cursor}_disposable.png");
         }
 
         foreach (var unit in data.Units.Values) {
@@ -334,6 +473,172 @@ public sealed class MatchPlay : IDisposable {
         }
 
         return loaded;
+    }
+
+    private void DrawBuildingLabels(Sim.Snapshots.SimSnapshot snapshot, int worldVw, int vh) {
+        if (_font is null || _batch is null || _data is null || _pixel is null) {
+            return;
+        }
+
+        var mouse = DeviceInput.Mouse();
+        var friends = FriendlyPlayers();
+        foreach (var building in snapshot.Buildings) {
+            if (building.BuildRemaining > 0 || !_data.TryGetBuilding(building.DefId, out var def)) {
+                continue;
+            }
+
+            var friendly = friends.Contains(building.PlayerId);
+            var visible = !_fog || friendly
+                || snapshot.IsFogVisible(_localPlayer, building.TileX, building.TileY, snapshot.MapWidth);
+            if (!visible) {
+                continue;
+            }
+
+            var pos = _camera.WorldToView(building.TileX * 1024 + 512, building.TileY * 1024 + 512, worldVw, vh);
+            var hovered = Vector2.DistanceSquared(pos, new Vector2(mouse.X, mouse.Y)) < 70f * 70f;
+            var selected = _input.Selected.Contains(building.Id.Value);
+            if (friendly) {
+                if (!selected) {
+                    continue;
+                }
+            } else if (!hovered) {
+                continue;
+            }
+
+            var name = UiLocalizationBridge.Get(def.DisplayNameKey);
+            var size = _hud.Typeface is not null
+                ? _hud.Typeface.Measure(name, UiType.Caption)
+                : SpriteFontText.Measure(_font, name, UiType.Caption, UiTypeface.TrackingPixels(UiType.Caption));
+            var box = new Rectangle(
+                (int)MathF.Round(pos.X - size.X / 2f - 5),
+                (int)MathF.Round(pos.Y - 58 * _camera.ViewScale),
+                (int)MathF.Round(size.X) + 10,
+                (int)MathF.Round(size.Y) + 6);
+            _batch.Draw(_pixel, box, new Color(0, 0, 0, 210));
+            if (_hud.Typeface is not null) {
+                _hud.Typeface.Draw(_batch, name, new Vector2(box.X + 5, box.Y + 2), Color.White, UiType.Caption);
+            } else {
+                SpriteFontText.Draw(_batch, _font, name, new Vector2(box.X + 5, box.Y + 2), Color.White, UiType.Caption);
+            }
+        }
+    }
+
+    private bool IsFriendly(int playerId) {
+        return FriendlyPlayers().Contains(playerId);
+    }
+
+    private HashSet<int> FriendlyPlayers() {
+        var set = new HashSet<int> { _localPlayer };
+        if (_loop.Sim is null) {
+            return set;
+        }
+
+        foreach (var seat in _seatInfo) {
+            if (seat.Id != _localPlayer && _loop.Sim.Allied(_localPlayer, seat.Id)) {
+                set.Add(seat.Id);
+            }
+        }
+
+        return set;
+    }
+
+    private static string SlotLabel(MatchPlayerSlot slot, int index) {
+        var name = string.IsNullOrWhiteSpace(slot.Name) ? "P" + (index + 1) : slot.Name;
+        var kind = slot.Kind == MatchSlotKind.Ai ? "AI" : "Human";
+        return name + " · " + slot.Faction + " · " + kind;
+    }
+
+    private void DrawBeacons(T1InvRec.Data.Definitions.MapDef map, Rectangle minimap) {
+        if (_batch is null || _pixel is null || minimap.Width <= 0) {
+            return;
+        }
+
+        var cw = minimap.Width / (float)Math.Max(1, map.Width);
+        var ch = minimap.Height / (float)Math.Max(1, map.Height);
+        foreach (var beacon in _input.Beacons) {
+            var x = minimap.X + (int)(beacon.TileX * cw) - 2;
+            var y = minimap.Y + (int)(beacon.TileY * ch) - 2;
+            _batch.Draw(_pixel, new Rectangle(x, y, 5, 5), new Color(40, 220, 255));
+        }
+    }
+
+    private void DrawPlacementTiles(int worldVw, int vh) {
+        if (_batch is null || _pixel is null || _data is null || _loop.Sim is null || _input.PlaceDefId is null) {
+            return;
+        }
+
+        if (!_data.TryGetBuilding(_input.PlaceDefId, out var def)) {
+            return;
+        }
+
+        var (ox, oy) = _input.HoverTile;
+        var tiles = _loop.Sim.QueryPlacement(_localPlayer, ox, oy, def.Footprint);
+        foreach (var tile in tiles) {
+            var color = tile.Ok ? new Color(48, 220, 90, 120) : new Color(230, 36, 36, 150);
+            DrawIsoDiamond(tile.TileX, tile.TileY, worldVw, vh, color);
+        }
+    }
+
+    private void DrawIsoDiamond(int tileX, int tileY, int worldVw, int vh, Color color) {
+        if (_batch is null || _pixel is null) {
+            return;
+        }
+
+        var pos = _camera.WorldToView(tileX * 1024 + 512, tileY * 1024 + 512, worldVw, vh);
+        var hw = IsometricCamera.TileWidth * _camera.ViewScale * 0.5f;
+        var hh = IsometricCamera.TileHeight * _camera.ViewScale * 0.5f;
+        var n = pos + new Vector2(0, -hh);
+        var e = pos + new Vector2(hw, 0);
+        var s = pos + new Vector2(0, hh);
+        var w = pos + new Vector2(-hw, 0);
+        FillIsoDiamond(n, e, s, w, color);
+        DrawLine(n, e, color);
+        DrawLine(e, s, color);
+        DrawLine(s, w, color);
+        DrawLine(w, n, color);
+    }
+
+    private void FillIsoDiamond(Vector2 n, Vector2 e, Vector2 s, Vector2 w, Color color) {
+        if (_batch is null || _pixel is null) {
+            return;
+        }
+
+        var top = (int)MathF.Floor(n.Y);
+        var bottom = (int)MathF.Ceiling(s.Y);
+        for (var y = top; y <= bottom; y++) {
+            var t = (y - n.Y) / Math.Max(1f, s.Y - n.Y);
+            Vector2 left;
+            Vector2 right;
+            if (t < 0.5f) {
+                var u = t * 2f;
+                left = Vector2.Lerp(n, w, u);
+                right = Vector2.Lerp(n, e, u);
+            } else {
+                var u = (t - 0.5f) * 2f;
+                left = Vector2.Lerp(w, s, u);
+                right = Vector2.Lerp(e, s, u);
+            }
+
+            var x0 = (int)MathF.Floor(Math.Min(left.X, right.X));
+            var x1 = (int)MathF.Ceiling(Math.Max(left.X, right.X));
+            if (x1 > x0) {
+                _batch.Draw(_pixel, new Rectangle(x0, y, x1 - x0, 1), color);
+            }
+        }
+    }
+
+    private void DrawLine(Vector2 a, Vector2 b, Color color) {
+        if (_batch is null || _pixel is null) {
+            return;
+        }
+
+        var d = b - a;
+        var len = d.Length();
+        if (len < 1f) {
+            return;
+        }
+
+        _batch.Draw(_pixel, a, null, color, MathF.Atan2(d.Y, d.X), Vector2.Zero, new Vector2(len, 2f), SpriteEffects.None, 0f);
     }
 
     private void DisposeTextures() {

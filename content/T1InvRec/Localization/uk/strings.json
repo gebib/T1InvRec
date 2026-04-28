@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Коліщатко миші",
         "ui.options.mouse.drag": "Перетягування",
         "ui.options.resolution": "Роздільність",
+        "ui.options.resolution_recommended": "{0} (рекомендовано)",
         "ui.options.volume_master": "Загальна гучність",
         "ui.options.volume_music": "Музика",
         "ui.options.volume_sfx": "SFX",

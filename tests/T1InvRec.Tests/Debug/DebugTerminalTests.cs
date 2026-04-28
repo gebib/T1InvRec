@@ -21,7 +21,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "fog", "win", "speed", "ai", "net", "save", "render", "audio", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "set_fog", "win", "speed", "set_game_speed", "set_day_night_cycle_speed", "freeze_time_at", "ai", "net", "save", "render", "activate_tile_grid", "audio", "hear_enemy_base", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -33,6 +33,10 @@ public sealed class DebugTerminalTests {
             c.Name.Equals("set_terminal_transparency", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(session.Scrollback, line => line is { Kind: DebugLogKind.Input, Text: "> help" });
         Assert.Contains(session.Scrollback, line => line.Text.Contains("Registered commands", StringComparison.Ordinal));
+        var help = string.Join('\n', session.Scrollback.Select(line => line.Text));
+        Assert.Contains("set_fog [true|false]", help, StringComparison.Ordinal);
+        Assert.Contains("Turns fog of war on or off.", help, StringComparison.Ordinal);
+        Assert.Contains("Closes the terminal, not the game.", help, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -213,21 +217,118 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void Fog_OnMenu_SaysNeedsAMatch() {
+    public void SetFog_TogglesFlag() {
         var session = CreateSession();
-        session.InsertText("fog reveal");
+        Assert.False(session.Runtime.FogOfWar);
+        session.InsertText("set_fog true");
         session.Submit();
+        Assert.True(session.Runtime.FogOfWar);
+        session.InsertText("set_fog false");
+        session.Submit();
+        Assert.False(session.Runtime.FogOfWar);
+        session.InsertText("set_fog maybe");
+        session.Submit();
+        Assert.False(session.Runtime.FogOfWar);
         Assert.Contains(session.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("needs a match", StringComparison.OrdinalIgnoreCase));
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: set_fog", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public void Fog_InMatch_SaysNotImplementedYet() {
+    public void SetGameSpeed_InMatch_ClampsRange() {
         var session = CreateSession(inMatch: true);
-        session.InsertText("fog reveal");
+        session.InsertText("set_game_speed 8");
+        session.Submit();
+        Assert.Equal(8, session.Runtime.GameSpeedSetting);
+        Assert.Equal(8f, session.Runtime.SimSpeed);
+        session.InsertText("set_game_speed -10");
+        session.Submit();
+        Assert.Equal(-10, session.Runtime.GameSpeedSetting);
+        Assert.Equal(1f / 12f, session.Runtime.SimSpeed, 3);
+        session.InsertText("set_game_speed 21");
+        session.Submit();
+        Assert.Equal(-10, session.Runtime.GameSpeedSetting);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: set_game_speed", StringComparison.OrdinalIgnoreCase));
+        session.InsertText("set_day_night_cycle_speed 3");
+        session.Submit();
+        Assert.Equal(3, session.Runtime.DayNightCycleSpeed);
+        Assert.Equal(8f, DebugTimeScale.Multiplier(8));
+        Assert.Equal(1f, DebugTimeScale.Multiplier(1));
+        Assert.Equal(0.5f, DebugTimeScale.Multiplier(0));
+    }
+
+    [Fact]
+    public void ActivateTileGrid_TogglesFlag() {
+        var session = CreateSession();
+        Assert.False(session.Runtime.ShowTileGrid);
+        session.InsertText("activate_tile_grid true");
+        session.Submit();
+        Assert.True(session.Runtime.ShowTileGrid);
+        session.InsertText("activate_tile_grid false");
+        session.Submit();
+        Assert.False(session.Runtime.ShowTileGrid);
+        session.InsertText("activate_tile_grid maybe");
+        session.Submit();
+        Assert.False(session.Runtime.ShowTileGrid);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: activate_tile_grid", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void HearEnemyBase_TogglesFlag() {
+        var session = CreateSession();
+        Assert.False(session.Runtime.HearEnemyBaseControl);
+        session.InsertText("hear_enemy_base true");
+        session.Submit();
+        Assert.True(session.Runtime.HearEnemyBaseControl);
+        session.InsertText("hear_enemy_base false");
+        session.Submit();
+        Assert.False(session.Runtime.HearEnemyBaseControl);
+    }
+
+    [Fact]
+    public void FreezeTimeAt_InMatch_LocksHour() {
+        var session = CreateSession(inMatch: true);
+        session.InsertText("freeze_time_at 18");
+        session.Submit();
+        Assert.Equal(18, session.Runtime.FrozenHour);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind != DebugLogKind.Error && line.Text.Contains("18:00", StringComparison.Ordinal));
+        session.InsertText("freeze_time_at 7:30");
+        session.Submit();
+        Assert.Equal(7, session.Runtime.FrozenHour);
+    }
+
+    [Fact]
+    public void FreezeTimeAt_RejectsBadHour_AndNeedsMatch() {
+        var menu = CreateSession();
+        menu.InsertText("freeze_time_at 12");
+        menu.Submit();
+        Assert.Null(menu.Runtime.FrozenHour);
+        Assert.Contains(menu.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("needs a match", StringComparison.OrdinalIgnoreCase));
+
+        var match = CreateSession(inMatch: true);
+        match.InsertText("freeze_time_at 24");
+        match.Submit();
+        Assert.Null(match.Runtime.FrozenHour);
+        Assert.Contains(match.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: freeze_time_at", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void SetFog_NoArgs_PrintsCurrent() {
+        var session = CreateSession();
+        session.InsertText("set_fog");
         session.Submit();
         Assert.Contains(session.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("not implemented yet", StringComparison.OrdinalIgnoreCase));
+            line.Kind != DebugLogKind.Error && line.Text.Contains("set_fog: false", StringComparison.Ordinal));
+        session.InsertText("set_fog true");
+        session.Submit();
+        session.InsertText("set_fog");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind != DebugLogKind.Error && line.Text.Contains("set_fog: true", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -268,9 +369,12 @@ public sealed class DebugTerminalTests {
         session.InsertText("he");
         Assert.Equal("lp", session.SuggestionSuffix);
         Assert.True(session.TabComplete());
-        Assert.Equal("help", session.InputLine);
-        Assert.Equal(4, session.Caret);
+        Assert.Equal("help ", session.InputLine);
+        Assert.Equal(5, session.Caret);
         Assert.Equal("", session.SuggestionSuffix);
+        Assert.True(session.TabComplete());
+        Assert.EndsWith(" ", session.InputLine);
+        Assert.DoesNotContain("  ", session.InputLine, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -279,7 +383,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("unlock_c");
         Assert.StartsWith("am", session.SuggestionSuffix, StringComparison.OrdinalIgnoreCase);
         session.TabComplete();
-        Assert.Equal("unlock_cam", session.InputLine);
+        Assert.Equal("unlock_cam ", session.InputLine);
     }
 
     [Fact]
@@ -287,7 +391,33 @@ public sealed class DebugTerminalTests {
         var session = CreateSession();
         session.InsertText("cle");
         Assert.True(session.AcceptSuggestion());
-        Assert.Equal("clear", session.InputLine);
+        Assert.Equal("clear ", session.InputLine);
+    }
+
+    [Fact]
+    public void Suggest_PartialInsideName_PicksBestCommand() {
+        var session = CreateSession();
+        session.InsertText("fog");
+        Assert.Equal("set_fog", session.SuggestionHint);
+        Assert.Equal("", session.SuggestionSuffix);
+        Assert.True(session.AcceptSuggestion());
+        Assert.Equal("set_fog ", session.InputLine);
+
+        session.ApplyEdit(TextEditAction.SelectAll);
+        session.ApplyEdit(TextEditAction.Backspace);
+        session.InsertText("grid");
+        Assert.Equal("activate_tile_grid", session.SuggestionHint);
+        Assert.True(session.TabComplete());
+        Assert.Equal("activate_tile_grid ", session.InputLine);
+    }
+
+    [Fact]
+    public void Suggest_SkippedLetters_StillFindsCommand() {
+        var session = CreateSession();
+        session.InsertText("hlp");
+        Assert.Equal("help", session.Registry.Suggest("hlp"));
+        Assert.True(session.AcceptSuggestion());
+        Assert.Equal("help ", session.InputLine);
     }
 
     [Fact]
@@ -301,7 +431,7 @@ public sealed class DebugTerminalTests {
     public void ThrownHandler_PrintsError() {
         var registry = new DebugCommandRegistry();
         CoreDebugCommands.Register(registry);
-        registry.Register("boom", "boom", "Test", _ => throw new InvalidOperationException("nope"));
+        registry.Register("boom", "boom", "Throws on purpose.", "Test", _ => throw new InvalidOperationException("nope"));
         var session = new DebugTerminalSession(registry, new DebugRuntimeState());
         session.InsertText("boom");
         session.Submit();

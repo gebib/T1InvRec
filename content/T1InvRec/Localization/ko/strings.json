@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "마우스 휠",
         "ui.options.mouse.drag": "드래그",
         "ui.options.resolution": "해상도",
+        "ui.options.resolution_recommended": "{0} (권장)",
         "ui.options.volume_master": "마스터 볼륨",
         "ui.options.volume_music": "음악",
         "ui.options.volume_sfx": "SFX",

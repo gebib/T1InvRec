@@ -35,7 +35,7 @@ public sealed class ClientGameLoop {
         TickLoop = null;
     }
 
-    public void Pump(double dt, Action<string, int, int>? worldAudio) {
+    public void Pump(double dt, Action<string, int, int, int>? worldAudio) {
         if (Sim is null || Session is null || TickLoop is null) {
             return;
         }
@@ -54,8 +54,8 @@ public sealed class ClientGameLoop {
 
             Sim.Step();
             if (worldAudio is not null) {
-                foreach (var (kind, pos) in Sim.LastWorldEvents) {
-                    worldAudio(kind, pos.X, pos.Y);
+                foreach (var (kind, pos, playerId) in Sim.LastWorldEvents) {
+                    worldAudio(kind, pos.X, pos.Y, playerId);
                 }
             }
         }

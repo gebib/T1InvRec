@@ -34,8 +34,8 @@ public sealed class InputMap {
             return _matcher.Poll(Stack, [], false, false, false, [], gameTime.TotalGameTime);
         }
 
-        var keyboard = Keyboard.GetState();
-        var mouseActive = Mouse.GetState();
+        var keyboard = DeviceInput.Keyboard();
+        var mouseActive = DeviceInput.Mouse();
         var keys = keyboard.GetPressedKeys().Select(k => k.ToString()).ToArray();
         var mouseDown = DeviceInput.MouseDown();
         var padDown = DeviceInput.PadsDown();

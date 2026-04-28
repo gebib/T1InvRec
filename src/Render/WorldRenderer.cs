@@ -37,16 +37,24 @@ public sealed class WorldRenderer {
         Texture2D pixel,
         IReadOnlyDictionary<int, Color> playerColors,
         IReadOnlySet<int> selected,
+        IReadOnlySet<int> friendlyPlayers,
         int worldVw,
         int worldVh,
         bool fogEnabled = false,
-        int localPlayer = 0) {
+        int localPlayer = 0,
+        bool tileGrid = false,
+        int hoveredId = -1) {
         device.Clear(Color.Lerp(new Color(10, 14, 22), DayNight.Ambient, 0.15f));
-        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        DrawBatch.Begin(spriteBatch);
         _terrain.Draw(spriteBatch, map, snapshot, camera, textures, pixel, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         _fog.Draw(spriteBatch, pixel, map, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
-        _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
+        _terrain.DrawProps(spriteBatch, map, snapshot, camera, textures, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
+        _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId);
         DrawMapParallelogramBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
+        if (tileGrid) {
+            _terrain.DrawTileGrid(spriteBatch, pixel, map, camera, worldVw, worldVh);
+        }
+
         spriteBatch.End();
     }
 

@@ -36,10 +36,10 @@ public sealed class FogOfWarRenderer {
 
                 var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
                 var dest = new Rectangle(
-                    (int)(pos.X - IsometricCamera.TileWidth / 2f * camera.Zoom),
-                    (int)(pos.Y - IsometricCamera.TileHeight / 2f * camera.Zoom),
-                    (int)(IsometricCamera.TileWidth * camera.Zoom),
-                    (int)(IsometricCamera.TileHeight * camera.Zoom));
+                    (int)(pos.X - IsometricCamera.TileWidth / 2f * camera.ViewScale),
+                    (int)(pos.Y - IsometricCamera.TileHeight / 2f * camera.ViewScale),
+                    (int)(IsometricCamera.TileWidth * camera.ViewScale),
+                    (int)(IsometricCamera.TileHeight * camera.ViewScale));
                 spriteBatch.Draw(pixel, dest, Color.Black);
             }
         }

@@ -76,6 +76,7 @@ public sealed class MenuHost {
     public DataPack? Pack { get; set; }
     public CampaignFlags Flags { get; set; } = new();
     public UserPrefs Prefs { get; set; } = new();
+    public string RecommendedResolution { get; set; } = "1920x1080";
     public IStudioMenuClient? Studio { get; set; }
     public IOnlineSession? Steam { get; set; }
     public Texture2D? SteamAvatar { get; set; }

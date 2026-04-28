@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Mausrad",
         "ui.options.mouse.drag": "Ziehen",
         "ui.options.resolution": "Auflösung",
+        "ui.options.resolution_recommended": "{0} (empfohlen)",
         "ui.options.volume_master": "Gesamtlautstärke",
         "ui.options.volume_music": "Musik",
         "ui.options.volume_sfx": "SFX",

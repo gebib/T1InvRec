@@ -29,11 +29,13 @@ public sealed class UnitState {
     public FixedVector2 Goal;
     public int Cooldown;
     public int Cargo;
+    public string CargoKind = "ore";
     public List<FixedVector2> Path = [];
     public int PathIndex;
     public int Facing;
     public bool Moving;
     public bool Alive = true;
+    public int Xp;
 }
 
 /// <summary>Data-oriented-ish unit storage (list + dictionary).</summary>

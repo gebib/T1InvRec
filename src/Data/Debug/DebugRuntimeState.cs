@@ -15,6 +15,16 @@ public sealed class DebugRuntimeState {
     public string? GotoScreenRequested { get; set; }
     public bool PauseSim { get; set; }
     public float SimSpeed { get; set; } = 1f;
+    public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
+    public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
+    /// <summary>When set, the match day/night cycle stays locked at this 24-hour clock hour (0–23).</summary>
+    public int? FrozenHour { get; set; }
+    /// <summary>When true, draw the iso tile grid overlay. Off by default.</summary>
+    public bool ShowTileGrid { get; set; }
+    /// <summary>When true, draw fog of war. Seeded from match setup on launch.</summary>
+    public bool FogOfWar { get; set; }
+    /// <summary>When true, play enemy base-control VO (training, construction complete, etc.). Off by default.</summary>
+    public bool HearEnemyBaseControl { get; set; }
     public Action<bool>? PersistUnlockCampaigns { get; set; }
     public Action<bool>? PersistUnlockSpeedrun { get; set; }
     public Action<string>? CompleteMission { get; set; }

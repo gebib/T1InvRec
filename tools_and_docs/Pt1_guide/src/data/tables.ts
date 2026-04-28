@@ -18,7 +18,7 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
   ["Save", "Implement single-player save/load for the 6 missions"],
   ["3D listener", "Camera. World SFX 3D (zoom). Select/confirm barks 2D. Attack/death barks 3D at unit."],
   ["Walls", "One shared fully segmentable type (16 NESW tiles + destroyed)"],
-  ["Fog", "Start fully fogged. No re-fog after reveal. Debug fog reveal / fog reset."],
+  ["Fog", "Start fully fogged. No re-fog after reveal. Debug set_fog [true|false]."],
   ["Esc / mouse back", "Back only (Esc or mouse XButton1). Mouse forward (XButton2) restores the screen you just left. Quit only from a Quit button. Never Esc-to-quit."],
   ["Binds", "Every GDD default action id exists; unused (Cheer/C, …) are no-ops"],
   ["Languages", "Globe UI: en, zh-Hans, ru, de, es, pt-BR, fr, ja, ko, pl, it, tr, cs, uk. Extra OFL faces stay input fallbacks (chat/nicknames), not extra globe locales."],
@@ -193,13 +193,13 @@ export const TABLE_AUDIO: InfoTable = tbl("H. Audio — content/T1InvRec/Audio/"
 export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command set", ["Group", "Commands"], [
   ["Core", "help, clear, quit (closes terminal not app), version, datahash, unlock-campaigns [on|off]"],
   ["God", "god [on|off], give <resource> <n>, spawn <defId> [count]"],
-  ["Fog", "fog reveal, fog reset"],
+  ["Fog", "set_fog [true|false]"],
   ["Outcome", "win, lose, complete-mission"],
-  ["Time", "speed [0.5|1|2|4], pause [on|off]"],
+  ["Time", "set_game_speed <-10..20>, set_day_night_cycle_speed <-10..20>, freeze_time_at <hh>, pause [on|off]"],
   ["AI", "ai [on|off]"],
   ["Net", "net status, net hash"],
   ["Save", "save [slot], load [slot]"],
-  ["Render", "render lod [0|1|2], render bounds [on|off], render facings [on|off]"],
+  ["Render", "render lod [0|1|2], render bounds [on|off], render facings [on|off], activate_tile_grid [true|false]"],
   ["Audio", "audio listener viz [on|off], audio mute <bus>"],
 ]);
 

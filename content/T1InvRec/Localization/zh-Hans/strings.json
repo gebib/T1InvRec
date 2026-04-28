@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "鼠标滚轮",
         "ui.options.mouse.drag": "拖动",
         "ui.options.resolution": "分辨率",
+        "ui.options.resolution_recommended": "{0}（推荐）",
         "ui.options.volume_master": "主音量",
         "ui.options.volume_music": "音乐",
         "ui.options.volume_sfx": "音效",

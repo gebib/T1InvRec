@@ -7,7 +7,7 @@ namespace T1InvRec.Audio;
 /*
  * File: src/Audio/AudioManager.cs
  *
- * SFX, voice barks, and looping menu/skirmish music. World SFX are camera-aware.
+ * SFX, voice barks, menu ambient, and match golf-course bed. World SFX are camera-aware.
  */
 
 /// <summary>Central audio host for the vertical slice.</summary>
@@ -17,24 +17,28 @@ public sealed class AudioManager {
     private string? _musicId;
 
     public void LoadFrom(string contentRoot) {
-        void Add(string id, string rel) {
-            var path = Path.Combine(contentRoot, rel);
-            if (!File.Exists(path)) {
+        void Add(string id, params string[] rels) {
+            foreach (var rel in rels) {
+                var path = Path.Combine(contentRoot, rel);
+                if (!File.Exists(path)) {
+                    continue;
+                }
+
+                using var stream = new MemoryStream(File.ReadAllBytes(path));
+                Sfx.Load(id, SoundEffect.FromStream(stream));
                 return;
             }
-
-            using var stream = new MemoryStream(File.ReadAllBytes(path));
-            Sfx.Load(id, SoundEffect.FromStream(stream));
         }
 
-        Add("click", Path.Combine("Audio", "SFX", "UI", "click.wav"));
-        Add("confirm", Path.Combine("Audio", "SFX", "UI", "confirm.wav"));
-        Add("shot", Path.Combine("Audio", "SFX", "Combat", "shot.wav"));
-        Add("explode", Path.Combine("Audio", "SFX", "Combat", "explode.wav"));
-        Add("harvest", Path.Combine("Audio", "SFX", "Vehicles", "harvest.wav"));
-        Add("deposit", Path.Combine("Audio", "SFX", "Vehicles", "deposit.wav"));
-        Add("menu", Path.Combine("Audio", "Music", "menu.wav"));
-        Add("skirmish", Path.Combine("Audio", "Music", "skirmish.wav"));
+        Add("click", Path.Combine("_disposable", "audio", "ui_click_disposable.wav"));
+        Add("ui_hover", Path.Combine("_disposable", "audio", "ui_hover_disposable.wav"));
+        Add("confirm", Path.Combine("_disposable", "audio", "ui_confirm_disposable.wav"));
+        Add("shot", Path.Combine("_disposable", "audio", "shot_disposable.wav"));
+        Add("explode", Path.Combine("_disposable", "audio", "explode_disposable.wav"));
+        Add("harvest", Path.Combine("_disposable", "audio", "harvest_disposable.wav"));
+        Add("deposit", Path.Combine("_disposable", "audio", "deposit_disposable.wav"));
+        Add("menu", Path.Combine("_disposable", "audio", "menu_disposable.wav"));
+        Add("skirmish", Path.Combine("_disposable", "audio", "match_disposable.wav"));
         var voice = Path.Combine(contentRoot, "Audio", "Voice");
         if (Directory.Exists(voice)) {
             foreach (var file in Directory.GetFiles(voice, "*.wav", SearchOption.AllDirectories)) {
@@ -52,7 +56,7 @@ public sealed class AudioManager {
 
         _music?.Stop();
         _music?.Dispose();
-        _music = Sfx.CreateLoop(id, id == "menu" ? 0.28f : 0.24f);
+        _music = Sfx.CreateLoop(id, 0.36f);
         _musicId = id;
         _music?.Play();
     }
@@ -68,6 +72,11 @@ public sealed class AudioManager {
         if (_harvestCooldown > 0f) {
             _harvestCooldown -= 1f / 60f;
         }
+    }
+
+    public static bool IsBaseControl(string kind) {
+        return kind is "unit_ready" or "construction_complete" or "not_enough_resources" or "training"
+            or "place" or "repair" or "sell";
     }
 
     public void PlayWorld(string kind, int worldX, int worldY, Vector2 screenPos, int viewportWidth, int viewportHeight, float zoom) {

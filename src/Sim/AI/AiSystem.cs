@@ -1,8 +1,10 @@
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
+using T1InvRec.Data.Menus;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
 using T1InvRec.Sim.Economy;
+using T1InvRec.Sim.Pathfinding;
 using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Sim.AI;
@@ -10,76 +12,161 @@ namespace T1InvRec.Sim.AI;
 /*
  * File: src/Sim/AI/AiSystem.cs
  *
- * Skirmish AI: barracks → factory → units, then attack-move the human HQ.
+ * Light skirmish opponent: spend, place the spine, attack. Strength follows AiDifficulty.
+ * Commands only — no teleport / HP edits.
  */
 
-/// <summary>Simple scripted opponent for skeletal skirmish.</summary>
+/// <summary>Scripted command-source opponent. Difficulty changes tempo and army size.</summary>
 public sealed class AiSystem {
-    private int _cooldown;
+    private readonly int[] _cooldown = new int[8];
 
     public void Tick(
         int playerId,
         int tick,
+        AiDifficulty difficulty,
         DefinitionRegistry data,
         UnitStore units,
         BuildingStore buildings,
         EconomySystem economy,
-        CommandQueue queue) {
-        if (_cooldown > 0) {
-            _cooldown--;
+        CommandQueue queue,
+        Simulation sim) {
+        var profile = Profile(difficulty);
+        if (tick < profile.FirstActTick) {
             return;
         }
 
-        _cooldown = 40 + tick % 20;
+        if (_cooldown[playerId] > 0) {
+            _cooldown[playerId]--;
+            return;
+        }
+
+        _cooldown[playerId] = profile.Cooldown;
         var hq = buildings.FindHq(playerId);
         if (hq is null) {
             return;
         }
 
         var faction = data.Building(hq.DefId).Faction;
-        var barracksDef = SkirmishKit.FirstRole(data, faction, "barracks");
-        var factoryDef = SkirmishKit.FirstRole(data, faction, "factory");
-        var infantryDef = SkirmishKit.FirstOf(data, faction, "infantry");
-        var harvesterDef = SkirmishKit.FirstOf(data, faction, "harvester");
-        var tankDef = SkirmishKit.FirstOf(data, faction, "vehicle");
-        if (barracksDef is null || factoryDef is null) {
+        PlaceReady(playerId, tick, hq, data, buildings, queue, sim);
+        Expand(playerId, tick, hq, faction, profile, data, buildings, economy, queue, sim);
+        Train(playerId, tick, faction, profile, data, units, buildings, economy, queue);
+        Attack(playerId, tick, profile, data, units, buildings, queue, sim);
+    }
+
+    private static void PlaceReady(
+        int playerId,
+        int tick,
+        BuildingState hq,
+        DefinitionRegistry data,
+        BuildingStore buildings,
+        CommandQueue queue,
+        Simulation sim) {
+        var ready = sim.ReadyToPlace[playerId];
+        if (ready is null || !data.HasBuilding(ready)) {
             return;
         }
 
-        var barracks = buildings.Alive.FirstOrDefault(b => b.PlayerId == playerId && b.DefId == barracksDef.Id && b.IsComplete);
-        if (barracks is null) {
-            if (economy.Credits(playerId) >= barracksDef.CostCredits) {
+        var def = data.Building(ready);
+        var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, def.Footprint);
+        if (spot is null) {
+            return;
+        }
+
+        queue.Enqueue(new GameCommand {
+            Type = CommandType.PlaceBuilding,
+            PlayerId = playerId,
+            TargetTick = tick,
+            Source = hq.Id,
+            DefId = ready,
+            Destination = FixedVector2.FromTile(spot.Value.X, spot.Value.Y)
+        });
+    }
+
+    private static void Expand(
+        int playerId,
+        int tick,
+        BuildingState hq,
+        T1InvRec.Data.Enums.FactionId faction,
+        AiProfile profile,
+        DefinitionRegistry data,
+        BuildingStore buildings,
+        EconomySystem economy,
+        CommandQueue queue,
+        Simulation sim) {
+        if (sim.ReadyToPlace[playerId] is not null) {
+            return;
+        }
+
+        var barracksDef = SkirmishKit.FirstRole(data, faction, "barracks");
+        var factoryDef = SkirmishKit.FirstRole(data, faction, "factory");
+        if (barracksDef is null) {
+            return;
+        }
+
+        var hasBarracks = buildings.Alive.Any(b => b.PlayerId == playerId && b.DefId == barracksDef.Id);
+        if (!hasBarracks && economy.Credits(playerId) >= barracksDef.CostCredits) {
+            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, barracksDef.Footprint);
+            if (spot is { } p) {
                 queue.Enqueue(new GameCommand {
                     Type = CommandType.PlaceBuilding,
                     PlayerId = playerId,
                     TargetTick = tick,
                     Source = hq.Id,
                     DefId = barracksDef.Id,
-                    Destination = FixedVector2.FromTile(hq.TileX + 3, hq.TileY)
+                    Destination = FixedVector2.FromTile(p.X, p.Y)
                 });
             }
 
             return;
         }
 
-        var factory = buildings.Alive.FirstOrDefault(b => b.PlayerId == playerId && b.DefId == factoryDef.Id && b.IsComplete);
-        if (factory is null) {
-            if (economy.Credits(playerId) >= factoryDef.CostCredits) {
+        if (!profile.UseFactory || factoryDef is null) {
+            return;
+        }
+
+        var hasFactory = buildings.Alive.Any(b => b.PlayerId == playerId && b.DefId == factoryDef.Id);
+        if (!hasFactory && economy.Credits(playerId) >= factoryDef.CostCredits) {
+            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, factoryDef.Footprint);
+            if (spot is { } p) {
                 queue.Enqueue(new GameCommand {
                     Type = CommandType.PlaceBuilding,
                     PlayerId = playerId,
                     TargetTick = tick,
                     Source = hq.Id,
                     DefId = factoryDef.Id,
-                    Destination = FixedVector2.FromTile(hq.TileX, hq.TileY + 3)
+                    Destination = FixedVector2.FromTile(p.X, p.Y)
                 });
             }
+        }
+    }
 
+    private static void Train(
+        int playerId,
+        int tick,
+        T1InvRec.Data.Enums.FactionId faction,
+        AiProfile profile,
+        DefinitionRegistry data,
+        UnitStore units,
+        BuildingStore buildings,
+        EconomySystem economy,
+        CommandQueue queue) {
+        var army = units.Alive.Count(u => u.PlayerId == playerId && !data.Unit(u.DefId).CanHarvest);
+        if (army >= profile.MaxArmy) {
             return;
         }
 
+        var infantryDef = SkirmishKit.FirstOf(data, faction, "infantry");
+        var tankDef = SkirmishKit.FirstOf(data, faction, "vehicle");
+        var harvesterDef = SkirmishKit.FirstOf(data, faction, "harvester");
+        var barracksDef = SkirmishKit.FirstRole(data, faction, "barracks");
+        var factoryDef = SkirmishKit.FirstRole(data, faction, "factory");
+        var barracks = barracksDef is null ? null : buildings.Alive.FirstOrDefault(b =>
+            b.PlayerId == playerId && b.DefId == barracksDef.Id && b.IsComplete && b.ProductionDefId is null);
+        var factory = factoryDef is null ? null : buildings.Alive.FirstOrDefault(b =>
+            b.PlayerId == playerId && b.DefId == factoryDef.Id && b.IsComplete && b.ProductionDefId is null);
+
         var harvesters = harvesterDef is null ? 1 : units.Alive.Count(u => u.PlayerId == playerId && u.DefId == harvesterDef.Id);
-        if (harvesterDef is not null && harvesters == 0 && factory.ProductionDefId is null && economy.Credits(playerId) >= harvesterDef.CostCredits) {
+        if (harvesterDef is not null && factory is not null && harvesters == 0 && economy.Credits(playerId) >= harvesterDef.CostCredits) {
             queue.Enqueue(new GameCommand {
                 Type = CommandType.Produce,
                 PlayerId = playerId,
@@ -90,15 +177,7 @@ public sealed class AiSystem {
             return;
         }
 
-        if (infantryDef is not null && barracks.ProductionDefId is null && economy.Credits(playerId) >= infantryDef.CostCredits) {
-            queue.Enqueue(new GameCommand {
-                Type = CommandType.Produce,
-                PlayerId = playerId,
-                TargetTick = tick,
-                Source = barracks.Id,
-                DefId = infantryDef.Id
-            });
-        } else if (tankDef is not null && factory.ProductionDefId is null && economy.Credits(playerId) >= tankDef.CostCredits && tick % 2 == 0) {
+        if (profile.UseTanks && tankDef is not null && factory is not null && economy.Credits(playerId) >= tankDef.CostCredits && tick % 3 == 0) {
             queue.Enqueue(new GameCommand {
                 Type = CommandType.Produce,
                 PlayerId = playerId,
@@ -106,29 +185,124 @@ public sealed class AiSystem {
                 Source = factory.Id,
                 DefId = tankDef.Id
             });
-        }
-
-        var enemyHq = buildings.Alive.FirstOrDefault(b => b.PlayerId != playerId && SkirmishKit.IsHq(b.DefId));
-        if (enemyHq is null) {
             return;
         }
 
-        var dest = FixedVector2.FromTile(enemyHq.TileX, enemyHq.TileY);
+        if (infantryDef is not null && barracks is not null && economy.Credits(playerId) >= infantryDef.CostCredits) {
+            queue.Enqueue(new GameCommand {
+                Type = CommandType.Produce,
+                PlayerId = playerId,
+                TargetTick = tick,
+                Source = barracks.Id,
+                DefId = infantryDef.Id
+            });
+        }
+    }
+
+    private static void Attack(
+        int playerId,
+        int tick,
+        AiProfile profile,
+        DefinitionRegistry data,
+        UnitStore units,
+        BuildingStore buildings,
+        CommandQueue queue,
+        Simulation sim) {
+        var prey = NearestHostile(playerId, units, buildings, sim);
+        if (prey is null) {
+            return;
+        }
+
+        var dest = prey.Value.dest;
+        var target = prey.Value.id;
+        var sent = 0;
         foreach (var unit in units.Alive) {
             if (unit.PlayerId != playerId || data.Unit(unit.DefId).CanHarvest) {
                 continue;
             }
 
-            if (unit.Order == UnitOrder.Idle) {
-                queue.Enqueue(new GameCommand {
-                    Type = CommandType.Attack,
-                    PlayerId = playerId,
-                    TargetTick = tick,
-                    Source = unit.Id,
-                    Target = enemyHq.Id,
-                    Destination = dest
-                });
+            var shouldOrder = unit.Order == UnitOrder.Idle
+                              || (profile.Retarget && unit.Order != UnitOrder.AttackMove && tick % 30 == 0);
+            if (!shouldOrder) {
+                continue;
+            }
+
+            queue.Enqueue(new GameCommand {
+                Type = CommandType.Attack,
+                PlayerId = playerId,
+                TargetTick = tick,
+                Source = unit.Id,
+                Target = target,
+                Destination = dest
+            });
+            sent++;
+            if (sent >= profile.AttackWave) {
+                break;
             }
         }
     }
+
+    private static (EntityId id, FixedVector2 dest)? NearestHostile(int playerId, UnitStore units, BuildingStore buildings, Simulation sim) {
+        EntityId best = EntityId.None;
+        var bestD = long.MaxValue;
+        var dest = default(FixedVector2);
+        var origin = buildings.FindHq(playerId);
+        var ox = origin?.TileX ?? 0;
+        var oy = origin?.TileY ?? 0;
+        foreach (var unit in units.Alive) {
+            if (unit.PlayerId == playerId || sim.Allied(playerId, unit.PlayerId)) {
+                continue;
+            }
+
+            var d = Dist(ox, oy, unit.Position.TileX, unit.Position.TileY);
+            if (d < bestD) {
+                bestD = d;
+                best = unit.Id;
+                dest = unit.Position;
+            }
+        }
+
+        foreach (var building in buildings.Alive) {
+            if (building.PlayerId == playerId || sim.Allied(playerId, building.PlayerId)) {
+                continue;
+            }
+
+            var d = Dist(ox, oy, building.TileX, building.TileY);
+            if (d < bestD) {
+                bestD = d;
+                best = building.Id;
+                dest = FixedVector2.FromTile(building.TileX, building.TileY);
+            }
+        }
+
+        return best.IsNone ? null : (best, dest);
+    }
+
+    private static long Dist(int ax, int ay, int bx, int by) {
+        var dx = ax - bx;
+        var dy = ay - by;
+        return (long)dx * dx + (long)dy * dy;
+    }
+
+    private static AiProfile Profile(AiDifficulty difficulty) {
+        return difficulty switch {
+            AiDifficulty.CannonFodder => new AiProfile(40, 70, 4, false, false, 2, false),
+            AiDifficulty.FreshMeat => new AiProfile(16, 50, 6, false, true, 3, false),
+            AiDifficulty.Competent => new AiProfile(4, 32, 10, true, true, 5, false),
+            AiDifficulty.Dangerous => new AiProfile(2, 22, 14, true, true, 8, true),
+            AiDifficulty.Ruthless => new AiProfile(1, 16, 18, true, true, 10, true),
+            AiDifficulty.Unhinged => new AiProfile(0, 10, 24, true, true, 14, true),
+            AiDifficulty.ExtinctionEvent => new AiProfile(0, 6, 32, true, true, 20, true),
+            _ => new AiProfile(4, 32, 10, true, true, 5, false)
+        };
+    }
+
+    private readonly record struct AiProfile(
+        int FirstActTick,
+        int Cooldown,
+        int MaxArmy,
+        bool UseTanks,
+        bool UseFactory,
+        int AttackWave,
+        bool Retarget);
 }

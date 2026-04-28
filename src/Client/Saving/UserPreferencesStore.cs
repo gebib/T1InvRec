@@ -19,6 +19,8 @@ public sealed class UserPreferencesStore {
 
     public UserPrefs Prefs { get; set; } = new();
 
+    public bool CreatedNew { get; private set; }
+
     public static UserPreferencesStore LoadOrCreate(string? hintRoot = null) {
         var store = new UserPreferencesStore();
         var path = ResolvePath(hintRoot);
@@ -31,6 +33,8 @@ public sealed class UserPreferencesStore {
                 }
             } catch (JsonException) {
             }
+        } else {
+            store.CreatedNew = true;
         }
 
         return store;

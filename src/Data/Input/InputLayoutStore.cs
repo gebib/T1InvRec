@@ -26,6 +26,7 @@ public static class InputLayoutStore {
                 EnsureToggleTerminal(loaded);
                 EnsurePauseOrBackText(loaded);
                 EnsureMouseBrowseButtons(loaded);
+                EnsureBookmarkRecall(loaded);
                 return loaded;
             }
         }
@@ -34,6 +35,7 @@ public static class InputLayoutStore {
         EnsureToggleTerminal(defaults);
         EnsurePauseOrBackText(defaults);
         EnsureMouseBrowseButtons(defaults);
+        EnsureBookmarkRecall(defaults);
         var writePath = WriteTarget(contentHintRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(writePath)!);
         File.WriteAllText(writePath, JsonSerializer.Serialize(defaults, WriteOptions));
@@ -116,6 +118,26 @@ public static class InputLayoutStore {
         }
 
         existing.Contexts.RemoveAll(context => context == InputContext.Gameplay);
+    }
+
+    /// <summary>F1–F12 jump to a Ctrl+F bookmark. GDD only names the set chord.</summary>
+    public static void EnsureBookmarkRecall(InputLayout layout) {
+        for (var i = 1; i <= 12; i++) {
+            var slot = i;
+            if (layout.Bindings.Any(b =>
+                    b.Action == InputAction.CameraBookmark
+                    && string.Equals(b.Key, "F" + slot, StringComparison.OrdinalIgnoreCase)
+                    && !b.Ctrl)) {
+                continue;
+            }
+
+            layout.Bindings.Add(new InputBinding {
+                Action = InputAction.CameraBookmark,
+                Key = "F" + slot,
+                Slot = slot,
+                Contexts = [InputContext.Gameplay]
+            });
+        }
     }
 
     private static void EnsureChord(InputLayout layout, string key, bool ctrl, bool shift, bool alt) {

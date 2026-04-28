@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Roda do mouse",
         "ui.options.mouse.drag": "Arrastar",
         "ui.options.resolution": "Resolução",
+        "ui.options.resolution_recommended": "{0} (recomendado)",
         "ui.options.volume_master": "Volume principal",
         "ui.options.volume_music": "Música",
         "ui.options.volume_sfx": "SFX",

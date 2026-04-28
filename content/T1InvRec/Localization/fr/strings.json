@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Molette",
         "ui.options.mouse.drag": "Glisser",
         "ui.options.resolution": "Résolution",
+        "ui.options.resolution_recommended": "{0} (recommandé)",
         "ui.options.volume_master": "Volume principal",
         "ui.options.volume_music": "Musique",
         "ui.options.volume_sfx": "SFX",

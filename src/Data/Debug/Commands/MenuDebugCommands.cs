@@ -5,14 +5,14 @@ namespace T1InvRec.Data.Debug.Commands;
 /// </summary>
 public static class MenuDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
-        registry.Register("unlock_sr", "unlock_sr [true|false]", "Menu", UnlockSpeedrun, "unlock_speedrun", "unlock-speedrun");
-        registry.Register("complete_m", "complete_m <id>", "Menu", CompleteMission, "complete_mission", "complete-mission");
-        registry.Register("reset_prog", "reset_prog", "Menu", ResetProgress, "reset_progress", "reset-progress");
-        registry.Register("mp_first", "mp_first [true|false]", "Menu", MpFirstTime, "mp_first_time", "mp-first-time");
-        registry.Register("set_rank", "set_rank <name|0-11>", "Menu", SetRank, "set-rank");
-        registry.Register("hide_svc", "hide_svc [true|false]", "Menu", HideServiceStatus, "hide_service_status");
-        registry.Register("show_mk", "show_mk [true|false]", "Menu", ShowMenuKeys, "show_menu_keys", "show-menu-keys");
-        registry.Register("goto", "goto <screen>", "Menu", Goto);
+        registry.Register("unlock_sr", "unlock_sr [true|false]", "Unlocks speedrun in the menus.", "Menu", UnlockSpeedrun, "unlock_speedrun", "unlock-speedrun");
+        registry.Register("complete_m", "complete_m <id>", "Marks a mission id complete in campaign progress.", "Menu", CompleteMission, "complete_mission", "complete-mission");
+        registry.Register("reset_prog", "reset_prog", "Clears campaign progress (keeps unlock-all).", "Menu", ResetProgress, "reset_progress", "reset-progress");
+        registry.Register("mp_first", "mp_first [true|false]", "Sets the first-time multiplayer flag.", "Menu", MpFirstTime, "mp_first_time", "mp-first-time");
+        registry.Register("set_rank", "set_rank <name|0-11>", "Sets player rank by name or 0-11.", "Menu", SetRank, "set-rank");
+        registry.Register("hide_svc", "hide_svc [true|false]", "Hides or shows the menu service-status line.", "Menu", HideServiceStatus, "hide_service_status");
+        registry.Register("show_mk", "show_mk [true|false]", "Shows or hides menu keybind hints.", "Menu", ShowMenuKeys, "show_menu_keys", "show-menu-keys");
+        registry.Register("goto", "goto <screen>", "Opens a named menu screen.", "Menu", Goto);
     }
 
     private static void UnlockSpeedrun(DebugCommandContext ctx) {

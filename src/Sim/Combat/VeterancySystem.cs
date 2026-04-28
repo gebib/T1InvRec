@@ -3,15 +3,31 @@ namespace T1InvRec.Sim.Combat;
 /*
  * File: src/Sim/Combat/VeterancySystem.cs
  *
- * Stub for unit veterancy progression and combat bonuses (GDD a0 §12.2).
- * - Will track XP/kills and apply tier bonuses on UnitStore entities.
- * - Called from CombatSystem after engagements.
- * - Headless Sim only; no MonoGame/UI deps. TODO: implement per GDD.
+ * Unit veterancy ranks from GDD a0 §12.2.
  */
 
-/// <summary>
-///     Unit veterancy progression and bonuses (a0 §12.2).
-/// </summary>
-public sealed class VeterancySystem {
-    // TODO: Implement per GDD a0-a5 and a3_GameArchitecture.md.
+/// <summary>Unit veterancy ranks (a0 §12.2).</summary>
+public static class VeterancySystem {
+    public const int VeteranXp = 100;
+    public const int EliteXp = 250;
+    public const int HeroicXp = 500;
+    public const int KillXp = 50;
+    public const int StructureXp = 25;
+
+    /// <summary>0 regular, 1 veteran, 2 elite, 3 heroic.</summary>
+    public static int Rank(int xp) {
+        if (xp >= HeroicXp) {
+            return 3;
+        }
+
+        if (xp >= EliteXp) {
+            return 2;
+        }
+
+        if (xp >= VeteranXp) {
+            return 1;
+        }
+
+        return 0;
+    }
 }

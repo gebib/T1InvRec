@@ -34,7 +34,7 @@ public sealed class UiCoverageTests {
         };
         var dest = UiMippedTexture.DownsampleArea(src, 2, 2, 1, 1);
         Assert.Single(dest);
-        Assert.Equal(127, dest[0].R);
+        Assert.Equal(255, dest[0].R);
         Assert.Equal(127, dest[0].A);
     }
 }

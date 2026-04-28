@@ -1,15 +1,11 @@
-# Audio attribution (OpenGameArt)
+# Audio attribution
 
-Third-party audio used under free licenses. See each OGA page for full terms.
+Menu bed is project-generated **open-fairway ambient**. Match play uses a disposable golf-course nature recording.
 
-| File | Source | License | Author / page |
-|------|--------|---------|---------------|
-| `Music/menu.wav` | [Menu Chill Music](https://opengameart.org/content/menu-chill-music) | CC0 | OpenGameArt submission |
-| `Music/skirmish.wav` | [Determined Pursuit (epic orchestra loop)](https://opengameart.org/content/determined-pursuit-epic-orchestra-loop) | CC0 / public domain | OpenGameArt submission |
-| `SFX/UI/*.wav` | [UI Sound Effects](https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications) | Public domain samples (VSCO/VCSL lineage) | OGA pack |
-| `SFX/Vehicles/harvest.wav` | [Shovel Sound](https://opengameart.org/content/shovel-sound) (short dig/dirt) | CC0 / derived | OpenGameArt |
-| `SFX/Combat/*`, `SFX/Vehicles/deposit.wav` | [50 CC0 retro / synth SFX](https://opengameart.org/content/50-cc0-retro-synth-sfx) | CC0 | rubberduck |
+| File | Source | License | Notes |
+|------|--------|---------|-------|
+| `_disposable/audio/menu_disposable.wav` | Generated in-repo (`tools_and_docs/tmp/make_golf_course_ambient.py`) | Project | Quiet golf-course / open-lawn bed for menus |
+| `_disposable/audio/match_disposable.wav` | `Pt1Assets/NatureSoundsGolfCourseRELAX_CONCENTRATE.wav` | Disposable PT-1 | Gameplay loop |
+| `_disposable/audio/*_disposable.wav` (SFX) | Generated in-repo | Project | UI / combat / harvest clicks |
 
-Voice lines under `Voice/` are project content (not from the packs above).
-
-Converted OGG→WAV with ffmpeg where needed for MonoGame `SoundEffect`.
+Voice lines under `Voice/` are project content.

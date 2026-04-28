@@ -197,13 +197,13 @@ export const PHASE_PT04: Phase = {
         "pt04-t2",
         "Built-ins: help, clear, quit, version, datahash, unlock-campaigns.",
         C,
-        "unlock-campaigns bypasses GDD emblem locks for testing. help lists registered names.",
+        "unlock-campaigns bypasses GDD emblem locks for testing. help lists each command with usage and a short description of what it does.",
       ),
       todo(
         "pt04-t3",
         "Register module commands as those systems exist (table).",
         H,
-        "When fog exists, fog reveal/reset start working. Unknown names print an error. No crash. Commands that need a match say so if used on the menu.",
+        "When fog exists, set_fog [true|false] turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu.",
       ),
       todo(
         "pt04-t4",

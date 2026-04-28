@@ -48,6 +48,7 @@ public sealed class UiRuntimeBootstrap : IDisposable {
 
         Host.Tick(gameTime);
         _context.MenuTime = Host.Time;
+        _context.PlayMenuSfx = Host.Audio.PlaySfx;
         _context.MenuContent = Content;
         _context.MenuKeys = Host.MenuKeys;
         _context.Typing = Host.FocusedField is { Editing: true };
@@ -83,6 +84,7 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         }
 
         Host.Tick(gameTime);
+        _context.PlayMenuSfx = Host.Audio.PlaySfx;
         _context.MenuContent = Content;
         _context.MenuKeys = Host.MenuKeys;
         _context.Typing = Host.FocusedField is { Editing: true };

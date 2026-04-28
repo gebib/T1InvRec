@@ -3,6 +3,7 @@ namespace T1InvRec.Data.Debug;
 public sealed class DebugCommandDefinition {
     public required string Name { get; init; }
     public required string Usage { get; init; }
+    public required string Summary { get; init; }
     public required string Group { get; init; }
     public required Action<DebugCommandContext> Execute { get; init; }
 }
@@ -29,8 +30,9 @@ public sealed class DebugCommandContext {
         Print(line, DebugLogKind.Group);
     }
 
-    public void PrintCommand(string name, string usage) {
-        Print(name + "\t" + usage, DebugLogKind.Command);
+    public void PrintCommand(string name, string usage, string? summary = null) {
+        var detail = string.IsNullOrWhiteSpace(summary) ? usage : usage + "  —  " + summary;
+        Print(name + "\t" + detail, DebugLogKind.Command);
     }
 
     public void PrintError(string line) {
@@ -72,7 +74,7 @@ public sealed class DebugCommandRegistry {
         }
     }
 
-    public void Register(string name, string usage, string group, Action<DebugCommandContext> execute, params string[] aliases) {
+    public void Register(string name, string usage, string summary, string group, Action<DebugCommandContext> execute, params string[] aliases) {
         if (string.IsNullOrWhiteSpace(name)) {
             throw new ArgumentException("Command name is required.", nameof(name));
         }
@@ -80,6 +82,7 @@ public sealed class DebugCommandRegistry {
         var def = new DebugCommandDefinition {
             Name = name.Trim(),
             Usage = usage,
+            Summary = summary ?? "",
             Group = group,
             Execute = execute
         };
@@ -121,40 +124,64 @@ public sealed class DebugCommandRegistry {
     }
 
     /// <summary>
-    ///     Command names and aliases that start with <paramref name="prefix"/>, canonical names first.
+    ///     Best command names for <paramref name="query"/>. Prefix matches stay first and exclusive
+    ///     when any exist; otherwise word-segment, substring, then subsequence.
+    ///     Canonical names sort ahead of aliases at the same rank.
     /// </summary>
-    public IReadOnlyList<string> CompletionsFor(string prefix) {
-        if (string.IsNullOrEmpty(prefix)) {
+    public IReadOnlyList<string> CompletionsFor(string query) {
+        return RankedMatches(query).ConvertAll(hit => hit.Name);
+    }
+
+    public string? Suggest(string query) {
+        var matches = RankedMatches(query);
+        return matches.Count == 0 ? null : matches[0].Name;
+    }
+
+    private List<RankedHit> RankedMatches(string query) {
+        if (string.IsNullOrEmpty(query)) {
             return [];
         }
 
-        var canonical = new List<string>();
-        var aliases = new List<string>();
+        var hits = new List<RankedHit>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var command in Commands) {
-            if (command.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && seen.Add(command.Name)) {
-                canonical.Add(command.Name);
+        foreach (var pair in _commands) {
+            if (!seen.Add(pair.Key) || !DebugCommandMatch.TryScore(query, pair.Key, out var kind, out var index)) {
+                continue;
             }
+
+            var canonical = string.Equals(pair.Key, pair.Value.Name, StringComparison.OrdinalIgnoreCase);
+            hits.Add(new RankedHit(pair.Key, kind, index, pair.Key.Length, canonical ? 0 : 1));
         }
 
-        foreach (var key in _commands.Keys) {
-            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && seen.Add(key)) {
-                aliases.Add(key);
-            }
+        if (hits.Count == 0) {
+            return hits;
         }
 
-        canonical.Sort(StringComparer.OrdinalIgnoreCase);
-        aliases.Sort(StringComparer.OrdinalIgnoreCase);
-        if (aliases.Count == 0) {
-            return canonical;
-        }
-
-        canonical.AddRange(aliases);
-        return canonical;
+        var bestKind = hits.Min(hit => hit.Kind);
+        hits.RemoveAll(hit => hit.Kind != bestKind);
+        hits.Sort();
+        return hits;
     }
 
-    public string? Suggest(string prefix) {
-        var matches = CompletionsFor(prefix);
-        return matches.Count == 0 ? null : matches[0];
+    private readonly record struct RankedHit(string Name, int Kind, int Index, int Length, int Alias) : IComparable<RankedHit> {
+        public int CompareTo(RankedHit other) {
+            var kind = Kind.CompareTo(other.Kind);
+            if (kind != 0) {
+                return kind;
+            }
+
+            var index = Index.CompareTo(other.Index);
+            if (index != 0) {
+                return index;
+            }
+
+            var length = Length.CompareTo(other.Length);
+            if (length != 0) {
+                return length;
+            }
+
+            var alias = Alias.CompareTo(other.Alias);
+            return alias != 0 ? alias : string.Compare(Name, other.Name, StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

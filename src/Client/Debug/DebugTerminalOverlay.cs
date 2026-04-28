@@ -210,8 +210,14 @@ public sealed class DebugTerminalOverlay {
         var prompt = "> ";
         var line = Session.InputLine;
         var suffix = Session.SuggestionSuffix;
-        if (suffix.Length > 0) {
-            DrawLine(context, font, prompt + line + suffix, origin.X, origin.Y, new Color(90, 102, 118));
+        var hint = Session.SuggestionHint;
+        var ghost = suffix.Length > 0
+            ? prompt + line + suffix
+            : hint.Length > 0
+                ? prompt + line + "  → " + hint
+                : "";
+        if (ghost.Length > 0) {
+            DrawLine(context, font, ghost, origin.X, origin.Y, new Color(90, 102, 118));
         }
 
         DrawLine(context, font, prompt + line, origin.X, origin.Y, ColorFor(DebugLogKind.Input));

@@ -116,6 +116,30 @@ public sealed class InputRouterTests {
     }
 
     [Fact]
+    public void LeftClick_OnGameplay_EmitsSelectAndCommand() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        matcher.Poll(stack, [], false, false, false, [], TimeSpan.Zero);
+        var down = matcher.Poll(stack, [], false, false, false, ["Left"], TimeSpan.FromMilliseconds(16));
+        Assert.Contains(down, e => e.Action == InputAction.Select && e.Kind == InputEventKind.Pressed);
+        Assert.Contains(down, e => e.Action == InputAction.Command && e.Kind == InputEventKind.Pressed);
+        Assert.Contains(down, e => e.Action == InputAction.BoxSelect && e.Kind == InputEventKind.Held);
+        var up = matcher.Poll(stack, [], false, false, false, [], TimeSpan.FromMilliseconds(32));
+        Assert.Contains(up, e => e.Kind == InputEventKind.Released && e.Action is InputAction.Select or InputAction.Command);
+    }
+
+    [Fact]
+    public void ArrowHold_OnGameplay_EmitsCameraPan() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        matcher.Poll(stack, [], false, false, false, [], TimeSpan.Zero);
+        var held = matcher.Poll(stack, ["Up"], false, false, false, [], TimeSpan.FromMilliseconds(16));
+        Assert.Contains(held, e => e.Action == InputAction.CameraPanUp && e.Kind == InputEventKind.Held);
+    }
+
+    [Fact]
     public void DoubleTapT_EmitsSelectTypeThenSelectTypeAll() {
         var matcher = new InputMatcher(DefaultInputLayout.Create());
         var stack = new InputContextStack();

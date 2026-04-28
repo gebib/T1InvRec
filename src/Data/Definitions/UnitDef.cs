@@ -27,6 +27,7 @@ public sealed class UnitDef {
     public int CostCredits => Cost.Credits > 0 ? Cost.Credits : Cost.Ore;
     public int BuildTicks => Math.Max(12, CostCredits / 20);
     public bool CanHarvest => string.Equals(Category, "harvester", StringComparison.OrdinalIgnoreCase);
+    public bool CanDeploy => string.Equals(Category, "mcv", StringComparison.OrdinalIgnoreCase);
     public int CargoCapacity => CanHarvest ? 200 : 0;
     public int Radius => 1;
     public int MoveSpeed => Math.Max(48, Speed) * 4;

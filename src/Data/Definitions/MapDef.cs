@@ -20,6 +20,7 @@ public sealed class MapDef {
     public List<MapSpawnDef> Spawns { get; set; } = [];
     public List<MapResourceNodeDef> Resources { get; set; } = [];
     public List<MapRectDef> WaterRects { get; set; } = [];
+    public List<MapRectDef> DirtRects { get; set; } = [];
     public List<MapCellDef> BlockedTiles { get; set; } = [];
 
     private char[]? _tiles;
@@ -28,8 +29,13 @@ public sealed class MapDef {
         get {
             var nodes = new List<MapOreNode>();
             foreach (var resource in Resources) {
-                if (resource.Type is "ore" or "oil") {
-                    nodes.Add(new MapOreNode { X = resource.X, Y = resource.Y, Amount = 2500 });
+                if (resource.Type is "ore" or "oil" or "water" or "geo") {
+                    nodes.Add(new MapOreNode {
+                        X = resource.X,
+                        Y = resource.Y,
+                        Amount = 2500,
+                        Type = resource.Type
+                    });
                 }
             }
 
@@ -75,13 +81,20 @@ public sealed class MapDef {
         var h = Math.Max(1, Height);
         _tiles = new char[w * h];
         Array.Fill(_tiles, 'G');
+        foreach (var rect in DirtRects) {
+            StampRect(rect, 'D');
+        }
+
         foreach (var rect in WaterRects) {
             StampRect(rect, 'W');
         }
 
         foreach (var cell in BlockedTiles) {
             if ((uint)cell.X < (uint)w && (uint)cell.Y < (uint)h) {
-                _tiles[cell.Y * w + cell.X] = 'T';
+                var i = cell.Y * w + cell.X;
+                if (_tiles[i] != 'W') {
+                    _tiles[i] = 'T';
+                }
             }
         }
     }
@@ -112,6 +125,7 @@ public sealed class MapOreNode {
     public int X { get; set; }
     public int Y { get; set; }
     public int Amount { get; set; } = 2500;
+    public string Type { get; set; } = "ore";
 }
 
 public sealed class MapResourceNodeDef {

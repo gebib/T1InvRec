@@ -15,7 +15,12 @@ public sealed class ProductionSystem {
     public List<(int PlayerId, string DefId)> FinishedBuildings { get; } = [];
     public List<(int PlayerId, string DefId, FixedVector2 Position)> FinishedUnits { get; } = [];
 
-    public void Tick(DefinitionRegistry data, BuildingStore buildings, UnitStore units, Pathfinding.PathGrid grid) {
+    public void Tick(
+        DefinitionRegistry data,
+        BuildingStore buildings,
+        UnitStore units,
+        Pathfinding.PathGrid grid,
+        Func<int, bool>? lowPower = null) {
         FinishedBuildings.Clear();
         FinishedUnits.Clear();
         foreach (var building in buildings.Alive.ToArray()) {
@@ -23,12 +28,20 @@ public sealed class ProductionSystem {
                 continue;
             }
 
+            var stall = lowPower?.Invoke(building.PlayerId) == true;
             if (building.BuildRemaining > 0) {
-                building.BuildRemaining--;
+                if (!stall || building.BuildRemaining % 2 == 0) {
+                    building.BuildRemaining--;
+                }
+
                 continue;
             }
 
             if (building.ProductionDefId is null) {
+                continue;
+            }
+
+            if (stall && building.ProductionRemaining % 2 == 1) {
                 continue;
             }
 

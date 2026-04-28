@@ -11,7 +11,7 @@ namespace T1InvRec.UI.Menus;
 public static class MenuEnvironment {
     public static void DrawStill(SpriteBatch spriteBatch, Texture2D still, int viewWidth, int viewHeight) {
         var (x, y, w, h) = LetterboxMath.NativeCentered(viewWidth, viewHeight, still.Width, still.Height);
-        spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
         spriteBatch.Draw(still, new Rectangle(x, y, w, h), Color.White);
         spriteBatch.End();
     }

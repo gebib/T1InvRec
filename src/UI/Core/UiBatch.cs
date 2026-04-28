@@ -5,9 +5,8 @@ namespace T1InvRec.UI.Core;
 
 /// <summary>
 ///     SpriteBatch wrapper for the 1920×1080 UI pass.
-///     LinearClamp is required so coverage-AA font atlases (Orbitron / Source Code Pro) stay sharp.
-///     1×1 pixel fills and integer-snapped borders stay razor-edged under linear sampling.
-///     Native-resolution photographs use a separate PointClamp begin/end.
+///     LinearClamp is the player-facing sampler for menus, HUD, world sprites, and tiles.
+///     Coverage-AA font atlases stay sharp; 1×1 pixel fills stay razor-edged.
 /// </summary>
 public static class UiBatch {
     public static readonly SamplerState Sampler = SamplerState.LinearClamp;

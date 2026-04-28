@@ -14,4 +14,18 @@ public sealed class InputListenTests {
             InputListen.WindowActive = previous;
         }
     }
+
+    [Fact]
+    public void DeviceInput_MouseButtonsReleasedWhenWindowInactive() {
+        var previous = InputListen.WindowActive;
+        try {
+            InputListen.WindowActive = false;
+            var mouse = DeviceInput.Mouse();
+            Assert.Equal(Microsoft.Xna.Framework.Input.ButtonState.Released, mouse.LeftButton);
+            Assert.Equal(Microsoft.Xna.Framework.Input.ButtonState.Released, mouse.RightButton);
+            Assert.Equal(Microsoft.Xna.Framework.Input.ButtonState.Released, mouse.MiddleButton);
+        } finally {
+            InputListen.WindowActive = previous;
+        }
+    }
 }

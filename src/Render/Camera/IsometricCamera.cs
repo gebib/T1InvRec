@@ -18,6 +18,12 @@ public sealed class IsometricCamera {
     public Vector2 Pan { get; set; }
     public float Zoom { get; set; } = 1f;
 
+    /// <summary>Settings resolution versus 1920×1080. Window resize does not change this.</summary>
+    public float ResolutionScale { get; set; } = 1f;
+
+    /// <summary>User zoom × resolution scale. Use for projection and sprite size.</summary>
+    public float ViewScale => Zoom * Math.Max(0.01f, ResolutionScale);
+
     public static Vector2 WorldToScreen(int worldX, int worldY) {
         var tx = worldX / (float)WorldPerTile;
         var ty = worldY / (float)WorldPerTile;
@@ -67,15 +73,15 @@ public sealed class IsometricCamera {
 
     public Vector2 WorldToView(int worldX, int worldY, int viewportWidth, int viewportHeight) {
         var screen = WorldToScreen(worldX, worldY);
-        return (screen - Pan) * Zoom + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
+        return (screen - Pan) * ViewScale + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
     }
 
     public Vector2 ScreenToView(Vector2 screen, int viewportWidth, int viewportHeight) {
-        return (screen - Pan) * Zoom + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
+        return (screen - Pan) * ViewScale + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
     }
 
     public (int tileX, int tileY) ScreenToTile(int sx, int sy, int viewportWidth, int viewportHeight) {
-        var local = (new Vector2(sx, sy) - new Vector2(viewportWidth / 2f, viewportHeight / 2f)) / Zoom + Pan;
+        var local = (new Vector2(sx, sy) - new Vector2(viewportWidth / 2f, viewportHeight / 2f)) / ViewScale + Pan;
         var tx = local.X / (TileWidth / 2f);
         var ty = local.Y / (TileHeight / 2f);
         var mapX = (ty + tx) / 2f;
@@ -113,13 +119,27 @@ public sealed class IsometricCamera {
     }
 
     public void PanBy(Vector2 deltaScreen) {
-        Pan += deltaScreen / Zoom;
+        Pan += deltaScreen / ViewScale;
     }
 
+    /// <summary>Center the view on a tile. Does not change zoom.</summary>
     public void LookAtTile(int tileX, int tileY) {
         Pan = WorldToScreen(tileX * WorldPerTile + WorldPerTile / 2, tileY * WorldPerTile + WorldPerTile / 2);
-        if (Zoom < 0.7f) {
-            Zoom = 1f;
+    }
+
+    /// <summary>Keeps the view center on a map tile so the camera cannot leave the map.</summary>
+    public void ClampToMap(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight) {
+        if (mapWidth <= 0 || mapHeight <= 0) {
+            return;
         }
+
+        var (tx, ty) = ScreenToTile(viewportWidth / 2, viewportHeight / 2, viewportWidth, viewportHeight);
+        var cx = Math.Clamp(tx, 0, mapWidth - 1);
+        var cy = Math.Clamp(ty, 0, mapHeight - 1);
+        if (cx == tx && cy == ty) {
+            return;
+        }
+
+        LookAtTile(cx, cy);
     }
 }

@@ -5,19 +5,19 @@ namespace T1InvRec.Data.Debug.Commands;
 /// </summary>
 public static class CoreDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
-        registry.Register("help", "help", "Core", Help);
-        registry.Register("clear", "clear", "Core", ctx => ctx.Session.Clear());
-        registry.Register("quit", "quit | exit (closes the terminal)", "Core", ctx => {
+        registry.Register("help", "help", "Lists every command with usage and what it does.", "Core", Help);
+        registry.Register("clear", "clear", "Clears the terminal scrollback.", "Core", ctx => ctx.Session.Clear());
+        registry.Register("quit", "quit | exit", "Closes the terminal, not the game.", "Core", ctx => {
             ctx.Runtime.CloseOverlayRequested = true;
             ctx.Print("closing terminal");
         }, "exit");
-        registry.Register("version", "version", "Core", ctx => ctx.Print(ctx.Runtime.Version));
-        registry.Register("datahash", "datahash", "Core", ctx => {
+        registry.Register("version", "version", "Prints the client version.", "Core", ctx => ctx.Print(ctx.Runtime.Version));
+        registry.Register("datahash", "datahash", "Prints data-pack and simulation content hashes.", "Core", ctx => {
             ctx.Print("data_hash=" + (string.IsNullOrEmpty(ctx.Runtime.DataHash) ? "(unavailable)" : ctx.Runtime.DataHash));
             ctx.Print("simulation_hash=" + (string.IsNullOrEmpty(ctx.Runtime.SimulationHash) ? "(unavailable)" : ctx.Runtime.SimulationHash));
         });
-        registry.Register("unlock_cam", "unlock_cam [true|false]", "Core", UnlockCampaigns, "unlock_campaigns", "unlock-campaigns");
-        registry.Register("credits", "credits", "Core", Credits);
+        registry.Register("unlock_cam", "unlock_cam [true|false]", "Unlocks all campaigns, ignoring emblem locks.", "Core", UnlockCampaigns, "unlock_campaigns", "unlock-campaigns");
+        registry.Register("credits", "credits", "Opens the credits screen.", "Core", Credits);
         MenuDebugCommands.Register(registry);
         TerminalDebugCommands.Register(registry);
     }
@@ -28,6 +28,9 @@ public static class CoreDebugCommands {
             ctx.PrintGroup("  [" + group.Key + "]");
             foreach (var command in group.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)) {
                 ctx.PrintCommand("    " + command.Name, command.Usage);
+                if (!string.IsNullOrWhiteSpace(command.Summary)) {
+                    ctx.Print("           " + command.Summary);
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using T1InvRec.Data.Layout;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Menus;
 using T1InvRec.Data.Prefs;
@@ -91,7 +92,17 @@ public sealed class OptionsScreen : UiScreen {
         LayoutControls();
         _confirmYes.Bounds = new Rectangle(700, 520, 220, 48);
         _confirmNo.Bounds = new Rectangle(960, 520, 220, 48);
-        _resolution.Options = ["1920x1080", "2560x1440", "3840x2160"];
+        _resolution.Options = DisplayResolutions.Ids;
+        _resolution.FormatOption = i => {
+            if (i < 0 || i >= DisplayResolutions.Ids.Length) {
+                return "";
+            }
+
+            var id = DisplayResolutions.Ids[i];
+            return string.Equals(id, _host.RecommendedResolution, StringComparison.OrdinalIgnoreCase)
+                ? _host.T("ui.options.resolution_recommended", id)
+                : id;
+        };
         FillLocalizedOptions();
         SyncGeneralFromPrefs();
         SyncGameFromPrefs();

@@ -9,7 +9,7 @@ namespace T1InvRec.Sim.Snapshots;
  */
 
 public readonly struct SnapshotUnit {
-    public SnapshotUnit(EntityId id, int playerId, string defId, int x, int y, int hp, int maxHp, int cargo, int facing, bool moving) {
+    public SnapshotUnit(EntityId id, int playerId, string defId, int x, int y, int hp, int maxHp, int cargo, int facing, bool moving, int rank = 0) {
         Id = id;
         PlayerId = playerId;
         DefId = defId;
@@ -20,6 +20,7 @@ public readonly struct SnapshotUnit {
         Cargo = cargo;
         Facing = facing;
         Moving = moving;
+        Rank = rank;
     }
 
     public EntityId Id { get; }
@@ -32,6 +33,8 @@ public readonly struct SnapshotUnit {
     public int Cargo { get; }
     public int Facing { get; }
     public bool Moving { get; }
+    /// <summary>0 regular, 1 veteran, 2 elite, 3 heroic.</summary>
+    public int Rank { get; }
 }
 
 public readonly struct SnapshotBuilding {
@@ -61,15 +64,17 @@ public readonly struct SnapshotBuilding {
 }
 
 public readonly struct SnapshotOre {
-    public SnapshotOre(int tileX, int tileY, int remaining) {
+    public SnapshotOre(int tileX, int tileY, int remaining, string kind = "ore") {
         TileX = tileX;
         TileY = tileY;
         Remaining = remaining;
+        Kind = kind;
     }
 
     public int TileX { get; }
     public int TileY { get; }
     public int Remaining { get; }
+    public string Kind { get; }
 }
 
 /// <summary>Immutable-enough view of sim state after a tick.</summary>
@@ -79,6 +84,13 @@ public sealed class SimSnapshot {
     public int MapWidth { get; init; }
     public int WinnerPlayerId { get; init; } = -1;
     public IReadOnlyList<int> Credits { get; init; } = [];
+    public IReadOnlyList<int> OreStock { get; init; } = [];
+    public IReadOnlyList<int> Oil { get; init; } = [];
+    public IReadOnlyList<int> Water { get; init; } = [];
+    public IReadOnlyList<int> Geo { get; init; } = [];
+    public IReadOnlyList<int> Specimens { get; init; } = [];
+    public IReadOnlyList<int> PowerProvided { get; init; } = [];
+    public IReadOnlyList<int> PowerRequired { get; init; } = [];
     public IReadOnlyList<SnapshotUnit> Units { get; init; } = [];
     public IReadOnlyList<SnapshotBuilding> Buildings { get; init; } = [];
     public IReadOnlyList<SnapshotOre> Ore { get; init; } = [];

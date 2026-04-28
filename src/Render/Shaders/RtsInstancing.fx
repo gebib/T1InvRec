@@ -23,7 +23,7 @@ Texture2D UnitTextures;
 sampler2D UnitSampler = sampler_state
 {
     Texture = <UnitTextures>;
-    Filter = Point;
+    Filter = Linear;
     AddressU = Clamp;
     AddressV = Clamp;
 };
@@ -31,7 +31,7 @@ sampler2D UnitSampler = sampler_state
 Texture2DArray UnitTextures;
 SamplerState UnitSampler
 {
-    Filter = Point;
+    Filter = Linear;
     AddressU = Clamp;
     AddressV = Clamp;
 };

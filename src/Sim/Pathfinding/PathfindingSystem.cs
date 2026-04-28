@@ -16,6 +16,10 @@ public sealed class PathfindingSystem {
     ];
 
     public List<FixedVector2> FindPath(PathGrid grid, int sx, int sy, int gx, int gy) {
+        if (!grid.IsWalkable(sx, sy)) {
+            (sx, sy) = NearestWalkable(grid, sx, sy);
+        }
+
         if (!grid.IsWalkable(gx, gy)) {
             (gx, gy) = NearestWalkable(grid, gx, gy);
         }

@@ -57,14 +57,21 @@ public sealed class UiButton : UiElement, IUiFocusTarget {
             return;
         }
 
+        var wasHover = _hover;
         _hover = input.PointerOver(Bounds);
+        if (_hover && !wasHover && CanActivate) {
+            context.PlayMenuSfx?.Invoke("ui_hover");
+        }
+
         var mouseDown = _hover && input.PrimaryDown && CanActivate;
         var keyDown = Focused && input.ConfirmDown && CanActivate;
         if (_mousePressed && !input.PrimaryDown && _hover && CanActivate) {
+            context.PlayMenuSfx?.Invoke("click");
             Clicked?.Invoke();
         }
 
         if (ActivateOnConfirm && Focused && CanActivate && input.ActivatePressed(previousInput) && !input.PrimaryDown) {
+            context.PlayMenuSfx?.Invoke("click");
             Clicked?.Invoke();
         }
 

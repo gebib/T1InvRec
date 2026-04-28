@@ -44,6 +44,7 @@ public sealed class UiContext {
     public bool InvertScrollVertical { get; set; }
     public bool InvertScrollHorizontal { get; set; }
     public float MenuTime { get; set; }
+    public Action<string>? PlayMenuSfx { get; set; }
     public Point Pointer { get; private set; }
     public bool PointerLive { get; private set; } = true;
     private UiInputSnapshot _lastInput;

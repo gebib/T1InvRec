@@ -16,5 +16,6 @@ public enum CommandType {
     Produce = 5,
     PlaceBuilding = 6,
     Repair = 7,
-    Sell = 8
+    Sell = 8,
+    Deploy = 9
 }

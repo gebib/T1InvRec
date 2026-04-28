@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Rotella del mouse",
         "ui.options.mouse.drag": "Trascina",
         "ui.options.resolution": "Risoluzione",
+        "ui.options.resolution_recommended": "{0} (consigliato)",
         "ui.options.volume_master": "Volume principale",
         "ui.options.volume_music": "Musica",
         "ui.options.volume_sfx": "SFX",

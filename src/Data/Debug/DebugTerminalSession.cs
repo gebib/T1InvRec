@@ -30,20 +30,29 @@ public sealed class DebugTerminalSession {
     public int SelectionLength => _edit.SelectionLength;
     public IReadOnlyList<DebugLogLine> Scrollback => _scrollback;
 
-    /// <summary>Un-typed tail of the best matching command, empty if none or caret is not at the command token.</summary>
+    /// <summary>Un-typed tail of a prefix match, empty if none, not a prefix, or caret is not at the command token.</summary>
     public string SuggestionSuffix {
         get {
-            if (!TryCommandToken(out var start, out var length) || Caret != start + length) {
+            if (!TrySuggested(out var token, out var match, out _, out _)) {
                 return "";
             }
 
-            var token = InputLine.Substring(start, length);
-            var match = Registry.Suggest(token);
-            if (match is null || match.Length <= token.Length) {
+            if (!match.StartsWith(token, StringComparison.OrdinalIgnoreCase) || match.Length <= token.Length) {
                 return "";
             }
 
             return match[token.Length..];
+        }
+    }
+
+    /// <summary>Full command to replace the token when the ghost is not a simple prefix suffix.</summary>
+    public string SuggestionHint {
+        get {
+            if (!TrySuggested(out var token, out var match, out _, out _)) {
+                return "";
+            }
+
+            return match.StartsWith(token, StringComparison.OrdinalIgnoreCase) ? "" : match;
         }
     }
 
@@ -93,7 +102,8 @@ public sealed class DebugTerminalSession {
     }
 
     /// <summary>
-    ///     Tab-completes the command token. First Tab fills the best match; later Tabs cycle.
+    ///     Tab-completes the command token. First Tab fills the best match and leaves a space
+    ///     so a parameter can be typed; later Tabs cycle.
     ///     Right-arrow at the end of the token accepts the ghost suffix.
     /// </summary>
     public bool TabComplete(int direction = 1) {
@@ -118,17 +128,20 @@ public sealed class DebugTerminalSession {
         var next = current < 0
             ? (direction < 0 ? matches.Count - 1 : 0)
             : (current + direction + matches.Count * 4) % matches.Count;
-        ReplaceRange(start, length, matches[next]);
+        FinishCommandToken(start, length, matches[next]);
         return true;
     }
 
     public bool AcceptSuggestion() {
-        var suffix = SuggestionSuffix;
-        if (suffix.Length == 0) {
+        if (!TrySuggested(out _, out var match, out var start, out var length)) {
             return false;
         }
 
-        InsertText(suffix);
+        if (string.Equals(InputLine.Substring(start, length), match, StringComparison.Ordinal)) {
+            return false;
+        }
+
+        FinishCommandToken(start, length, match);
         return true;
     }
 
@@ -221,12 +234,46 @@ public sealed class DebugTerminalSession {
             end++;
         }
 
-        if (Caret < start || Caret > end) {
+        if (Caret < start) {
             return false;
+        }
+
+        if (Caret > end) {
+            var i = end;
+            while (i < line.Length && char.IsWhiteSpace(line[i])) {
+                i++;
+            }
+
+            if (i < line.Length || Caret > i) {
+                return false;
+            }
         }
 
         length = end - start;
         return length > 0;
+    }
+
+    private bool TrySuggested(out string token, out string match, out int start, out int length) {
+        token = "";
+        match = "";
+        if (!TryCommandToken(out start, out length) || Caret != start + length) {
+            return false;
+        }
+
+        token = InputLine.Substring(start, length);
+        var found = Registry.Suggest(token);
+        if (found is null) {
+            return false;
+        }
+
+        match = found;
+        return true;
+    }
+
+    private void FinishCommandToken(int start, int length, string name) {
+        var after = start + length;
+        var alreadySpaced = after < InputLine.Length && char.IsWhiteSpace(InputLine[after]);
+        ReplaceRange(start, length, alreadySpaced ? name : name + " ");
     }
 
     private void ReplaceRange(int start, int length, string replacement) {

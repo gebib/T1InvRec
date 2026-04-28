@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "マウスホイール",
         "ui.options.mouse.drag": "ドラッグ",
         "ui.options.resolution": "解像度",
+        "ui.options.resolution_recommended": "{0}（推奨）",
         "ui.options.volume_master": "マスター音量",
         "ui.options.volume_music": "音楽",
         "ui.options.volume_sfx": "SFX",

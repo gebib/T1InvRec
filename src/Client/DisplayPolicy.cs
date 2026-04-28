@@ -113,4 +113,16 @@ public sealed class DisplayPolicy {
     }
 
     public event Action<int, int>? ResolutionChanged;
+
+    public static (int Width, int Height) NativeDesktopSize() {
+        try {
+            var mode = Microsoft.Xna.Framework.Graphics.GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            if (mode.Width > 0 && mode.Height > 0) {
+                return (mode.Width, mode.Height);
+            }
+        } catch (Exception) {
+        }
+
+        return (LetterboxMath.DesignWidth, LetterboxMath.DesignHeight);
+    }
 }

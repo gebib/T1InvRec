@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Kolečko myši",
         "ui.options.mouse.drag": "Tažení",
         "ui.options.resolution": "Rozlišení",
+        "ui.options.resolution_recommended": "{0} (doporučeno)",
         "ui.options.volume_master": "Hlavní hlasitost",
         "ui.options.volume_music": "Hudba",
         "ui.options.volume_sfx": "SFX",

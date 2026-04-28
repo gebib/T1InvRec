@@ -20,10 +20,10 @@ public static class UiMippedTexture {
         return mipped;
     }
 
-    public static Texture2D Build(GraphicsDevice device, Texture2D source) {
+    public static Texture2D Build(GraphicsDevice device, Texture2D source, int minSizeForMips = MinSizeForMips) {
         var width = source.Width;
         var height = source.Height;
-        if (Math.Max(width, height) < MinSizeForMips) {
+        if (Math.Max(width, height) < minSizeForMips) {
             return source;
         }
 
@@ -63,16 +63,25 @@ public static class UiMippedTexture {
                     var row = sy * srcW;
                     for (var sx = x0; sx < x1 && sx < srcW; sx++) {
                         var c = source[row + sx];
-                        r += c.R;
-                        g += c.G;
-                        b += c.B;
+                        r += c.R * c.A;
+                        g += c.G * c.A;
+                        b += c.B * c.A;
                         a += c.A;
                         n++;
                     }
                 }
 
                 n = Math.Max(1, n);
-                dest[y * dstW + x] = new Color((byte)(r / n), (byte)(g / n), (byte)(b / n), (byte)(a / n));
+                if (a == 0) {
+                    dest[y * dstW + x] = Color.Transparent;
+                    continue;
+                }
+
+                dest[y * dstW + x] = new Color(
+                    (byte)(r / a),
+                    (byte)(g / a),
+                    (byte)(b / a),
+                    (byte)(a / n));
             }
         }
 

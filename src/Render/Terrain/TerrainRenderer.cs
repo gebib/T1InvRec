@@ -9,11 +9,14 @@ namespace T1InvRec.Render.Terrain;
 /*
  * File: src/Render/Terrain/TerrainRenderer.cs
  *
- * Draws diamond grass/water tiles and tree/ore overlays from MapDef + snapshot ore.
+ * Draws diamond ground/water tiles and tree/ore overlays from MapDef + snapshot ore.
  */
 
-/// <summary>Isometric terrain tile rendering.</summary>
+/// <summary>Isometric terrain tile rendering. One tile per ground type so fields do not checkerboard.</summary>
 public sealed class TerrainRenderer {
+    private int _treeVariants;
+    private bool _counted;
+
     public void Draw(
         SpriteBatch spriteBatch,
         MapDef map,
@@ -27,11 +30,12 @@ public sealed class TerrainRenderer {
         Vector2 shadowOffset,
         bool fogEnabled = false,
         int localPlayer = 0) {
-        var grass = textures["grass"];
-        var water = textures["water"];
-        var tree = textures["tree"];
-        var ore = textures["ore"];
-        var pad = (int)(IsometricCamera.TileWidth * camera.Zoom) + 48;
+        if (!textures.TryGetValue("grass", out var grass) || !textures.TryGetValue("water", out var water)) {
+            return;
+        }
+
+        textures.TryGetValue("dirt", out var dirt);
+        var pad = (int)(IsometricCamera.TileWidth * camera.ViewScale) + 48;
         var (x0, y0) = camera.ScreenToTile(-pad, -pad, vw, vh);
         var (x1, y1) = camera.ScreenToTile(vw + pad, -pad, vw, vh);
         var (x2, y2) = camera.ScreenToTile(-pad, vh + pad, vw, vh);
@@ -40,24 +44,70 @@ public sealed class TerrainRenderer {
         var maxX = Math.Clamp(Math.Max(Math.Max(x0, x1), Math.Max(x2, x3)) + 2, 0, map.Width);
         var minY = Math.Clamp(Math.Min(Math.Min(y0, y1), Math.Min(y2, y3)) - 1, 0, map.Height);
         var maxY = Math.Clamp(Math.Max(Math.Max(y0, y1), Math.Max(y2, y3)) + 2, 0, map.Height);
-        var step = camera.Zoom < 0.35f ? 2 : 1;
+        var step = camera.ViewScale < 0.35f ? 2 : 1;
 
         for (var y = minY; y < maxY; y += step) {
             for (var x = minX; x < maxX; x += step) {
                 var visible = !fogEnabled || snapshot.IsFogVisible(localPlayer, x, y, map.Width);
                 var tile = map.TileAt(x, y);
-                var tex = tile == 'W' ? water : grass;
                 var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
-                var dest = new Rectangle(
-                    (int)(pos.X - IsometricCamera.TileWidth / 2f * camera.Zoom * step),
-                    (int)(pos.Y - IsometricCamera.TileHeight / 2f * camera.Zoom * step),
-                    (int)(IsometricCamera.TileWidth * camera.Zoom * step),
-                    (int)(IsometricCamera.TileHeight * camera.Zoom * step));
-                spriteBatch.Draw(tex, dest, visible ? ambient : Color.Black);
+                var tint = visible ? ambient : Color.Black;
+                var tex = tile switch {
+                    'W' => water,
+                    'D' => dirt ?? grass,
+                    _ => grass
+                };
+                DrawTile(spriteBatch, tex, pos, camera.ViewScale * step, tint);
+            }
+        }
+    }
 
-                if (tile == 'T' && visible && step == 1) {
-                    DrawSprite(spriteBatch, tree, pos + shadowOffset, camera.Zoom, new Color(0, 0, 0, 90));
-                    DrawSprite(spriteBatch, tree, pos, camera.Zoom, ambient);
+    public void DrawProps(
+        SpriteBatch spriteBatch,
+        MapDef map,
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        IReadOnlyDictionary<string, Texture2D> textures,
+        int vw,
+        int vh,
+        Color ambient,
+        Vector2 shadowOffset,
+        bool fogEnabled = false,
+        int localPlayer = 0) {
+        CountVariants(textures);
+        textures.TryGetValue("ore", out var ore);
+        textures.TryGetValue("oil", out var oil);
+        textures.TryGetValue("waternode", out var waterNode);
+        textures.TryGetValue("geo", out var geo);
+        var pad = (int)(IsometricCamera.TileWidth * camera.ViewScale) + 48;
+        var (x0, y0) = camera.ScreenToTile(-pad, -pad, vw, vh);
+        var (x1, y1) = camera.ScreenToTile(vw + pad, -pad, vw, vh);
+        var (x2, y2) = camera.ScreenToTile(-pad, vh + pad, vw, vh);
+        var (x3, y3) = camera.ScreenToTile(vw + pad, vh + pad, vw, vh);
+        var minX = Math.Clamp(Math.Min(Math.Min(x0, x1), Math.Min(x2, x3)) - 1, 0, map.Width);
+        var maxX = Math.Clamp(Math.Max(Math.Max(x0, x1), Math.Max(x2, x3)) + 2, 0, map.Width);
+        var minY = Math.Clamp(Math.Min(Math.Min(y0, y1), Math.Min(y2, y3)) - 1, 0, map.Height);
+        var maxY = Math.Clamp(Math.Max(Math.Max(y0, y1), Math.Max(y2, y3)) + 2, 0, map.Height);
+        if (_treeVariants > 0 && camera.ViewScale >= 0.35f) {
+            for (var y = minY; y < maxY; y++) {
+                for (var x = minX; x < maxX; x++) {
+                    if (map.TileAt(x, y) != 'T') {
+                        continue;
+                    }
+
+                    var visible = !fogEnabled || snapshot.IsFogVisible(localPlayer, x, y, map.Width);
+                    if (!visible) {
+                        continue;
+                    }
+
+                    var tree = Variant(textures, "tree", _treeVariants, x, y);
+                    if (tree is null) {
+                        continue;
+                    }
+
+                    var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
+                    DrawSprite(spriteBatch, tree, pos + shadowOffset, camera.ViewScale, new Color(0, 0, 0, 90));
+                    DrawSprite(spriteBatch, tree, pos, camera.ViewScale, ambient);
                 }
             }
         }
@@ -66,16 +116,114 @@ public sealed class TerrainRenderer {
             if (fogEnabled && !snapshot.IsFogVisible(localPlayer, node.TileX, node.TileY, map.Width)) {
                 continue;
             }
+
             var pos = camera.WorldToView(node.TileX * 1024 + 512, node.TileY * 1024 + 512, vw, vh);
-            DrawSprite(spriteBatch, ore, pos, camera.Zoom, ambient);
+            var nodeTex = node.Kind switch {
+                "oil" when oil is not null => oil,
+                "water" when waterNode is not null => waterNode,
+                "geo" when geo is not null => geo,
+                _ => ore
+            };
+            if (nodeTex is not null) {
+                DrawSprite(spriteBatch, nodeTex, pos, camera.ViewScale, ambient);
+            }
+        }
+    }
+
+    public void DrawTileGrid(SpriteBatch spriteBatch, Texture2D pixel, MapDef map, IsometricCamera camera, int vw, int vh) {
+        var pad = (int)(IsometricCamera.TileWidth * camera.ViewScale) + 48;
+        var (x0, y0) = camera.ScreenToTile(-pad, -pad, vw, vh);
+        var (x1, y1) = camera.ScreenToTile(vw + pad, -pad, vw, vh);
+        var (x2, y2) = camera.ScreenToTile(-pad, vh + pad, vw, vh);
+        var (x3, y3) = camera.ScreenToTile(vw + pad, vh + pad, vw, vh);
+        var minX = Math.Clamp(Math.Min(Math.Min(x0, x1), Math.Min(x2, x3)) - 1, 0, map.Width);
+        var maxX = Math.Clamp(Math.Max(Math.Max(x0, x1), Math.Max(x2, x3)) + 2, 0, map.Width);
+        var minY = Math.Clamp(Math.Min(Math.Min(y0, y1), Math.Min(y2, y3)) - 1, 0, map.Height);
+        var maxY = Math.Clamp(Math.Max(Math.Max(y0, y1), Math.Max(y2, y3)) + 2, 0, map.Height);
+        var line = new Color(255, 255, 255, 90);
+        var hw = IsometricCamera.TileWidth * camera.ViewScale * 0.5f;
+        var hh = IsometricCamera.TileHeight * camera.ViewScale * 0.5f;
+        for (var y = minY; y < maxY; y++) {
+            for (var x = minX; x < maxX; x++) {
+                var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
+                var n = pos + new Vector2(0, -hh);
+                var e = pos + new Vector2(hw, 0);
+                var s = pos + new Vector2(0, hh);
+                var w = pos + new Vector2(-hw, 0);
+                DrawEdge(spriteBatch, pixel, n, e, line);
+                DrawEdge(spriteBatch, pixel, e, s, line);
+                DrawEdge(spriteBatch, pixel, s, w, line);
+                DrawEdge(spriteBatch, pixel, w, n, line);
+            }
+        }
+    }
+
+    private static void DrawEdge(SpriteBatch spriteBatch, Texture2D pixel, Vector2 a, Vector2 b, Color color) {
+        var d = b - a;
+        var len = d.Length();
+        if (len < 1f) {
+            return;
         }
 
-        // Rectangular map frame is drawn by WorldRenderer (axis-aligned AABB).
+        spriteBatch.Draw(pixel, a, null, color, MathF.Atan2(d.Y, d.X), Vector2.Zero, new Vector2(len, 1.2f), SpriteEffects.None, 0f);
+    }
+
+    private void CountVariants(IReadOnlyDictionary<string, Texture2D> textures) {
+        if (_counted) {
+            return;
+        }
+
+        _treeVariants = CountStem(textures, "tree");
+        _counted = true;
+    }
+
+    private static int CountStem(IReadOnlyDictionary<string, Texture2D> textures, string stem) {
+        if (!textures.ContainsKey(stem)) {
+            return 0;
+        }
+
+        var n = 1;
+        while (n < 24 && textures.ContainsKey(stem + n)) {
+            n++;
+        }
+
+        return n;
+    }
+
+    private static Texture2D? Variant(
+        IReadOnlyDictionary<string, Texture2D> textures,
+        string stem,
+        int variants,
+        int x,
+        int y) {
+        if (variants <= 0 || !textures.TryGetValue(stem, out var fallback)) {
+            return null;
+        }
+
+        if (variants == 1) {
+            return fallback;
+        }
+
+        var i = TileHash(x, y) % variants;
+        return i == 0 ? fallback : textures[stem + i];
+    }
+
+    private static int TileHash(int x, int y) {
+        var n = (uint)(x * 374761393 + y * 668265263);
+        n = (n ^ (n >> 13)) * 1274126177u;
+        return (int)(n & 0xFFFFFF);
+    }
+
+    private static void DrawTile(SpriteBatch spriteBatch, Texture2D tex, Vector2 pos, float zoom, Color color) {
+        var scale = new Vector2(
+            IsometricCamera.TileWidth / (float)tex.Width,
+            IsometricCamera.TileHeight / (float)tex.Height) * zoom * 1.02f;
+        var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
+        spriteBatch.Draw(tex, pos, null, color, 0f, origin, scale, SpriteEffects.None, 0f);
     }
 
     private static void DrawSprite(SpriteBatch spriteBatch, Texture2D tex, Vector2 pos, float zoom, Color color) {
-        var w = tex.Width * zoom;
-        var h = tex.Height * zoom;
-        spriteBatch.Draw(tex, new Rectangle((int)(pos.X - w / 2f), (int)(pos.Y - h + 16 * zoom), (int)w, (int)h), color);
+        var origin = new Vector2(tex.Width * 0.5f, tex.Height - 16f);
+        spriteBatch.Draw(tex, pos, null, color, 0f, origin, zoom, SpriteEffects.None, 0f);
     }
 }

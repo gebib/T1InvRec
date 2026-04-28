@@ -65,33 +65,78 @@ public static class SkirmishKit {
     }
 
     public static string Sprite(string defId) {
-        return defId switch {
-            "naaf_ranger_squad" or "acf_red_guard" or "ufo_warrior" => "Factions/NAAF/Sprites/Units/infantry.png",
-            "naaf_extractor" or "acf_ore_truck" or "ufo_pulse_harvester" or "ufo_hydro_hauler" => "Factions/NAAF/Sprites/Units/harvester.png",
-            "naaf_sentinel_tank" or "naaf_railgun_tank" or "acf_iron_tank" or "acf_type99_dominator"
-                or "ufo_hunter_killer" or "ufo_acquisition_skimmer" => "Factions/NAAF/Sprites/Units/tank.png",
-            "naaf_hq" or "acf_ccc" or "ufo_geo_core" => "Factions/NAAF/Sprites/Buildings/hq.png",
-            "naaf_training_facility" or "acf_boot_camp" or "ufo_replication_lab" => "Factions/NAAF/Sprites/Buildings/barracks.png",
-            "naaf_armor_forge" or "acf_arms_factory" or "ufo_assembly_plant" => "Factions/NAAF/Sprites/Buildings/warfactory.png",
-            "naaf_radar" or "acf_radar" or "ufo_radar" or "naaf_tempest" or "acf_tsar" or "ufo_gravity_invertor" => "Factions/NAAF/Sprites/Buildings/turret.png",
-            _ => CategorySprite(defId)
+        var file = defId switch {
+            "naaf_ranger_squad" or "acf_red_guard" or "ufo_warrior" => "infantry_disposable.png",
+            "naaf_extractor" or "acf_ore_truck" or "ufo_pulse_harvester" or "ufo_hydro_hauler" => "harvester_disposable.png",
+            "naaf_sentinel_tank" or "acf_iron_tank" or "ufo_hunter_killer" => "tank_disposable.png",
+            "naaf_railgun_tank" or "acf_type99_dominator" or "ufo_acquisition_skimmer" => "heavytank_disposable.png",
+            "naaf_strike_viper" or "acf_swift_interceptor" or "ufo_recon_saucer" => "aircraft_disposable.png",
+            "naaf_patrol_boat" or "acf_attack_speedboat" or "ufo_hydro_skimmer" => "boat_disposable.png",
+            "naaf_hq" or "acf_ccc" or "ufo_geo_core" => "hq_disposable.png",
+            "naaf_power_plant" or "acf_generator" or "ufo_geo_rig" => "power_disposable.png",
+            "naaf_refinery" or "acf_ore_collector" or "ufo_ore_harmonizer" or "ufo_water_processor" => "refinery_disposable.png",
+            "naaf_training_facility" or "acf_boot_camp" or "ufo_replication_lab" => "barracks_disposable.png",
+            "naaf_armor_forge" or "acf_arms_factory" or "ufo_assembly_plant" => "factory_disposable.png",
+            "naaf_radar" or "acf_radar" or "ufo_radar" => "radar_disposable.png",
+            "naaf_airfield" or "acf_airbase" => "airfield_disposable.png",
+            "naaf_naval_yard" or "acf_sub_pen" => "naval_disposable.png",
+            "naaf_tech_lab" or "acf_tech_lab" or "ufo_psionic_amp" or "naaf_particle_accelerator" => "tech_disposable.png",
+            "naaf_repair_row" or "acf_repair_bay" or "ufo_nanite_foundry" => "repair_disposable.png",
+            "naaf_antimatter" or "naaf_tempest" or "acf_tsar" or "acf_swarm"
+                or "ufo_gravity_invertor" or "ufo_event_horizon" => "superweapon_disposable.png",
+            _ => CategorySprite(defId).Contains("infantry", StringComparison.Ordinal) ? "infantry_disposable.png" : "hq_disposable.png"
         };
+        return "_disposable/sprites/" + file;
     }
 
     public static string HudIcon(string defId) {
         var id = ResolveBuildingId(ResolveUnitId(defId));
+        if (id.Contains("power", StringComparison.Ordinal) || id.Contains("generator", StringComparison.Ordinal)
+            || id.Contains("geo_rig", StringComparison.Ordinal)) {
+            return "icon_power";
+        }
+
+        if (id.Contains("refinery", StringComparison.Ordinal) || id.Contains("collector", StringComparison.Ordinal)
+            || id.Contains("harmonizer", StringComparison.Ordinal) || id.Contains("water_processor", StringComparison.Ordinal)) {
+            return "icon_refinery";
+        }
+
         if (id.Contains("training_facility", StringComparison.Ordinal) || id.Contains("boot_camp", StringComparison.Ordinal)
             || id.Contains("replication_lab", StringComparison.Ordinal) || id.Contains("barracks", StringComparison.Ordinal)) {
             return "icon_barracks";
         }
 
         if (id.Contains("armor_forge", StringComparison.Ordinal) || id.Contains("arms_factory", StringComparison.Ordinal)
-            || id.Contains("assembly_plant", StringComparison.Ordinal) || id.Contains("warfactory", StringComparison.Ordinal)) {
-            return "icon_warfactory";
+            || id.Contains("assembly_plant", StringComparison.Ordinal) || id.Contains("warfactory", StringComparison.Ordinal)
+            || id.Contains("factory", StringComparison.Ordinal)) {
+            return "icon_factory";
         }
 
         if (id.Contains("radar", StringComparison.Ordinal) || id.Contains("turret", StringComparison.Ordinal)) {
-            return "icon_turret";
+            return "icon_radar";
+        }
+
+        if (id.Contains("airfield", StringComparison.Ordinal) || id.Contains("airbase", StringComparison.Ordinal)) {
+            return "icon_airfield";
+        }
+
+        if (id.Contains("naval", StringComparison.Ordinal) || id.Contains("sub_pen", StringComparison.Ordinal)) {
+            return "icon_naval";
+        }
+
+        if (id.Contains("tech", StringComparison.Ordinal) || id.Contains("particle", StringComparison.Ordinal)
+            || id.Contains("psionic", StringComparison.Ordinal)) {
+            return "icon_tech";
+        }
+
+        if (id.Contains("repair", StringComparison.Ordinal) || id.Contains("nanite", StringComparison.Ordinal)) {
+            return "icon_repair";
+        }
+
+        if (id.Contains("antimatter", StringComparison.Ordinal) || id.Contains("tempest", StringComparison.Ordinal)
+            || id.Contains("tsar", StringComparison.Ordinal) || id.Contains("swarm", StringComparison.Ordinal)
+            || id.Contains("gravity", StringComparison.Ordinal) || id.Contains("event_horizon", StringComparison.Ordinal)) {
+            return "icon_superweapon";
         }
 
         if (id.Contains("ranger", StringComparison.Ordinal) || id.Contains("red_guard", StringComparison.Ordinal)
@@ -104,9 +149,22 @@ public static class SkirmishKit {
             return "icon_harvester";
         }
 
-        if (id.Contains("tank", StringComparison.Ordinal) || id.Contains("dominator", StringComparison.Ordinal)
-            || id.Contains("hunter_killer", StringComparison.Ordinal)) {
+        if (id.Contains("railgun", StringComparison.Ordinal) || id.Contains("dominator", StringComparison.Ordinal)
+            || id.Contains("skimmer", StringComparison.Ordinal)) {
+            return "icon_heavytank";
+        }
+
+        if (id.Contains("tank", StringComparison.Ordinal) || id.Contains("hunter_killer", StringComparison.Ordinal)) {
             return "icon_tank";
+        }
+
+        if (id.Contains("viper", StringComparison.Ordinal) || id.Contains("interceptor", StringComparison.Ordinal)
+            || id.Contains("saucer", StringComparison.Ordinal) || id.Contains("aircraft", StringComparison.Ordinal)) {
+            return "icon_aircraft";
+        }
+
+        if (id.Contains("boat", StringComparison.Ordinal) || id.Contains("hydro_skimmer", StringComparison.Ordinal)) {
+            return "icon_boat";
         }
 
         return "icon_hq";
@@ -117,17 +175,17 @@ public static class SkirmishKit {
             return false;
         }
 
-        return building.Role is "power" or "economy" or "barracks" or "factory" or "radar" or "repair" or "tech";
+        return building.Role is "power" or "economy" or "barracks" or "factory" or "air" or "naval" or "repair" or "tech";
     }
 
     public static bool SidebarDefense(BuildingDef building) {
-        return building.Role is "radar" || building.IsSuperweapon;
+        return building.Role is "radar" || building.IsSuperweapon || building.Role == "superweapon";
     }
 
     public static bool SidebarUnit(UnitDef unit, string tab) {
         return tab switch {
             "infantry" => unit.Category is "infantry",
-            "vehicles" => unit.Category is "harvester" or "vehicle",
+            "vehicles" => unit.Category is "harvester" or "vehicle" or "aircraft" or "naval",
             _ => false
         };
     }

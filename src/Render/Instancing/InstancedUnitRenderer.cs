@@ -81,7 +81,7 @@ public sealed class InstancedUnitRenderer : IDisposable {
         _device.BlendState = BlendState.AlphaBlend;
         _device.DepthStencilState = DepthStencilState.None;
         _device.RasterizerState = RasterizerState.CullNone;
-        _device.SamplerStates[0] = SamplerState.PointClamp;
+        _device.SamplerStates[0] = SamplerState.LinearClamp;
         _device.SetVertexBuffers(_bindings);
         _device.Indices = _indices;
 

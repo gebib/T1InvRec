@@ -26,12 +26,15 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     public bool Hovered { get; private set; }
     public string EmptyText { get; set; } = "";
     public Func<int, bool>? OptionAvailable { get; set; }
+    public Func<int, string>? FormatOption { get; set; }
     public Func<int, Color>? Swatch { get; set; }
     public event Action<int>? Changed;
 
     public bool HasValue => Index >= 0 && Index < Options.Count;
 
     public string Value => HasValue ? Options[Index] : EmptyText;
+
+    public string DisplayValue => HasValue ? Format(Index) : EmptyText;
     public Rectangle FocusBounds => ValueRect();
     public bool CanFocus => Visible && !Disabled;
     public bool CaptureHorizontalArrows => false;
@@ -199,7 +202,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             }
         }
 
-        DrawBox(context, ValueRect(), Index, Value, Disabled, Hovered || Focused || ReferenceEquals(Open, this), Dimmed, pressed: false);
+        DrawBox(context, ValueRect(), Index, DisplayValue, Disabled, Hovered || Focused || ReferenceEquals(Open, this), Dimmed, pressed: false);
         if (Focused && !ReferenceEquals(Open, this)) {
             UiDraw.OrangeEdge(context, ValueRect());
         }
@@ -215,7 +218,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
             var row = ItemRect(i);
             var available = OptionOk(i);
             var hover = available && i == _highlight;
-            DrawBox(context, row, i, Options[i], !available, hover, dimmed: false, pressed: hover && _pressed);
+            DrawBox(context, row, i, Format(i), !available, hover, dimmed: false, pressed: hover && _pressed);
         }
     }
 
@@ -224,7 +227,7 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     }
 
     private void LayoutValue(UiContext context) {
-        _valueRect = UiFit.CycleValueRect(context, Bounds, Label, LabelAbove, Value);
+        _valueRect = UiFit.CycleValueRect(context, Bounds, Label, LabelAbove, DisplayValue);
     }
 
     private Rectangle FallbackValueRect() {
@@ -284,6 +287,14 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
         }
 
         MoveHighlight(delta);
+    }
+
+    private string Format(int index) {
+        if (index < 0 || index >= Options.Count) {
+            return EmptyText;
+        }
+
+        return FormatOption is null ? Options[index] : FormatOption(index);
     }
 
     private Rectangle ListRect() {

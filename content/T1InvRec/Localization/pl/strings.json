@@ -219,6 +219,7 @@
         "ui.options.mouse.wheel": "Kółko myszy",
         "ui.options.mouse.drag": "Przeciągnij",
         "ui.options.resolution": "Rozdzielczość",
+        "ui.options.resolution_recommended": "{0} (zalecane)",
         "ui.options.volume_master": "Głośność główna",
         "ui.options.volume_music": "Muzyka",
         "ui.options.volume_sfx": "SFX",
