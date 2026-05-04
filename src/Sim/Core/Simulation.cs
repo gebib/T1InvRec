@@ -32,9 +32,9 @@ public sealed class Simulation {
     private readonly CommandValidator _validator = new();
     private readonly PathfindingSystem _path = new();
     private readonly ProductionSystem _production = new();
+    private readonly ProductionBook _orders = new();
     private readonly CombatSystem _combat = new();
     private readonly AiSystem _ai = new();
-    private readonly FlowField _flow = new();
     private readonly HashSet<long> _claimedSlots = [];
     private int[] _occupancy = [];
     private readonly FogOfWarSystem _fog = new();
@@ -81,6 +81,8 @@ public sealed class Simulation {
     public IReadOnlyList<CombatEvent> LastCombatEvents => _combat.Events;
     public List<(string Kind, FixedVector2 Position, int PlayerId)> LastWorldEvents { get; } = [];
     public string?[] ReadyToPlace { get; } = new string?[8];
+    public ProductionBook Production => _orders;
+    public IReadOnlyList<SimPlayerSlot> Players => ActivePlayers();
     private readonly bool[,] _allies = new bool[8, 8];
 
     public bool Allied(int a, int b) {
@@ -102,7 +104,9 @@ public sealed class Simulation {
 
     public void ToggleAlly(int a, int b) => SetAlly(a, b, !Allied(a, b));
 
-    public void Enqueue(GameCommand command) => Queue.Enqueue(command);
+    public void Enqueue(GameCommand command) {
+        Queue.Enqueue(command.TargetTick == 0 ? command with { TargetTick = Tick } : command);
+    }
 
     public void Step() {
         LastWorldEvents.Clear();
@@ -118,6 +122,8 @@ public sealed class Simulation {
             }
         }
 
+        EnsureOccupancy();
+        FillOccupancy();
         foreach (var command in Queue.Dequeue(Tick)) {
             Replay.Record(command);
             Apply(command);
@@ -127,15 +133,8 @@ public sealed class Simulation {
         Harvest();
         Power.Refresh(_data, Buildings);
         _combat.Tick(_data, Units, Buildings);
-        _production.Tick(_data, Buildings, Units, PathGrid, playerId => Power.LowPower(playerId));
-        foreach (var finished in _production.FinishedBuildings) {
-            ReadyToPlace[finished.PlayerId] = finished.DefId;
-            LastWorldEvents.Add(("construction_complete", FixedVector2.FromTile(0, 0), finished.PlayerId));
-        }
-
-        foreach (var finished in _production.FinishedUnits) {
-            LastWorldEvents.Add(("unit_ready", finished.Position, finished.PlayerId));
-        }
+        _production.Tick(Buildings, playerId => Power.LowPower(playerId));
+        AdvanceQueues();
 
         foreach (var ev in _combat.Events) {
             LastWorldEvents.Add((ev.Kind, ev.Position, ev.PlayerId));
@@ -147,11 +146,11 @@ public sealed class Simulation {
     }
 
     public SimSnapshot Snapshot() {
-        return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog);
+        return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders);
     }
 
     public StateChecksum Checksum() {
-        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy);
+        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy, _orders);
     }
 
     private void Apply(GameCommand command) {
@@ -192,6 +191,9 @@ public sealed class Simulation {
             case CommandType.Produce:
                 TryProduce(command);
                 break;
+            case CommandType.HoldCancel:
+                TryHoldCancel(command);
+                break;
             case CommandType.PlaceBuilding:
                 TryPlace(command);
                 break;
@@ -218,14 +220,19 @@ public sealed class Simulation {
         SetPath(unit, dest);
     }
 
-    private void SetPath(UnitState unit, FixedVector2 dest) {
+    private void SetPath(UnitState unit, FixedVector2 dest, bool avoidUnits = true) {
         RefreshClaimedSlots(except: unit.Id.Value);
         var slot = GoalSlots.NextFree(PathGrid, _claimedSlots, dest.TileX, dest.TileY);
         unit.Goal = slot;
-        unit.Path.Clear();
         unit.PathIndex = 0;
-        _flow.Build(PathGrid, dest.TileX, dest.TileY);
-        if (!_flow.Ready || _flow.Cost(unit.Position.TileX, unit.Position.TileY) == int.MaxValue) {
+        unit.StuckTicks = 0;
+        EnsureOccupancy();
+        var self = unit.Id.Value;
+        unit.Path = avoidUnits
+            ? _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY,
+                (x, y) => OccupiedByOther(x, y, self))
+            : [];
+        if (unit.Path.Count == 0) {
             unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY);
         }
     }
@@ -246,15 +253,23 @@ public sealed class Simulation {
             return;
         }
 
+        if (_orders.TryResume(command.PlayerId, command.DefId)) {
+            SyncReady(command.PlayerId);
+            return;
+        }
+
         var building = command.Source.IsNone ? FindProducer(command.PlayerId, command.DefId) : Buildings.Get(command.Source);
-        if (building is null || !building.IsComplete || building.ProductionDefId is not null) {
+        if (building is null || !building.IsComplete) {
             return;
         }
 
         if (_data.HasUnit(command.DefId)) {
             var def = _data.Unit(command.DefId);
             if (!_data.Building(building.DefId).ProducesUnitIds.Contains(def.Id)) {
-                return;
+                building = FindProducer(command.PlayerId, def.Id);
+                if (building is null || !_data.Building(building.DefId).ProducesUnitIds.Contains(def.Id)) {
+                    return;
+                }
             }
 
             var faction = PlayerFaction(command.PlayerId);
@@ -263,21 +278,17 @@ public sealed class Simulation {
             }
 
             if (!Economy.TrySpend(command.PlayerId, def.Cost, faction)) {
-                LastWorldEvents.Add(("not_enough_resources", building.Id.IsNone ? default : FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
+                LastWorldEvents.Add(("not_enough_resources", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
                 return;
             }
 
-            building.ProductionDefId = def.Id;
-            building.ProductionRemaining = def.BuildTicks;
+            _orders.Enqueue(command.PlayerId, def.Id, isBuilding: false, def.BuildTicks);
             LastWorldEvents.Add(("training", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
+            SyncReady(command.PlayerId);
             return;
         }
 
         if (_data.HasBuilding(command.DefId)) {
-            if (ReadyToPlace[command.PlayerId] is not null) {
-                return;
-            }
-
             var def = _data.Building(command.DefId);
             var producer = _data.Building(building.DefId);
             var sameFaction = def.Faction == producer.Faction || def.Faction == FactionId.Common;
@@ -305,9 +316,74 @@ public sealed class Simulation {
                 return;
             }
 
-            building.ProductionDefId = def.Id;
-            building.ProductionRemaining = def.BuildTicks;
+            _orders.Enqueue(command.PlayerId, def.Id, isBuilding: true, def.BuildTicks);
+            SyncReady(command.PlayerId);
         }
+    }
+
+    private void TryHoldCancel(GameCommand command) {
+        if (command.DefId is null) {
+            return;
+        }
+
+        if (!_orders.HoldCancel(command.PlayerId, command.DefId, _data, Economy, PlayerFaction(command.PlayerId))) {
+            return;
+        }
+
+        SyncReady(command.PlayerId);
+    }
+
+    private void AdvanceQueues() {
+        for (var playerId = 0; playerId < 8; playerId++) {
+            var finished = _orders.Advance(playerId, Power.LowPower(playerId));
+            if (finished is null) {
+                SyncReady(playerId);
+                continue;
+            }
+
+            if (finished.IsBuilding) {
+                LastWorldEvents.Add(("construction_complete", FixedVector2.FromTile(0, 0), playerId));
+            } else if (_data.HasUnit(finished.DefId)) {
+                var def = _data.Unit(finished.DefId);
+                var spawn = ProductionSystem.SpawnBeside(PathGrid, Buildings, playerId, def.Id, _data);
+                Units.Create(playerId, def.Id, spawn, def.MaxHp);
+                LastWorldEvents.Add(("unit_ready", spawn, playerId));
+            }
+
+            SyncReady(playerId);
+        }
+    }
+
+    private void SyncReady(int playerId) {
+        if ((uint)playerId < 8u) {
+            ReadyToPlace[playerId] = _orders.ReadyId(playerId);
+        }
+
+        SyncProducerMirror(playerId);
+    }
+
+    private void SyncProducerMirror(int playerId) {
+        foreach (var building in Buildings.Alive) {
+            if (building.PlayerId != playerId) {
+                continue;
+            }
+
+            building.ProductionDefId = null;
+            building.ProductionRemaining = 0;
+        }
+
+        var front = _orders.Front(playerId);
+        if (front is null || front.Ready || front.Standby) {
+            return;
+        }
+
+        var producer = FindProducer(playerId, front.DefId);
+        if (producer is null) {
+            return;
+        }
+
+        producer.ProductionDefId = front.DefId;
+        producer.ProductionRemaining = front.Remaining;
     }
 
     private FactionId PlayerFaction(int playerId) {
@@ -323,7 +399,7 @@ public sealed class Simulation {
 
     private BuildingState? FindProducer(int playerId, string defId) {
         foreach (var building in Buildings.Alive) {
-            if (building.PlayerId != playerId || !building.IsComplete || building.ProductionDefId is not null) {
+            if (building.PlayerId != playerId || !building.IsComplete) {
                 continue;
             }
 
@@ -353,7 +429,7 @@ public sealed class Simulation {
         var tx = command.Destination.TileX;
         var ty = command.Destination.TileY;
         var prepaid = string.Equals(ReadyToPlace[command.PlayerId], def.Id, StringComparison.Ordinal);
-        if (!CanPlaceBuilding(command.PlayerId, tx, ty, def.Footprint)) {
+        if (!CanPlaceBuilding(command.PlayerId, tx, ty, def.WidthTiles, def.HeightTiles)) {
             return;
         }
 
@@ -369,10 +445,12 @@ public sealed class Simulation {
 
         if (prepaid) {
             ReadyToPlace[command.PlayerId] = null;
+            _orders.CompleteReady(command.PlayerId, def.Id);
+            SyncReady(command.PlayerId);
         }
 
-        Buildings.Create(command.PlayerId, def.Id, tx, ty, def.MaxHp, prepaid ? 0 : def.BuildTicks, def.Footprint);
-        PathGrid.SetBlocked(tx, ty, def.Footprint, true);
+        Buildings.Create(command.PlayerId, def.Id, tx, ty, def.MaxHp, prepaid ? 0 : def.BuildTicks, def.WidthTiles, def.HeightTiles);
+        PathGrid.SetBlocked(tx, ty, def.WidthTiles, def.HeightTiles, true);
         LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
     }
 
@@ -401,7 +479,7 @@ public sealed class Simulation {
 
         var def = _data.Building(building.DefId);
         Economy.Add(command.PlayerId, def.CostCredits / 2);
-        PathGrid.SetBlocked(building.TileX, building.TileY, def.Footprint, false);
+        PathGrid.SetBlocked(building.TileX, building.TileY, building.FootprintW, building.FootprintH, false);
         Buildings.Kill(building);
         LastWorldEvents.Add(("sell", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
     }
@@ -415,26 +493,38 @@ public sealed class Simulation {
         var hq = SkirmishKit.HqOf(_data, PlayerFaction(command.PlayerId)) ?? _data.Building("naaf_hq");
         var tx = unit.Position.TileX;
         var ty = unit.Position.TileY;
-        if (!PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, command.PlayerId, tx, ty, hq.Footprint, requireRadius: false, ignoreUnitId: unit.Id.Value)) {
+        if (!PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, command.PlayerId, tx, ty, hq.WidthTiles, hq.HeightTiles, requireRadius: false, ignoreUnitId: unit.Id.Value)) {
             return;
         }
 
         Units.Kill(unit);
-        Buildings.Create(command.PlayerId, hq.Id, tx, ty, hq.MaxHp, 0, hq.Footprint);
-        PathGrid.SetBlocked(tx, ty, hq.Footprint, true);
+        Buildings.Create(command.PlayerId, hq.Id, tx, ty, hq.MaxHp, 0, hq.WidthTiles, hq.HeightTiles);
+        PathGrid.SetBlocked(tx, ty, hq.WidthTiles, hq.HeightTiles, true);
         LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
     }
 
     public bool CanPlace(int tx, int ty, int footprint) {
-        return PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, 0, tx, ty, footprint, requireRadius: false);
+        return CanPlace(tx, ty, footprint, footprint);
+    }
+
+    public bool CanPlace(int tx, int ty, int width, int height) {
+        return PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, 0, tx, ty, width, height, requireRadius: false);
     }
 
     public bool CanPlaceBuilding(int playerId, int tx, int ty, int footprint) {
-        return PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, playerId, tx, ty, footprint, requireRadius: true);
+        return CanPlaceBuilding(playerId, tx, ty, footprint, footprint);
+    }
+
+    public bool CanPlaceBuilding(int playerId, int tx, int ty, int width, int height) {
+        return PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, playerId, tx, ty, width, height, requireRadius: true);
     }
 
     public PlacementTile[] QueryPlacement(int playerId, int tx, int ty, int footprint) {
-        return PlacementRules.Query(PathGrid, Buildings, Units, Economy, playerId, tx, ty, footprint);
+        return QueryPlacement(playerId, tx, ty, footprint, footprint);
+    }
+
+    public PlacementTile[] QueryPlacement(int playerId, int tx, int ty, int width, int height) {
+        return PlacementRules.Query(PathGrid, Buildings, Units, Economy, playerId, tx, ty, width, height);
     }
 
     private void MoveUnits() {
@@ -443,6 +533,7 @@ public sealed class Simulation {
         foreach (var unit in Units.Alive) {
             if (unit.Order is UnitOrder.Idle) {
                 unit.Moving = false;
+                unit.StuckTicks = 0;
                 continue;
             }
 
@@ -450,6 +541,7 @@ public sealed class Simulation {
             if (arrived && unit.Order == UnitOrder.Move) {
                 unit.Order = UnitOrder.Idle;
                 unit.Moving = false;
+                unit.StuckTicks = 0;
                 unit.Path.Clear();
                 continue;
             }
@@ -459,11 +551,22 @@ public sealed class Simulation {
             var before = unit.Position;
             var proposed = unit.Position.MoveTowards(waypoint, speed);
             if (!AcceptMove(unit, proposed)) {
-                proposed = Slide(unit, waypoint, speed);
+                TryGiveWay(unit, proposed);
+            }
+
+            if (!AcceptMove(unit, proposed)) {
+                proposed = LocalAvoidance.Detour(
+                    PathGrid,
+                    unit.Position,
+                    waypoint,
+                    unit.Goal,
+                    speed,
+                    (x, y) => OccupiedByOther(x, y, unit.Id.Value));
             }
 
             if (!AcceptMove(unit, proposed)) {
                 unit.Moving = false;
+                NoteStuck(unit);
                 continue;
             }
 
@@ -474,26 +577,53 @@ public sealed class Simulation {
             var dy = proposed.Y - before.Y;
             unit.Moving = dx != 0 || dy != 0;
             if (unit.Moving) {
+                unit.StuckTicks = 0;
                 unit.Facing = Math.Abs(dx) >= Math.Abs(dy) ? (dx >= 0 ? 0 : 2) : (dy >= 0 ? 1 : 3);
+            } else {
+                NoteStuck(unit);
             }
         }
 
         SeparateUnits();
     }
 
+    private void NoteStuck(UnitState unit) {
+        unit.StuckTicks++;
+        if (unit.StuckTicks < 3) {
+            return;
+        }
+
+        unit.StuckTicks = 0;
+        unit.PathIndex = 0;
+        var self = unit.Id.Value;
+        unit.Path = _path.FindPath(
+            PathGrid,
+            unit.Position.TileX,
+            unit.Position.TileY,
+            unit.Goal.TileX,
+            unit.Goal.TileY,
+            (x, y) => OccupiedByOther(x, y, self));
+        if (unit.Path.Count == 0) {
+            unit.Path = _path.FindPath(
+                PathGrid,
+                unit.Position.TileX,
+                unit.Position.TileY,
+                unit.Goal.TileX,
+                unit.Goal.TileY);
+        }
+    }
+
     private FixedVector2 Steer(UnitState unit) {
-        if (unit.PathIndex < unit.Path.Count) {
+        while (unit.PathIndex < unit.Path.Count) {
             var wp = unit.Path[unit.PathIndex];
-            if ((unit.Position - wp).LengthSquared < 64 * 64) {
+            var close = (unit.Position - wp).LengthSquared < 64 * 64;
+            var occupied = OccupiedByOther(wp.TileX, wp.TileY, unit.Id.Value);
+            if (close || occupied) {
                 unit.PathIndex++;
+                continue;
             }
 
             return wp;
-        }
-
-        var far = _flow.Ready && _flow.Cost(unit.Position.TileX, unit.Position.TileY) > 16;
-        if (far && _flow.TryNext(PathGrid, unit.Position.TileX, unit.Position.TileY, (x, y) => OccupiedByOther(x, y, unit.Id.Value), out var nx, out var ny)) {
-            return FixedVector2.FromTile(nx, ny);
         }
 
         return unit.Goal;
@@ -509,15 +639,41 @@ public sealed class Simulation {
         return PathGrid.IsWalkable(tx, ty) && !OccupiedByOther(tx, ty, unit.Id.Value);
     }
 
-    private FixedVector2 Slide(UnitState unit, FixedVector2 waypoint, int speed) {
-        var left = new FixedVector2(unit.Position.X - (waypoint.Y - unit.Position.Y) / 4, unit.Position.Y + (waypoint.X - unit.Position.X) / 4);
-        var a = unit.Position.MoveTowards(left, speed);
-        if (AcceptMove(unit, a)) {
-            return a;
+    private bool TryGiveWay(UnitState mover, FixedVector2 proposed) {
+        var tx = proposed.TileX;
+        var ty = proposed.TileY;
+        var id = OccupantId(tx, ty);
+        if (id == 0 || id == mover.Id.Value) {
+            return false;
         }
 
-        var right = new FixedVector2(unit.Position.X + (waypoint.Y - unit.Position.Y) / 4, unit.Position.Y - (waypoint.X - unit.Position.X) / 4);
-        return unit.Position.MoveTowards(right, speed);
+        var blocker = Units.Get(new EntityId(id));
+        if (blocker is null || blocker.Order != UnitOrder.Idle) {
+            return false;
+        }
+
+        var bx = blocker.Position.TileX;
+        var by = blocker.Position.TileY;
+        var mx = mover.Position.TileX;
+        var my = mover.Position.TileY;
+        foreach (var (dx, dy) in LocalAvoidance.GiveWayOrder(bx, by, mx, my)) {
+            var nx = bx + dx;
+            var ny = by + dy;
+            if (nx == mx && ny == my) {
+                continue;
+            }
+
+            if (!PathGrid.IsWalkable(nx, ny) || OccupiedByOther(nx, ny, blocker.Id.Value)) {
+                continue;
+            }
+
+            ClearOccupancy(bx, by, blocker.Id.Value);
+            blocker.Position = FixedVector2.FromTile(nx, ny);
+            MarkOccupancy(nx, ny, blocker.Id.Value);
+            return true;
+        }
+
+        return false;
     }
 
     private void SeparateUnits() {
@@ -591,9 +747,23 @@ public sealed class Simulation {
         }
     }
 
+    private int OccupantId(int x, int y) {
+        if (_occupancy.Length == 0
+            || (uint)x >= (uint)PathGrid.Width
+            || (uint)y >= (uint)PathGrid.Height) {
+            return 0;
+        }
+
+        return _occupancy[y * PathGrid.Width + x];
+    }
+
     private bool OccupiedByOther(int x, int y, int selfId) {
         if ((uint)x >= (uint)PathGrid.Width || (uint)y >= (uint)PathGrid.Height) {
             return true;
+        }
+
+        if (_occupancy.Length == 0) {
+            return false;
         }
 
         var id = _occupancy[y * PathGrid.Width + x];
@@ -625,7 +795,7 @@ public sealed class Simulation {
 
                 var dist = Math.Abs(node.TileX - unit.Position.TileX) + Math.Abs(node.TileY - unit.Position.TileY);
                 if (dist > 1) {
-                    if (unit.PathIndex >= unit.Path.Count) {
+                    if (unit.Path.Count == 0) {
                         SetPath(unit, FixedVector2.FromTile(node.TileX, node.TileY));
                     }
 
@@ -649,7 +819,7 @@ public sealed class Simulation {
 
                 var dist = Math.Abs(drop.TileX - unit.Position.TileX) + Math.Abs(drop.TileY - unit.Position.TileY);
                 if (dist > 2) {
-                    if (unit.PathIndex >= unit.Path.Count) {
+                    if (unit.Path.Count == 0) {
                         SetPath(unit, FixedVector2.FromTile(drop.TileX, drop.TileY));
                     }
 
@@ -731,34 +901,35 @@ public sealed class Simulation {
             var (sx, sy) = _map.LandCell(spawn.X, spawn.Y);
             var hq = SkirmishKit.HqOf(_data, slot.Faction)
                      ?? _data.Building("naaf_hq");
-            var building = Buildings.Create(slot.PlayerId, hq.Id, sx, sy, hq.MaxHp, 0, hq.Footprint);
-            PathGrid.SetBlocked(building.TileX, building.TileY, hq.Footprint, true);
+            var building = Buildings.Create(slot.PlayerId, hq.Id, sx, sy, hq.MaxHp, 0, hq.WidthTiles, hq.HeightTiles);
+            PathGrid.SetBlocked(building.TileX, building.TileY, hq.WidthTiles, hq.HeightTiles, true);
             SeedOreNear(sx, sy);
 
             var infantry = SkirmishKit.FirstOf(_data, slot.Faction, "infantry")
                            ?? _data.Unit("naaf_ranger_squad");
             var harvester = SkirmishKit.FirstOf(_data, slot.Faction, "harvester")
                             ?? _data.Unit("naaf_extractor");
-            Units.Create(slot.PlayerId, infantry.Id, WalkableBeside(sx, sy, hq.Footprint, 0), infantry.MaxHp);
-            Units.Create(slot.PlayerId, harvester.Id, WalkableBeside(sx, sy, hq.Footprint, 1), harvester.MaxHp);
+            Units.Create(slot.PlayerId, infantry.Id, WalkableBeside(sx, sy, hq.WidthTiles, hq.HeightTiles, 0), infantry.MaxHp);
+            Units.Create(slot.PlayerId, harvester.Id, WalkableBeside(sx, sy, hq.WidthTiles, hq.HeightTiles, 1), harvester.MaxHp);
             if (!slot.IsHuman) {
                 Economy.Add(slot.PlayerId, (int)slot.Difficulty * 350);
                 var extras = (int)slot.Difficulty >= (int)AiDifficulty.Dangerous ? 2 : (int)slot.Difficulty >= (int)AiDifficulty.Competent ? 1 : 0;
                 for (var i = 0; i < extras; i++) {
-                    Units.Create(slot.PlayerId, infantry.Id, WalkableBeside(sx, sy, hq.Footprint, 2 + i), infantry.MaxHp);
+                    Units.Create(slot.PlayerId, infantry.Id, WalkableBeside(sx, sy, hq.WidthTiles, hq.HeightTiles, 2 + i), infantry.MaxHp);
                 }
             }
         }
     }
 
-    private FixedVector2 WalkableBeside(int sx, int sy, int footprint, int slot) {
-        var ring = footprint + 1;
+    private FixedVector2 WalkableBeside(int sx, int sy, int width, int height, int slot) {
+        var w = Math.Max(1, width);
+        var h = Math.Max(1, height);
         var spots = new (int X, int Y)[] {
-            (sx + ring, sy + slot),
-            (sx + slot, sy + ring),
-            (sx + ring, sy + ring),
-            (sx + ring + 1, sy),
-            (sx, sy + ring + 1)
+            (sx + w, sy + slot),
+            (sx + slot, sy + h),
+            (sx + w, sy + h),
+            (sx + w + 1, sy),
+            (sx, sy + h + 1)
         };
         foreach (var (x, y) in spots) {
             var (lx, ly) = _map.LandCell(x, y);
@@ -767,7 +938,7 @@ public sealed class Simulation {
             }
         }
 
-        return FixedVector2.FromTile(sx + ring, sy + slot);
+        return FixedVector2.FromTile(sx + w, sy + slot);
     }
 
     private MapSpawnDef SpawnFor(int spawnSlot, int playerId) {

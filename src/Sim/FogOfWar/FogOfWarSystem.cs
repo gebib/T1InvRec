@@ -24,7 +24,9 @@ public sealed class FogOfWarSystem {
             }
 
             var range = Math.Max(1, data.Building(building.DefId).VisionTiles);
-            Reveal(grid, building.PlayerId, building.TileX, building.TileY, range);
+            var cx = building.TileX + (Math.Max(1, building.FootprintW) - 1) / 2;
+            var cy = building.TileY + (Math.Max(1, building.FootprintH) - 1) / 2;
+            Reveal(grid, building.PlayerId, cx, cy, range);
         }
     }
 

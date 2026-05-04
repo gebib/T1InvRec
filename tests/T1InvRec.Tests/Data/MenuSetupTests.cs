@@ -138,6 +138,11 @@ public sealed class MenuSetupTests {
         Assert.Equal(AiDifficulty.ExtinctionEvent, slot.Difficulty);
         AiDifficultyCatalog.ApplyPlayerColumn(slot, 0);
         Assert.Equal(MatchSlotKind.Open, slot.Kind);
+        Assert.Equal(AiDifficulty.ExtinctionEvent, AiDifficultyCatalog.FromLevel(7));
+        Assert.Equal("7 Extinction Event", AiDifficultyCatalog.DebugLabel(7));
+        Assert.True(AiDifficultyCatalog.TryParseLevel("0", out var zero));
+        Assert.Equal(0, zero);
+        Assert.False(AiDifficultyCatalog.TryParseLevel("8", out _));
     }
 
     [Fact]

@@ -20,6 +20,8 @@ public static class CoreDebugCommands {
         registry.Register("credits", "credits", "Opens the credits screen.", "Core", Credits);
         MenuDebugCommands.Register(registry);
         TerminalDebugCommands.Register(registry);
+        DebugPlayCommands.Register(registry);
+        DebugSpawnCommands.Register(registry);
     }
 
     private static void Help(DebugCommandContext ctx) {

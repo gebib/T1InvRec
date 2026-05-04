@@ -56,6 +56,16 @@ public sealed class EconomySystem {
 
     public void Add(int playerId, int amount) => _credits[playerId] += amount;
 
+    public void Refund(int playerId, ResourceCost cost, FactionId faction) {
+        var credits = faction == FactionId.UFO_Kethrani ? 0 : cost.Credits;
+        var ore = cost.Ore + (faction == FactionId.UFO_Kethrani && cost.Credits > 0 && cost.Ore == 0 ? cost.Credits : 0);
+        _credits[playerId] += credits;
+        _ore[playerId] += ore;
+        _water[playerId] += cost.Water;
+        _specimens[playerId] += cost.Specimens;
+        _geo[playerId] += cost.Geo;
+    }
+
     public void Deposit(int playerId, string kind, int amount, FactionId faction) {
         if (amount <= 0) {
             return;

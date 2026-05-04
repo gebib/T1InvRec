@@ -36,8 +36,14 @@ public sealed class PathGrid {
     }
 
     public void SetBlocked(int x, int y, int footprint, bool blocked) {
-        for (var dy = 0; dy < footprint; dy++) {
-            for (var dx = 0; dx < footprint; dx++) {
+        SetBlocked(x, y, footprint, footprint, blocked);
+    }
+
+    public void SetBlocked(int x, int y, int width, int height, bool blocked) {
+        var w = Math.Max(1, width);
+        var h = Math.Max(1, height);
+        for (var dy = 0; dy < h; dy++) {
+            for (var dx = 0; dx < w; dx++) {
                 var tx = x + dx;
                 var ty = y + dy;
                 if ((uint)tx < (uint)Width && (uint)ty < (uint)Height) {

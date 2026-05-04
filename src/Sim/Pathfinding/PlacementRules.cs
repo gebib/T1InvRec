@@ -1,3 +1,4 @@
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Sim.Core;
 using T1InvRec.Sim.Economy;
 using T1InvRec.Sim.Stores;
@@ -72,14 +73,20 @@ public static class PlacementRules {
     }
 
     public static bool InBuildRadius(BuildingStore buildings, int playerId, int tileX, int tileY, int footprint) {
-        var size = Math.Max(1, footprint);
+        return InBuildRadius(buildings, playerId, tileX, tileY, footprint, footprint);
+    }
+
+    public static bool InBuildRadius(BuildingStore buildings, int playerId, int tileX, int tileY, int width, int height) {
+        var w = Math.Max(1, width);
+        var h = Math.Max(1, height);
         foreach (var building in buildings.Alive) {
             if (building.PlayerId != playerId || !building.IsComplete) {
                 continue;
             }
 
-            var bSize = Math.Max(1, building.Footprint);
-            if (Chebyshev(tileX, tileY, size, building.TileX, building.TileY, bSize) <= BuildRadiusTiles) {
+            if (BuildingFootprint.Chebyshev(
+                    tileX, tileY, w, h, building.TileX, building.TileY, building.FootprintW, building.FootprintH)
+                <= BuildRadiusTiles) {
                 return true;
             }
         }
@@ -96,12 +103,26 @@ public static class PlacementRules {
         int originX,
         int originY,
         int footprint) {
-        var size = Math.Max(1, footprint);
-        var tiles = new PlacementTile[size * size];
-        var inRadius = InBuildRadius(buildings, playerId, originX, originY, size);
+        return Query(grid, buildings, units, economy, playerId, originX, originY, footprint, footprint);
+    }
+
+    public static PlacementTile[] Query(
+        PathGrid grid,
+        BuildingStore buildings,
+        UnitStore units,
+        EconomySystem economy,
+        int playerId,
+        int originX,
+        int originY,
+        int width,
+        int height) {
+        var w = Math.Max(1, width);
+        var h = Math.Max(1, height);
+        var tiles = new PlacementTile[w * h];
+        var inRadius = InBuildRadius(buildings, playerId, originX, originY, w, h);
         var i = 0;
-        for (var dy = 0; dy < size; dy++) {
-            for (var dx = 0; dx < size; dx++) {
+        for (var dy = 0; dy < h; dy++) {
+            for (var dx = 0; dx < w; dx++) {
                 var x = originX + dx;
                 var y = originY + dy;
                 var block = BlockAt(grid, buildings, units, economy, x, y);
@@ -127,13 +148,29 @@ public static class PlacementRules {
         int footprint,
         bool requireRadius,
         int ignoreUnitId = 0) {
-        var size = Math.Max(1, footprint);
-        if (requireRadius && !InBuildRadius(buildings, playerId, originX, originY, size)) {
+        return CanPlace(grid, buildings, units, economy, playerId, originX, originY, footprint, footprint, requireRadius, ignoreUnitId);
+    }
+
+    public static bool CanPlace(
+        PathGrid grid,
+        BuildingStore buildings,
+        UnitStore units,
+        EconomySystem economy,
+        int playerId,
+        int originX,
+        int originY,
+        int width,
+        int height,
+        bool requireRadius,
+        int ignoreUnitId = 0) {
+        var w = Math.Max(1, width);
+        var h = Math.Max(1, height);
+        if (requireRadius && !InBuildRadius(buildings, playerId, originX, originY, w, h)) {
             return false;
         }
 
-        for (var dy = 0; dy < size; dy++) {
-            for (var dx = 0; dx < size; dx++) {
+        for (var dy = 0; dy < h; dy++) {
+            for (var dx = 0; dx < w; dx++) {
                 if (BlockAt(grid, buildings, units, economy, originX + dx, originY + dy, ignoreUnitId) != PlacementBlock.None) {
                     return false;
                 }
@@ -152,6 +189,19 @@ public static class PlacementRules {
         int nearX,
         int nearY,
         int footprint) {
+        return FindSpot(grid, buildings, units, economy, playerId, nearX, nearY, footprint, footprint);
+    }
+
+    public static (int X, int Y)? FindSpot(
+        PathGrid grid,
+        BuildingStore buildings,
+        UnitStore units,
+        EconomySystem economy,
+        int playerId,
+        int nearX,
+        int nearY,
+        int width,
+        int height) {
         for (var r = 0; r < BuildRadiusTiles + 4; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
@@ -161,7 +211,7 @@ public static class PlacementRules {
 
                     var x = nearX + dx;
                     var y = nearY + dy;
-                    if (CanPlace(grid, buildings, units, economy, playerId, x, y, footprint, requireRadius: true)) {
+                    if (CanPlace(grid, buildings, units, economy, playerId, x, y, width, height, requireRadius: true)) {
                         return (x, y);
                     }
                 }
@@ -169,15 +219,5 @@ public static class PlacementRules {
         }
 
         return null;
-    }
-
-    private static int Chebyshev(int ax, int ay, int aSize, int bx, int by, int bSize) {
-        var aRight = ax + aSize - 1;
-        var aBottom = ay + aSize - 1;
-        var bRight = bx + bSize - 1;
-        var bBottom = by + bSize - 1;
-        var dx = ax > bRight ? ax - bRight : bx > aRight ? bx - aRight : 0;
-        var dy = ay > bBottom ? ay - bBottom : by > aBottom ? by - aBottom : 0;
-        return Math.Max(dx, dy);
     }
 }

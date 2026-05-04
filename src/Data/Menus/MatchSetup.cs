@@ -69,6 +69,48 @@ public static class AiDifficultyCatalog {
         slot.Kind = MatchSlotKind.Ai;
         slot.Difficulty = (AiDifficulty)Math.Clamp(index - 1, 0, All.Count - 1);
     }
+
+    /// <summary>Terminal / overlay level: 0 Cannon Fodder … 6 Extinction Event. 7 is the same as 6.</summary>
+    public const int MaxLevel = 7;
+
+    public static AiDifficulty FromLevel(int level) {
+        return (AiDifficulty)Math.Clamp(level, 0, All.Count - 1);
+    }
+
+    public static int ClampLevel(int level) {
+        return Math.Clamp(level, 0, MaxLevel);
+    }
+
+    public static bool TryParseLevel(string? token, out int level) {
+        level = 0;
+        if (string.IsNullOrWhiteSpace(token)
+            || !int.TryParse(token.Trim(), out var parsed)
+            || parsed < 0
+            || parsed > MaxLevel) {
+            return false;
+        }
+
+        level = parsed;
+        return true;
+    }
+
+    public static string DisplayName(AiDifficulty difficulty) {
+        return difficulty switch {
+            AiDifficulty.CannonFodder => "Cannon Fodder",
+            AiDifficulty.FreshMeat => "Fresh Meat",
+            AiDifficulty.Competent => "Competent",
+            AiDifficulty.Dangerous => "Dangerous",
+            AiDifficulty.Ruthless => "Ruthless",
+            AiDifficulty.Unhinged => "Unhinged",
+            AiDifficulty.ExtinctionEvent => "Extinction Event",
+            _ => "Competent"
+        };
+    }
+
+    public static string DebugLabel(int level) {
+        var clamped = ClampLevel(level);
+        return clamped + " " + DisplayName(FromLevel(clamped));
+    }
 }
 
 public sealed class MatchPlayerSlot {

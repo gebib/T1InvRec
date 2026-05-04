@@ -2,6 +2,7 @@ using T1InvRec.Data.Loading;
 using T1InvRec.Sim.Combat;
 using T1InvRec.Sim.Economy;
 using T1InvRec.Sim.FogOfWar;
+using T1InvRec.Sim.Production;
 using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Sim.Snapshots;
@@ -18,7 +19,8 @@ public sealed class SnapshotBuilder {
         EconomySystem economy,
         PowerSystem power,
         IReadOnlyList<string?> readyToPlace,
-        FogGrid fog) {
+        FogGrid fog,
+        ProductionBook orders) {
         var unitSnaps = new List<SnapshotUnit>(units.Alive.Count);
         foreach (var unit in units.Alive) {
             var def = data.Unit(unit.DefId);
@@ -32,12 +34,20 @@ public sealed class SnapshotBuilder {
             var def = data.Building(building.DefId);
             buildingSnaps.Add(new SnapshotBuilding(
                 building.Id, building.PlayerId, building.DefId, building.TileX, building.TileY,
-                building.Hp, def.MaxHp, building.BuildRemaining, building.ProductionDefId, building.ProductionRemaining));
+                building.Hp, def.MaxHp, building.BuildRemaining, building.ProductionDefId, building.ProductionRemaining,
+                building.FootprintW, building.FootprintH));
         }
 
         var ore = economy.Ore.Where(o => o.Remaining > 0)
             .Select(o => new SnapshotOre(o.TileX, o.TileY, o.Remaining, o.Kind))
             .ToList();
+
+        var queue = new List<SnapshotQueueJob>();
+        for (var p = 0; p < 8; p++) {
+            foreach (var job in orders.Jobs(p)) {
+                queue.Add(new SnapshotQueueJob(p, job.DefId, job.Remaining, job.Total, job.Standby, job.Ready, job.IsBuilding));
+            }
+        }
 
         return new SimSnapshot {
             Tick = tick,
@@ -56,6 +66,7 @@ public sealed class SnapshotBuilder {
             Buildings = buildingSnaps,
             Ore = ore,
             ReadyToPlace = readyToPlace,
+            Production = queue,
             FogPlayer0 = fog.Copy(0),
             FogPlayer1 = fog.Copy(1)
         };

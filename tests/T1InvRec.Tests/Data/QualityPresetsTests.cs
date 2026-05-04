@@ -36,9 +36,11 @@ public sealed class QualityPresetsTests {
             UnitBarkFrequency = 40
         };
         source.ShowMenuKeys = true;
+        source.ShowDebugInfo = true;
         var dest = new UserPrefs();
         dest.CopyFrom(source);
         Assert.True(dest.ShowMenuKeys);
+        Assert.True(dest.ShowDebugInfo);
         Assert.Equal(120, dest.FrameCap);
         Assert.False(dest.IntegerScaling);
         Assert.Equal(QualityPresets.Ultra, dest.SpriteQuality);

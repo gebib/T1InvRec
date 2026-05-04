@@ -62,4 +62,11 @@ public sealed class ClientGameLoop {
 
         Snapshot = Sim.Snapshot();
     }
+
+    /// <summary>Rebuilds the presentation snapshot without advancing the sim (debug cheats).</summary>
+    public void CaptureSnapshot() {
+        if (Sim is not null) {
+            Snapshot = Sim.Snapshot();
+        }
+    }
 }

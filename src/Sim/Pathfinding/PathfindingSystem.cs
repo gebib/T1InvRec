@@ -15,16 +15,17 @@ public sealed class PathfindingSystem {
         (1, 1), (1, -1), (-1, 1), (-1, -1)
     ];
 
-    public List<FixedVector2> FindPath(PathGrid grid, int sx, int sy, int gx, int gy) {
-        if (!grid.IsWalkable(sx, sy)) {
-            (sx, sy) = NearestWalkable(grid, sx, sy);
+    public List<FixedVector2> FindPath(PathGrid grid, int sx, int sy, int gx, int gy, Func<int, int, bool>? blocked = null) {
+        if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true)) {
+            (sx, sy) = NearestWalkable(grid, sx, sy, blocked);
         }
 
-        if (!grid.IsWalkable(gx, gy)) {
-            (gx, gy) = NearestWalkable(grid, gx, gy);
+        if (!Passable(grid, gx, gy, gx, gy, blocked, startOrGoal: true)) {
+            (gx, gy) = NearestWalkable(grid, gx, gy, blocked);
         }
 
-        if (!grid.IsWalkable(sx, sy) || !grid.IsWalkable(gx, gy)) {
+        if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true)
+            || !Passable(grid, gx, gy, gx, gy, blocked, startOrGoal: true)) {
             return [];
         }
 
@@ -54,12 +55,13 @@ public sealed class PathfindingSystem {
             foreach (var (dx, dy) in Dirs) {
                 var nx = cx + dx;
                 var ny = cy + dy;
-                if (!grid.IsWalkable(nx, ny)) {
+                if (!Passable(grid, nx, ny, gx, gy, blocked, startOrGoal: false)) {
                     continue;
                 }
 
                 if (dx != 0 && dy != 0
-                    && (!grid.IsWalkable(cx + dx, cy) || !grid.IsWalkable(cx, cy + dy))) {
+                    && (!Passable(grid, cx + dx, cy, gx, gy, blocked, startOrGoal: false)
+                        || !Passable(grid, cx, cy + dy, gx, gy, blocked, startOrGoal: false))) {
                     continue;
                 }
 
@@ -102,11 +104,23 @@ public sealed class PathfindingSystem {
         return path;
     }
 
-    private static (int x, int y) NearestWalkable(PathGrid grid, int x, int y) {
+    private static bool Passable(PathGrid grid, int x, int y, int gx, int gy, Func<int, int, bool>? blocked, bool startOrGoal) {
+        if (!grid.IsWalkable(x, y)) {
+            return false;
+        }
+
+        if (startOrGoal || (x == gx && y == gy) || blocked is null) {
+            return true;
+        }
+
+        return !blocked(x, y);
+    }
+
+    private static (int x, int y) NearestWalkable(PathGrid grid, int x, int y, Func<int, int, bool>? blocked = null) {
         for (var r = 0; r < 8; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
-                    if (grid.IsWalkable(x + dx, y + dy)) {
+                    if (Passable(grid, x + dx, y + dy, x + dx, y + dy, blocked, startOrGoal: true)) {
                         return (x + dx, y + dy);
                     }
                 }

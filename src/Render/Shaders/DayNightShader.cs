@@ -50,20 +50,41 @@ public sealed class DayNightCycle {
     public Color Ambient {
         get {
             var t = TimeOfDay;
+            // Night stays a blue mood, not a blackout — sprites and trees must stay readable.
+            var night = new Color(88, 102, 158);
+            var dawn = new Color(255, 214, 168);
+            var noon = Color.White;
+            var dusk = new Color(255, 156, 96);
             if (t < 0.25f) {
-                return Color.Lerp(new Color(40, 50, 90), new Color(255, 210, 160), t / 0.25f);
+                return Color.Lerp(night, dawn, t / 0.25f);
             }
 
             if (t < 0.5f) {
-                return Color.Lerp(new Color(255, 210, 160), Color.White, (t - 0.25f) / 0.25f);
+                return Color.Lerp(dawn, noon, (t - 0.25f) / 0.25f);
             }
 
             if (t < 0.75f) {
-                return Color.Lerp(Color.White, new Color(255, 140, 80), (t - 0.5f) / 0.25f);
+                return Color.Lerp(noon, dusk, (t - 0.5f) / 0.25f);
             }
 
-            return Color.Lerp(new Color(255, 140, 80), new Color(40, 50, 90), (t - 0.75f) / 0.25f);
+            return Color.Lerp(dusk, night, (t - 0.75f) / 0.25f);
         }
+    }
+
+    /// <summary>Soft lighting for full-color art. Night tints; it does not multiply the sprite to black.</summary>
+    public static Color Albedo(Color ambient) {
+        return Color.Lerp(Color.White, ambient, 0.38f);
+    }
+
+    /// <summary>Mild team hint on top of lighting. Raw faction multiply crushed placeholder art to black.</summary>
+    public static Color EntityTint(Color faction, Color ambient) {
+        var team = Color.Lerp(Color.White, faction, 0.16f);
+        var light = Albedo(ambient);
+        return new Color(
+            (byte)(team.R * light.R / 255),
+            (byte)(team.G * light.G / 255),
+            (byte)(team.B * light.B / 255),
+            (byte)255);
     }
 
     public Vector2 ShadowOffset {

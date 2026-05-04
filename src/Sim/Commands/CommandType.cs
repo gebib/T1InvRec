@@ -17,5 +17,6 @@ public enum CommandType {
     PlaceBuilding = 6,
     Repair = 7,
     Sell = 8,
-    Deploy = 9
+    Deploy = 9,
+    HoldCancel = 10
 }

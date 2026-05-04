@@ -17,6 +17,16 @@ public sealed class FlowFieldTests {
     }
 
     [Fact]
+    public void FindPath_GoesAroundExtraBlockedCell() {
+        var grid = new PathGrid(new MapDef { Id = "t", Width = 8, Height = 5 });
+        var path = new PathfindingSystem().FindPath(grid, 0, 2, 6, 2, (x, y) => x == 3 && y == 2);
+        Assert.NotEmpty(path);
+        Assert.DoesNotContain(path, p => p.TileX == 3 && p.TileY == 2);
+        Assert.Equal(6, path[^1].TileX);
+        Assert.Equal(2, path[^1].TileY);
+    }
+
+    [Fact]
     public void GoalSlots_AreUnique() {
         var grid = new PathGrid(new MapDef { Id = "t", Width = 16, Height = 16 });
         var reserved = new HashSet<long>();

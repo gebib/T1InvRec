@@ -185,6 +185,7 @@ public static class RenderDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
         registry.Register("render", "render lod|bounds|facings ...", "Toggles lod/bounds/facings debug. Not implemented yet.", "Render", ctx => ctx.NotImplementedYet("render"));
         registry.Register("activate_tile_grid", "activate_tile_grid [true|false]", "Shows or hides the isometric tile grid.", "Render", ActivateTileGrid);
+        registry.Register("show_debug_info", "show_debug_info [true|false]", "Shows or hides the live gameplay debug overlay.", "Render", ShowDebugInfo);
     }
 
     private static void ActivateTileGrid(DebugCommandContext ctx) {
@@ -201,6 +202,23 @@ public static class RenderDebugCommands {
 
         ctx.Runtime.ShowTileGrid = parsed.Value;
         ctx.Print("activate_tile_grid: " + CoreDebugCommands.Flag(parsed.Value));
+    }
+
+    private static void ShowDebugInfo(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print("show_debug_info: " + CoreDebugCommands.Flag(ctx.Runtime.ShowDebugInfo));
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: show_debug_info [true|false]");
+            return;
+        }
+
+        ctx.Runtime.ShowDebugInfo = parsed.Value;
+        ctx.Runtime.PersistShowDebugInfo?.Invoke(parsed.Value);
+        ctx.Print("show_debug_info: " + CoreDebugCommands.Flag(parsed.Value));
     }
 }
 

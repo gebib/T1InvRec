@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Audio;
 using T1InvRec.Client.Core;
+using T1InvRec.Client.Debug;
 using T1InvRec.Client.Input;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
@@ -24,7 +25,7 @@ namespace T1InvRec.Client.Gameplay;
 ///     Playable skirmish slice hooked from the menu Launch path. Temporary mechanics;
 ///     the HUD and world stay in viewport pixels (not the 1920 plate).
 /// </summary>
-public sealed class MatchPlay : IDisposable {
+public sealed partial class MatchPlay : IDisposable {
     private readonly CommandBus _commands = new();
     private readonly RtsInputController _input = new();
     private readonly WorldRenderer _world = new();
@@ -47,6 +48,7 @@ public sealed class MatchPlay : IDisposable {
     private bool _fog;
     private float _speed = 1f;
     private bool _hudWired;
+    private int _debugSimSteps;
     private readonly List<(int Id, string Name, Color Color)> _seatInfo = [];
 
     public bool Running => _loop.Sim is not null;
@@ -153,6 +155,7 @@ public sealed class MatchPlay : IDisposable {
         ApplyClock(FrozenHour, (float)gameTime.ElapsedGameTime.TotalSeconds, DayNightSpeed);
 
         var mouse = DeviceInput.Mouse();
+        var tick0 = _loop.Sim.Tick;
         if (playable) {
             _loop.Pump(gameTime.ElapsedGameTime.TotalSeconds * _speed, (kind, x, y, playerId) => {
                 if (AudioManager.IsBaseControl(kind) && !HearEnemyBaseControl && !IsFriendly(playerId)) {
@@ -171,6 +174,8 @@ public sealed class MatchPlay : IDisposable {
             }
         }
 
+        _debugSimSteps = playable ? _loop.Sim.Tick - tick0 : 0;
+
         _hud.Layout(vw, vh, UiScale);
 
         if (playable) {
@@ -182,7 +187,8 @@ public sealed class MatchPlay : IDisposable {
                     _input.PointerOverBuildGrid = _hud.WantsWheel(new Point(mouse.X, mouse.Y));
                     _input.Update(
                         _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
-                        _hud.Sidebar, _hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? []);
+                        _hud.Sidebar, _hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
+                        (float)gameTime.ElapsedGameTime.TotalSeconds);
                     _hud.RepairMode = _input.RepairMode;
                     _hud.SellMode = _input.SellMode;
                     _hud.DiplomacyOpen = _input.DiplomacyOpen;
@@ -192,7 +198,7 @@ public sealed class MatchPlay : IDisposable {
                         .ToList();
                     _cursor.Kind = _input.Cursor;
                     _cursor.PlaceSpriteKey = PlaceSpriteKey;
-                    _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed);
+                    _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed, mouse.RightButton == ButtonState.Pressed);
                 }
 
                 _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, worldVw, vh);
@@ -234,12 +240,15 @@ public sealed class MatchPlay : IDisposable {
         DrawPlacementTiles(worldVw, vh);
         _batch.End();
         _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UiBatch.Sampler);
-        DrawBuildingLabels(snapshot, worldVw, vh);
+        DrawHoverNames(snapshot, worldVw, vh);
         _hud.ClockText = _world.DayNight.ClockText;
         _hud.Draw(_batch, _pixel, _font, _textures);
         _batch.End();
         DrawBatch.Begin(_batch);
-        _world.Minimap.Draw(_batch, _pixel, _loop.Sim.Map, snapshot, _playerColors, _hud.MinimapBounds, _fog, _localPlayer);
+        var worldView = new Rectangle(0, 0, Math.Max(1, vw - _hud.SidebarWidth), Math.Max(1, vh));
+        _world.Minimap.Draw(
+            _batch, _pixel, _loop.Sim.Map, snapshot, _playerColors, _hud.MinimapBounds, _fog, _localPlayer,
+            _camera, worldVw, vh, worldView);
         DrawBeacons(_loop.Sim.Map, _hud.MinimapBounds);
         if (ShowCursor) {
             DrawCursor(_batch);
@@ -249,7 +258,10 @@ public sealed class MatchPlay : IDisposable {
     }
 
     public bool ShowTileGrid { get; set; }
+    public bool ShowDebugInfo { get; set; }
     public bool HearEnemyBaseControl { get; set; }
+    public bool AutoSkirmish { get; set; }
+    public int AutoSkirmishDifficulty { get; set; } = 2;
     public float UiScale { get; set; } = 1f;
     public bool FogOfWar {
         get => _fog;
@@ -279,6 +291,126 @@ public sealed class MatchPlay : IDisposable {
         set => _speed = Math.Clamp(value, 0f, 20f);
     }
     public float DayNightSpeed { get; set; } = 1f;
+
+    public MatchDebugInfo CaptureDebug() {
+        if (_loop.Sim is null || _device is null) {
+            return new MatchDebugInfo();
+        }
+
+        var snap = _loop.Snapshot;
+        var p = _localPlayer;
+        var vw = _device.Viewport.Width;
+        var vh = _device.Viewport.Height;
+        var worldVw = Math.Max(64, vw);
+        var look = _camera.ScreenToTile(worldVw / 2, vh / 2, worldVw, vh);
+        var unitsMine = 0;
+        var bldMine = 0;
+        var credits = 0;
+        var ore = 0;
+        var powerIn = 0;
+        var powerOut = 0;
+        var queueCount = 0;
+        string? frontJob = null;
+        var frontReady = false;
+        var frontStandby = false;
+        var winner = -1;
+        var mapId = _loop.Sim.Map.Id;
+        if (snap is not null) {
+            winner = snap.WinnerPlayerId;
+            mapId = snap.MapId;
+            if ((uint)p < (uint)snap.Credits.Count) {
+                credits = snap.Credits[p];
+            }
+
+            if ((uint)p < (uint)snap.OreStock.Count) {
+                ore = snap.OreStock[p];
+            }
+
+            if ((uint)p < (uint)snap.PowerProvided.Count) {
+                powerIn = snap.PowerProvided[p];
+            }
+
+            if ((uint)p < (uint)snap.PowerRequired.Count) {
+                powerOut = snap.PowerRequired[p];
+            }
+
+            foreach (var unit in snap.Units) {
+                if (unit.PlayerId == p) {
+                    unitsMine++;
+                }
+            }
+
+            foreach (var building in snap.Buildings) {
+                if (building.PlayerId == p) {
+                    bldMine++;
+                }
+            }
+
+            foreach (var job in snap.Production) {
+                if (job.PlayerId != p) {
+                    continue;
+                }
+
+                if (queueCount == 0) {
+                    frontJob = job.DefId;
+                    frontReady = job.Ready;
+                    frontStandby = job.Standby;
+                }
+
+                queueCount++;
+            }
+        }
+
+        var aiSlot = _loop.Sim.Players.FirstOrDefault(slot => !slot.IsHuman);
+        var matchAi = aiSlot is null ? -1 : (int)aiSlot.Difficulty;
+
+        return new MatchDebugInfo {
+            Tick = _loop.Sim.Tick,
+            SimSteps = _debugSimSteps,
+            TickRateHz = _data?.Balance.TicksPerSecond ?? 10,
+            GameSpeed = _speed,
+            Zoom = _camera.Zoom,
+            UiScale = UiScale,
+            LookX = look.tileX,
+            LookY = look.tileY,
+            HoverX = _input.HoverTile.X,
+            HoverY = _input.HoverTile.Y,
+            ViewportW = vw,
+            ViewportH = vh,
+            WorldViewW = Math.Max(1, vw - _hud.SidebarWidth),
+            LocalPlayer = p,
+            Faction = _localFaction.ToString(),
+            Credits = credits,
+            Ore = ore,
+            PowerIn = powerIn,
+            PowerOut = powerOut,
+            LowPower = powerIn < powerOut,
+            UnitsMine = unitsMine,
+            UnitsAll = snap?.Units.Count ?? 0,
+            BuildingsMine = bldMine,
+            BuildingsAll = snap?.Buildings.Count ?? 0,
+            Selection = _input.Selected.Count,
+            HoveredId = _input.HoveredId,
+            QueueCount = queueCount,
+            FrontJob = frontJob,
+            FrontReady = frontReady,
+            FrontStandby = frontStandby,
+            MapId = mapId,
+            MapW = _loop.Sim.Map.Width,
+            MapH = _loop.Sim.Map.Height,
+            Fog = _fog,
+            Clock = _world.DayNight.ClockText,
+            FrozenHour = FrozenHour,
+            Winner = winner,
+            LocalWon = winner == p,
+            PlaceMode = _input.PlaceDefId,
+            Repair = _input.RepairMode,
+            Sell = _input.SellMode,
+            MatchAiDifficulty = matchAi,
+            AutoSkirmish = AutoSkirmish,
+            AutoSkirmishDifficulty = AutoSkirmishDifficulty
+        };
+    }
 
     /// <summary>Locks or advances the day/night cycle. Uses real time and its own speed, never sim speed.</summary>
     public void ApplyClock(int? frozenHour, float dt = 0f, float dayNightSpeed = 1f) {
@@ -325,6 +457,7 @@ public sealed class MatchPlay : IDisposable {
 
         _hudWired = true;
         _hud.ActionPicked += OnHudAction;
+        _hud.HoldCancelPicked += OnHudHoldCancel;
         _hud.TabPicked += tab => _hud.Tab = tab;
         _hud.RepairToggled += () => {
             _hud.RepairMode = !_hud.RepairMode;
@@ -349,10 +482,10 @@ public sealed class MatchPlay : IDisposable {
             }
         };
         _hud.DiplomacyAllyToggled += id => _loop.Sim?.ToggleAlly(_localPlayer, id);
-        _input.UnitSelectedBark += () => _audio.PlayBark("sir");
-        _input.MoveBark += () => _audio.PlayBark("acknowledged");
-        _input.AttackBark += () => _audio.PlayBark("yes_sir");
-        _input.CheerBark += () => _audio.PlayBark("sir");
+        _input.UnitSelectedBark += def => _audio.PlayUnitBark(def, "select");
+        _input.MoveBark += def => _audio.PlayUnitBark(def, "move");
+        _input.AttackBark += def => _audio.PlayUnitBark(def, "attack");
+        _input.CheerBark += def => _audio.PlayUnitBark(def, "cheer");
         _input.TabRequested += tab => {
             if (tab == Ra2Tab.Buildings && _hud.BuildingsUnlocked
                 || tab == Ra2Tab.Defense && _hud.DefenseUnlocked
@@ -381,6 +514,23 @@ public sealed class MatchPlay : IDisposable {
 
         _commands.Submit(new GameCommand {
             Type = CommandType.Produce,
+            PlayerId = _localPlayer,
+            DefId = defId
+        });
+    }
+
+    private void OnHudHoldCancel(string action) {
+        if (_loop.Sim is null || _data is null || !action.StartsWith("produce:", StringComparison.Ordinal)) {
+            return;
+        }
+
+        var defId = action["produce:".Length..];
+        if (string.Equals(_input.PlaceDefId, defId, StringComparison.Ordinal)) {
+            _input.PlaceDefId = null;
+        }
+
+        _commands.Submit(new GameCommand {
+            Type = CommandType.HoldCancel,
             PlayerId = _localPlayer,
             DefId = defId
         });
@@ -475,51 +625,71 @@ public sealed class MatchPlay : IDisposable {
         return loaded;
     }
 
-    private void DrawBuildingLabels(Sim.Snapshots.SimSnapshot snapshot, int worldVw, int vh) {
-        if (_font is null || _batch is null || _data is null || _pixel is null) {
+    private void DrawHoverNames(Sim.Snapshots.SimSnapshot snapshot, int worldVw, int vh) {
+        if (_font is null || _batch is null || _data is null || _pixel is null || _input.HoveredId < 0) {
             return;
         }
 
-        var mouse = DeviceInput.Mouse();
+        var id = _input.HoveredId;
         var friends = FriendlyPlayers();
         foreach (var building in snapshot.Buildings) {
-            if (building.BuildRemaining > 0 || !_data.TryGetBuilding(building.DefId, out var def)) {
+            if (building.Id.Value != id || building.BuildRemaining > 0 || !_data.TryGetBuilding(building.DefId, out var def)) {
                 continue;
             }
 
             var friendly = friends.Contains(building.PlayerId);
             var visible = !_fog || friendly
-                || snapshot.IsFogVisible(_localPlayer, building.TileX, building.TileY, snapshot.MapWidth);
+                || BuildingFootprint.AnyTile(
+                    building.TileX, building.TileY, building.FootprintW, building.FootprintH,
+                    (x, y) => snapshot.IsFogVisible(_localPlayer, x, y, snapshot.MapWidth));
             if (!visible) {
+                return;
+            }
+
+            var pos = _camera.WorldToView(
+                BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+                BuildingFootprint.WorldY(building.TileY, building.FootprintH), worldVw, vh);
+            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, 58f);
+            return;
+        }
+
+        foreach (var unit in snapshot.Units) {
+            if (unit.Id.Value != id || !_data.TryGetUnit(unit.DefId, out var def)) {
                 continue;
             }
 
-            var pos = _camera.WorldToView(building.TileX * 1024 + 512, building.TileY * 1024 + 512, worldVw, vh);
-            var hovered = Vector2.DistanceSquared(pos, new Vector2(mouse.X, mouse.Y)) < 70f * 70f;
-            var selected = _input.Selected.Contains(building.Id.Value);
-            if (friendly) {
-                if (!selected) {
-                    continue;
-                }
-            } else if (!hovered) {
-                continue;
+            var friendly = friends.Contains(unit.PlayerId);
+            var ux = unit.X / 1024;
+            var uy = unit.Y / 1024;
+            var visible = !_fog || friendly || snapshot.IsFogVisible(_localPlayer, ux, uy, snapshot.MapWidth);
+            if (!visible) {
+                return;
             }
 
-            var name = UiLocalizationBridge.Get(def.DisplayNameKey);
-            var size = _hud.Typeface is not null
-                ? _hud.Typeface.Measure(name, UiType.Caption)
-                : SpriteFontText.Measure(_font, name, UiType.Caption, UiTypeface.TrackingPixels(UiType.Caption));
-            var box = new Rectangle(
-                (int)MathF.Round(pos.X - size.X / 2f - 5),
-                (int)MathF.Round(pos.Y - 58 * _camera.ViewScale),
-                (int)MathF.Round(size.X) + 10,
-                (int)MathF.Round(size.Y) + 6);
-            _batch.Draw(_pixel, box, new Color(0, 0, 0, 210));
-            if (_hud.Typeface is not null) {
-                _hud.Typeface.Draw(_batch, name, new Vector2(box.X + 5, box.Y + 2), Color.White, UiType.Caption);
-            } else {
-                SpriteFontText.Draw(_batch, _font, name, new Vector2(box.X + 5, box.Y + 2), Color.White, UiType.Caption);
-            }
+            var pos = _camera.WorldToView(unit.X, unit.Y, worldVw, vh);
+            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, 44f);
+            return;
+        }
+    }
+
+    private void DrawNameTag(string name, Vector2 pos, float lift) {
+        if (_font is null || _batch is null || _pixel is null) {
+            return;
+        }
+
+        var size = _hud.Typeface is not null
+            ? _hud.Typeface.Measure(name, UiType.Caption)
+            : SpriteFontText.Measure(_font, name, UiType.Caption, UiTypeface.TrackingPixels(UiType.Caption));
+        var box = new Rectangle(
+            (int)MathF.Round(pos.X - size.X / 2f - 5),
+            (int)MathF.Round(pos.Y - lift * _camera.ViewScale),
+            (int)MathF.Round(size.X) + 10,
+            (int)MathF.Round(size.Y) + 6);
+        _batch.Draw(_pixel, box, new Color(0, 0, 0, 210));
+        if (_hud.Typeface is not null) {
+            _hud.Typeface.Draw(_batch, name, new Vector2(box.X + 5, box.Y + 2), Color.White, UiType.Caption);
+        } else {
+            SpriteFontText.Draw(_batch, _font, name, new Vector2(box.X + 5, box.Y + 2), Color.White, UiType.Caption);
         }
     }
 
@@ -572,11 +742,32 @@ public sealed class MatchPlay : IDisposable {
         }
 
         var (ox, oy) = _input.HoverTile;
-        var tiles = _loop.Sim.QueryPlacement(_localPlayer, ox, oy, def.Footprint);
+        var tiles = _loop.Sim.QueryPlacement(_localPlayer, ox, oy, def.WidthTiles, def.HeightTiles);
+        var allOk = true;
         foreach (var tile in tiles) {
+            if (!tile.Ok) {
+                allOk = false;
+            }
+
             var color = tile.Ok ? new Color(48, 220, 90, 120) : new Color(230, 36, 36, 150);
             DrawIsoDiamond(tile.TileX, tile.TileY, worldVw, vh, color);
         }
+
+        DrawPlacementGhost(def.Sprite, ox, oy, def.WidthTiles, def.HeightTiles, worldVw, vh, allOk);
+    }
+
+    private void DrawPlacementGhost(string sprite, int originX, int originY, int width, int height, int worldVw, int vh, bool ok) {
+        if (_batch is null || !_textures.TryGetValue(sprite, out var tex)) {
+            return;
+        }
+
+        var pos = _camera.WorldToView(
+            BuildingFootprint.WorldX(originX, width),
+            BuildingFootprint.WorldY(originY, height),
+            worldVw, vh);
+        var origin = new Vector2(tex.Width * 0.5f, tex.Height - 8f);
+        var color = ok ? new Color(180, 255, 180, 200) : new Color(255, 80, 80, 180);
+        _batch.Draw(tex, pos, null, color, 0f, origin, _camera.ViewScale, SpriteEffects.None, 0f);
     }
 
     private void DrawIsoDiamond(int tileX, int tileY, int worldVw, int vh, Color color) {

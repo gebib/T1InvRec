@@ -1,3 +1,4 @@
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Sim.Core;
 using T1InvRec.Sim.Stores;
@@ -62,12 +63,14 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            var targetPos = targetUnit?.Position ?? FixedVector2.FromTile(targetBuilding!.TileX, targetBuilding.TileY);
+            var targetPos = targetUnit?.Position ?? BuildingCenter(targetBuilding!);
             var range = weapon.RangeTiles * FixedVector2.UnitsPerTile;
             var delta = targetPos - unit.Position;
             if (delta.LengthSquared > (long)range * range) {
-                unit.Order = UnitOrder.AttackMove;
-                unit.Goal = targetPos;
+                if (unit.Order == UnitOrder.Idle) {
+                    unit.Order = UnitOrder.AttackMove;
+                }
+
                 continue;
             }
 
@@ -89,7 +92,7 @@ public sealed class CombatSystem {
             } else if (targetBuilding is { Alive: true }) {
                 targetBuilding.Hp -= weapon.Damage;
                 if (targetBuilding.Hp <= 0) {
-                    Events.Add(new CombatEvent("explode", FixedVector2.FromTile(targetBuilding.TileX, targetBuilding.TileY), targetBuilding.PlayerId));
+                    Events.Add(new CombatEvent("explode", BuildingCenter(targetBuilding), targetBuilding.PlayerId));
                     buildings.Kill(targetBuilding);
                     unit.Xp += VeterancySystem.StructureXp;
                     unit.Target = EntityId.None;
@@ -127,7 +130,7 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            var pos = FixedVector2.FromTile(building.TileX, building.TileY);
+            var pos = BuildingCenter(building);
             var d = (pos - self.Position).LengthSquared;
             if (d <= rangeSq && d < bestD) {
                 bestD = d;
@@ -157,7 +160,7 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            var origin = FixedVector2.FromTile(building.TileX, building.TileY);
+            var origin = BuildingCenter(building);
             var dummy = new UnitState { Id = building.Id, PlayerId = building.PlayerId, DefId = building.DefId, Position = origin, Alive = true };
             var target = Acquire(units, buildings, dummy, weapon.RangeTiles);
             if (target.IsNone) {
@@ -177,10 +180,16 @@ public sealed class CombatSystem {
             } else if (targetBuilding is { Alive: true }) {
                 targetBuilding.Hp -= weapon.Damage;
                 if (targetBuilding.Hp <= 0) {
-                    Events.Add(new CombatEvent("explode", FixedVector2.FromTile(targetBuilding.TileX, targetBuilding.TileY), targetBuilding.PlayerId));
+                    Events.Add(new CombatEvent("explode", BuildingCenter(targetBuilding), targetBuilding.PlayerId));
                     buildings.Kill(targetBuilding);
                 }
             }
         }
+    }
+
+    private static FixedVector2 BuildingCenter(BuildingState building) {
+        return new FixedVector2(
+            BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+            BuildingFootprint.WorldY(building.TileY, building.FootprintH));
     }
 }

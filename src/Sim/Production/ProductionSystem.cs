@@ -15,12 +15,7 @@ public sealed class ProductionSystem {
     public List<(int PlayerId, string DefId)> FinishedBuildings { get; } = [];
     public List<(int PlayerId, string DefId, FixedVector2 Position)> FinishedUnits { get; } = [];
 
-    public void Tick(
-        DefinitionRegistry data,
-        BuildingStore buildings,
-        UnitStore units,
-        Pathfinding.PathGrid grid,
-        Func<int, bool>? lowPower = null) {
+    public void Tick(BuildingStore buildings, Func<int, bool>? lowPower = null) {
         FinishedBuildings.Clear();
         FinishedUnits.Clear();
         foreach (var building in buildings.Alive.ToArray()) {
@@ -33,38 +28,34 @@ public sealed class ProductionSystem {
                 if (!stall || building.BuildRemaining % 2 == 0) {
                     building.BuildRemaining--;
                 }
-
-                continue;
-            }
-
-            if (building.ProductionDefId is null) {
-                continue;
-            }
-
-            if (stall && building.ProductionRemaining % 2 == 1) {
-                continue;
-            }
-
-            building.ProductionRemaining--;
-            if (building.ProductionRemaining > 0) {
-                continue;
-            }
-
-            var id = building.ProductionDefId;
-            building.ProductionDefId = null;
-            if (data.HasUnit(id)) {
-                var def = data.Unit(id);
-                var spawn = FindSpawn(grid, building.TileX, building.TileY, def.Radius);
-                units.Create(building.PlayerId, def.Id, spawn, def.MaxHp);
-                FinishedUnits.Add((building.PlayerId, def.Id, spawn));
-            } else if (data.HasBuilding(id)) {
-                FinishedBuildings.Add((building.PlayerId, id));
             }
         }
     }
 
-    private static FixedVector2 FindSpawn(Pathfinding.PathGrid grid, int bx, int by, int _) {
-        for (var r = 2; r < 6; r++) {
+    public static FixedVector2 SpawnBeside(Pathfinding.PathGrid grid, BuildingStore buildings, int playerId, string unitId, DefinitionRegistry data) {
+        BuildingState? producer = null;
+        foreach (var building in buildings.Alive) {
+            if (building.PlayerId != playerId || !building.IsComplete) {
+                continue;
+            }
+
+            if (data.Building(building.DefId).ProducesUnitIds.Contains(unitId)) {
+                producer = building;
+                break;
+            }
+        }
+
+        producer ??= buildings.FindHq(playerId);
+        if (producer is null) {
+            return FixedVector2.FromTile(0, 0);
+        }
+
+        return FindSpawn(grid, producer.TileX, producer.TileY, producer.FootprintW, producer.FootprintH);
+    }
+
+    private static FixedVector2 FindSpawn(Pathfinding.PathGrid grid, int bx, int by, int width, int height) {
+        var start = Math.Max(1, Math.Max(width, height));
+        for (var r = start; r < start + 6; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
                     var x = bx + dx;

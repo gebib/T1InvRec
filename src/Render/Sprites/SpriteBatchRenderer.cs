@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Render.Camera;
+using T1InvRec.Render.Shaders;
 using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render.Sprites;
@@ -35,7 +37,9 @@ public sealed class SpriteBatchRenderer {
 
         foreach (var building in snapshot.Buildings) {
             if (fogEnabled && building.PlayerId != localPlayer
-                && !snapshot.IsFogVisible(localPlayer, building.TileX, building.TileY, snapshot.MapWidth)) {
+                && !BuildingFootprint.AnyTile(
+                    building.TileX, building.TileY, building.FootprintW, building.FootprintH,
+                    (x, y) => snapshot.IsFogVisible(localPlayer, x, y, snapshot.MapWidth))) {
                 continue;
             }
             var def = data.Building(building.DefId);
@@ -43,8 +47,10 @@ public sealed class SpriteBatchRenderer {
                 continue;
             }
 
-            var pos = camera.WorldToView(building.TileX * 1024 + 512, building.TileY * 1024 + 512, vw, vh);
-            var color = Tint(playerColors.GetValueOrDefault(building.PlayerId, Color.White), ambient);
+            var pos = camera.WorldToView(
+                BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+                BuildingFootprint.WorldY(building.TileY, building.FootprintH), vw, vh);
+            var color = DayNightCycle.EntityTint(playerColors.GetValueOrDefault(building.PlayerId, Color.White), ambient);
             var constructing = building.BuildRemaining > 0;
             items.Add((pos.Y, () => {
                 DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, new Color(0, 0, 0, 80));
@@ -79,7 +85,7 @@ public sealed class SpriteBatchRenderer {
             }
 
             var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
-            var color = Tint(playerColors.GetValueOrDefault(unit.PlayerId, Color.White), ambient);
+            var color = DayNightCycle.EntityTint(playerColors.GetValueOrDefault(unit.PlayerId, Color.White), ambient);
             var flip = unit.Facing == 2 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
             items.Add((pos.Y, () => {
                 DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, new Color(0, 0, 0, 90), flip);
@@ -106,19 +112,11 @@ public sealed class SpriteBatchRenderer {
         IReadOnlySet<int> friendlyPlayers,
         IReadOnlySet<int> selected,
         int hoveredId) {
-        if (friendlyPlayers.Contains(playerId)) {
-            return selected.Contains(entityId);
+        if (friendlyPlayers.Contains(playerId) && selected.Contains(entityId)) {
+            return true;
         }
 
         return hoveredId == entityId;
-    }
-
-    private static Color Tint(Color faction, Color ambient) {
-        return new Color(
-            (byte)(faction.R * ambient.R / 255),
-            (byte)(faction.G * ambient.G / 255),
-            (byte)(faction.B * ambient.B / 255),
-            (byte)255);
     }
 
     private static void DrawSprite(SpriteBatch spriteBatch, Texture2D tex, Vector2 pos, float zoom, Color color, SpriteEffects flip = SpriteEffects.None) {

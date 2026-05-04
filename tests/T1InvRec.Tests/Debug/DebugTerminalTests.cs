@@ -21,7 +21,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "set_fog", "win", "speed", "set_game_speed", "set_day_night_cycle_speed", "freeze_time_at", "ai", "net", "save", "render", "activate_tile_grid", "audio", "hear_enemy_base", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "set_fog", "win", "speed", "set_game_speed", "set_day_night_cycle_speed", "freeze_time_at", "ai", "net", "save", "render", "activate_tile_grid", "show_debug_info", "audio", "hear_enemy_base", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy", "quicky_skirmish", "auto_skirmis", "spawn_infantry", "spawn_vehicle" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -37,6 +37,180 @@ public sealed class DebugTerminalTests {
         Assert.Contains("set_fog [true|false]", help, StringComparison.Ordinal);
         Assert.Contains("Turns fog of war on or off.", help, StringComparison.Ordinal);
         Assert.Contains("Closes the terminal, not the game.", help, StringComparison.Ordinal);
+        Assert.Contains("[DEBUG]", help, StringComparison.Ordinal);
+        Assert.Contains("quicky_skirmish", help, StringComparison.Ordinal);
+        Assert.Contains("Starts a default local skirmish", help, StringComparison.Ordinal);
+        Assert.Contains("auto_skirmis", help, StringComparison.Ordinal);
+        Assert.Contains("auto_skirmis [true|false] [0-7]", help, StringComparison.Ordinal);
+        Assert.Contains("spawn_infantry <n>", help, StringComparison.Ordinal);
+        Assert.Contains("spawn_vehicle <n>", help, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void QuickySkirmish_RequestsDefaultMatchAndClosesTerminal() {
+        var session = CreateSession();
+        session.InsertText("quicky_skirmish");
+        session.Submit();
+        Assert.True(session.Runtime.QuickySkirmishRequested);
+        Assert.True(session.Runtime.CloseOverlayRequested);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output
+            && line.Text.Contains("quicky_skirmish:", StringComparison.Ordinal));
+        Assert.True(session.Runtime.ConsumeQuickySkirmish());
+        Assert.False(session.Runtime.QuickySkirmishRequested);
+    }
+
+    [Fact]
+    public void AutoSkirmis_TrueLaunchesDefaultSkirmishAndPersists() {
+        var session = CreateSession();
+        var persisted = 0;
+        session.Runtime.PersistSession = () => persisted++;
+        session.InsertText("auto_skirmis true");
+        session.Submit();
+        Assert.True(session.Runtime.AutoSkirmish);
+        Assert.True(session.Runtime.QuickySkirmishRequested);
+        Assert.True(session.Runtime.CloseOverlayRequested);
+        Assert.Equal(1, persisted);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output
+            && line.Text.Contains("auto_skirmis: true", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AutoSkirmishAlias_AlsoToggles() {
+        var session = CreateSession();
+        session.InsertText("auto_skirmish true");
+        session.Submit();
+        Assert.True(session.Runtime.AutoSkirmish);
+        Assert.True(session.Runtime.ConsumeQuickySkirmish());
+        session.InsertText("auto_skirmish false");
+        session.Submit();
+        Assert.False(session.Runtime.AutoSkirmish);
+        Assert.False(session.Runtime.QuickySkirmishRequested);
+    }
+
+    [Fact]
+    public void AutoSkirmis_TrueInMatch_PersistsWithoutRelaunch() {
+        var session = CreateSession(inMatch: true);
+        session.InsertText("auto_skirmis true");
+        session.Submit();
+        Assert.True(session.Runtime.AutoSkirmish);
+        Assert.False(session.Runtime.QuickySkirmishRequested);
+        Assert.False(session.Runtime.CloseOverlayRequested);
+    }
+
+    [Fact]
+    public void SpawnInfantry_RequiresMatchAndCount() {
+        var menu = CreateSession();
+        menu.InsertText("spawn_infantry 4");
+        menu.Submit();
+        Assert.Contains(menu.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("needs a match", StringComparison.OrdinalIgnoreCase));
+
+        var match = CreateSession(inMatch: true);
+        match.InsertText("spawn_infantry");
+        match.Submit();
+        Assert.Contains(match.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: spawn_infantry", StringComparison.Ordinal));
+        string? tab = null;
+        var count = 0;
+        match.Runtime.SpawnSidebarUnits = (t, n) => {
+            tab = t;
+            count = n;
+            return "spawn: ok";
+        };
+        match.InsertText("spawn_infantry 6");
+        match.Submit();
+        Assert.Equal("infantry", tab);
+        Assert.Equal(6, count);
+        Assert.Contains(match.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("spawn: ok", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SpawnVehicle_CallsHostWithVehiclesTab() {
+        var session = CreateSession(inMatch: true);
+        string? tab = null;
+        session.Runtime.SpawnSidebarUnits = (t, n) => {
+            tab = t;
+            return "spawn: " + n;
+        };
+        session.InsertText("spawn_vehicle 3");
+        session.Submit();
+        Assert.Equal("vehicles", tab);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("spawn: 3", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AutoSkirmis_SetsDifficulty() {
+        var session = CreateSession();
+        session.InsertText("auto_skirmis true 7");
+        session.Submit();
+        Assert.True(session.Runtime.AutoSkirmish);
+        Assert.Equal(7, session.Runtime.AutoSkirmishDifficulty);
+        Assert.True(session.Runtime.ConsumeQuickySkirmish());
+        session.InsertText("auto_skirmis false 0");
+        session.Submit();
+        Assert.False(session.Runtime.AutoSkirmish);
+        Assert.Equal(0, session.Runtime.AutoSkirmishDifficulty);
+        session.InsertText("auto_skirmis");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output
+            && line.Text.Contains("Cannon Fodder", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AutoSkirmis_RejectsBadDifficulty() {
+        var session = CreateSession();
+        session.InsertText("auto_skirmis true 8");
+        session.Submit();
+        Assert.False(session.Runtime.AutoSkirmish);
+        Assert.Equal(2, session.Runtime.AutoSkirmishDifficulty);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error
+            && line.Text.Contains("0-7", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AutoSkirmis_RejectsBadToggle() {
+        var session = CreateSession();
+        session.InsertText("auto_skirmis maybe");
+        session.Submit();
+        Assert.False(session.Runtime.AutoSkirmish);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error
+            && line.Text.Contains("usage: auto_skirmis", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ActivateTileGrid_PersistsSession() {
+        var session = CreateSession();
+        var snaps = new List<DebugSessionPrefs>();
+        session.Runtime.PersistSession = () => snaps.Add(DebugSessionPrefs.FromRuntime(session.Runtime));
+        session.InsertText("activate_tile_grid true");
+        session.Submit();
+        Assert.True(session.Runtime.ShowTileGrid);
+        Assert.True(snaps[^1].ShowTileGrid);
+        session.InsertText("hear_enemy_base true");
+        session.Submit();
+        Assert.True(snaps[^1].HearEnemyBaseControl);
+        session.InsertText("set_fog true");
+        session.Submit();
+        Assert.True(snaps[^1].FogOfWar);
+    }
+
+    [Fact]
+    public void QuickySkirmish_RejectsArguments() {
+        var session = CreateSession();
+        session.InsertText("quicky_skirmish extra");
+        session.Submit();
+        Assert.False(session.Runtime.QuickySkirmishRequested);
+        Assert.False(session.Runtime.CloseOverlayRequested);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error
+            && line.Text.Contains("usage: quicky_skirmish", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -272,6 +446,26 @@ public sealed class DebugTerminalTests {
         Assert.False(session.Runtime.ShowTileGrid);
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Error && line.Text.Contains("usage: activate_tile_grid", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ShowDebugInfo_TogglesAndPersists() {
+        var session = CreateSession();
+        var persisted = new List<bool>();
+        session.Runtime.PersistShowDebugInfo = persisted.Add;
+        Assert.False(session.Runtime.ShowDebugInfo);
+        session.InsertText("show_debug_info true");
+        session.Submit();
+        Assert.True(session.Runtime.ShowDebugInfo);
+        session.InsertText("show_debug_info false");
+        session.Submit();
+        Assert.False(session.Runtime.ShowDebugInfo);
+        session.InsertText("show_debug_info maybe");
+        session.Submit();
+        Assert.False(session.Runtime.ShowDebugInfo);
+        Assert.Equal(new[] { true, false }, persisted);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: show_debug_info", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

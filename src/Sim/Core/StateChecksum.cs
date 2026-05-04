@@ -1,4 +1,5 @@
 using T1InvRec.Sim.Economy;
+using T1InvRec.Sim.Production;
 using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Sim.Core;
@@ -25,7 +26,8 @@ public readonly struct StateChecksum {
         uint rngState,
         UnitStore units,
         BuildingStore buildings,
-        EconomySystem economy) {
+        EconomySystem economy,
+        ProductionBook? orders = null) {
         unchecked {
             var h = 2166136261u;
             Mix(ref h, (uint)tick);
@@ -56,6 +58,8 @@ public readonly struct StateChecksum {
                 Mix(ref h, (uint)ore.TileY);
                 Mix(ref h, (uint)ore.Remaining);
             }
+
+            orders?.MixChecksum(ref h);
 
             return new StateChecksum(tick, (int)h);
         }

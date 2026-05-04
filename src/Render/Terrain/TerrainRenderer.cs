@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Render.Camera;
+using T1InvRec.Render.Shaders;
 using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render.Terrain;
@@ -51,7 +52,7 @@ public sealed class TerrainRenderer {
                 var visible = !fogEnabled || snapshot.IsFogVisible(localPlayer, x, y, map.Width);
                 var tile = map.TileAt(x, y);
                 var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
-                var tint = visible ? ambient : Color.Black;
+                var tint = visible ? DayNightCycle.Albedo(ambient) : Color.Black;
                 var tex = tile switch {
                     'W' => water,
                     'D' => dirt ?? grass,
@@ -107,7 +108,7 @@ public sealed class TerrainRenderer {
 
                     var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
                     DrawSprite(spriteBatch, tree, pos + shadowOffset, camera.ViewScale, new Color(0, 0, 0, 90));
-                    DrawSprite(spriteBatch, tree, pos, camera.ViewScale, ambient);
+                    DrawSprite(spriteBatch, tree, pos, camera.ViewScale, DayNightCycle.Albedo(ambient));
                 }
             }
         }
@@ -125,7 +126,7 @@ public sealed class TerrainRenderer {
                 _ => ore
             };
             if (nodeTex is not null) {
-                DrawSprite(spriteBatch, nodeTex, pos, camera.ViewScale, ambient);
+                DrawSprite(spriteBatch, nodeTex, pos, camera.ViewScale, DayNightCycle.Albedo(ambient));
             }
         }
     }

@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using T1InvRec.Audio.SFX;
+using T1InvRec.Audio.Voice;
 
 namespace T1InvRec.Audio;
 
@@ -13,6 +14,7 @@ namespace T1InvRec.Audio;
 /// <summary>Central audio host for the vertical slice.</summary>
 public sealed class AudioManager {
     public SfxPlayer Sfx { get; } = new();
+    public UnitBarkPlayer UnitBarks { get; } = new();
     private SoundEffectInstance? _music;
     private string? _musicId;
 
@@ -45,6 +47,19 @@ public sealed class AudioManager {
                 var id = Path.GetFileNameWithoutExtension(file);
                 using var stream = new MemoryStream(File.ReadAllBytes(file));
                 Sfx.Load(id, SoundEffect.FromStream(stream));
+            }
+        }
+
+        var unitVoice = Path.Combine(contentRoot, "_disposable", "audio", "voice");
+        if (Directory.Exists(unitVoice)) {
+            foreach (var file in Directory.GetFiles(unitVoice, "*.wav", SearchOption.AllDirectories)) {
+                var id = Path.GetFileNameWithoutExtension(file);
+                using var stream = new MemoryStream(File.ReadAllBytes(file));
+                Sfx.Load(id, SoundEffect.FromStream(stream));
+                var parts = id.Split('.');
+                if (parts.Length >= 3) {
+                    UnitBarks.Add(parts[0], parts[1], id);
+                }
             }
         }
     }
@@ -117,4 +132,11 @@ public sealed class AudioManager {
     }
 
     public void PlayBark(string id) => Sfx.PlayUi(id);
+
+    public void PlayUnitBark(string defId, string action) {
+        var id = UnitBarks.Next(defId, action);
+        if (id is not null) {
+            Sfx.PlayUi(id, 0.78f);
+        }
+    }
 }

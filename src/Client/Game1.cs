@@ -38,12 +38,14 @@ public class Game1 : Game {
     private readonly UiRuntimeBootstrap _ui = new();
     private BackendApiClient? _backend;
     private CampaignProgressStore _campaign = null!;
+    private DebugSessionPrefsStore _debugPrefs = null!;
     private CodeFont? _codeFont;
     private DisplayPolicy _display = null!;
     private InputMap _input = null!;
     private DataPack? _pack;
     private Texture2D _pixel = null!;
     private readonly MatchPlay _match = new();
+    private readonly PlayDebugOverlay _debugHud = new();
     private UserPreferencesStore _prefs = null!;
     private SpriteBatch _spriteBatch = null!;
     private StudioMenuClient? _studio;
@@ -82,6 +84,7 @@ public class Game1 : Game {
         _input = new InputMap(InputLayoutStore.LoadOrCreate());
         _campaign = CampaignProgressStore.LoadOrCreate();
         _prefs = UserPreferencesStore.LoadOrCreate();
+        _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
         var native = DisplayPolicy.NativeDesktopSize();
         var recommended = DisplayResolutions.Recommend(native.Width, native.Height);
         if (_prefs.CreatedNew) {
@@ -124,7 +127,12 @@ public class Game1 : Game {
             _match.PlayMenuMusic();
         }
 
-        _ui.LoadPrimaryScreen();
+        if (_terminal.Session.Runtime.AutoSkirmish) {
+            StartQuickySkirmish();
+        } else {
+            _ui.LoadPrimaryScreen();
+        }
+
         LoadCursors();
         LoadSteamAvatar();
 
@@ -156,6 +164,7 @@ public class Game1 : Game {
     }
 
     protected override void Update(GameTime gameTime) {
+        _debugHud.BeginUpdate();
         InputListen.WindowActive = IsActive;
         UiCursor.BeginFrame();
         _terminal.Session.Runtime.InMatch = _shell.InMatch;
@@ -232,13 +241,20 @@ public class Game1 : Game {
             _ui.Host?.Goto(screen);
         }
 
+        if (_terminal.Session.Runtime.ConsumeQuickySkirmish()) {
+            StartQuickySkirmish();
+        }
+
         if (_shell.InMatch) {
             _match.FrozenHour = _terminal.Session.Runtime.FrozenHour;
             _match.GameSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.GameSpeedSetting);
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
             _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
+            _match.ShowDebugInfo = _terminal.Session.Runtime.ShowDebugInfo;
             _match.FogOfWar = _terminal.Session.Runtime.FogOfWar;
             _match.HearEnemyBaseControl = _terminal.Session.Runtime.HearEnemyBaseControl;
+            _match.AutoSkirmish = _terminal.Session.Runtime.AutoSkirmish;
+            _match.AutoSkirmishDifficulty = _terminal.Session.Runtime.AutoSkirmishDifficulty;
             _match.UiScale = DisplayResolutions.UiScale(_prefs.Prefs.Resolution);
             if (_input.Stack.TerminalOpen) {
                 _match.ApplyClock(_match.FrozenHour, 0f, _match.DayNightSpeed);
@@ -265,11 +281,14 @@ public class Game1 : Game {
         _match.ShowCursor = false;
 
         UiCursor.Apply();
+        _debugHud.EndUpdate();
         base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime) {
         // Back → front: gameplay (+ HUD) → menu environment (still / later 3D) → 1920×1080 plate → overlays.
+        _debugHud.SampleFps(gameTime);
+        _debugHud.BeginDraw();
         GraphicsDevice.Clear(Color.Black);
 
         if (_shell.ShowsMenu) {
@@ -291,6 +310,12 @@ public class Game1 : Game {
             _ui.DrawInGameChat(_chat);
         } else if (_shell.ShowsLoading) {
             _ui.DrawOverlay(ctx => ShellOverlays.DrawLoading(ctx, _shell.LoadingMessage));
+        }
+
+        _debugHud.EndDraw(GraphicsDevice);
+        if (_shell.ShowsWorld && _match.ShowDebugInfo && _codeFont is { } debugFont) {
+            var vp = GraphicsDevice.Viewport;
+            _debugHud.Draw(_spriteBatch, _pixel, debugFont, _match, new Rectangle(vp.X, vp.Y, vp.Width, vp.Height));
         }
 
         if (_input.Stack.TerminalOpen) {
@@ -471,10 +496,26 @@ public class Game1 : Game {
         BeginLoading();
         if (_pack is not null) {
             _match.Start(launch, _prefs.Prefs.StartingCredits);
-            _terminal.Session.Runtime.FogOfWar = _match.FogOfWar;
         }
 
         EndLoadingToGameplay();
+    }
+
+    private void StartQuickySkirmish() {
+        _ui.ExitPause();
+        var setup = MatchSetup.DefaultSkirmish();
+        var difficulty = AiDifficultyCatalog.FromLevel(_terminal.Session.Runtime.AutoSkirmishDifficulty);
+        if (setup.Slots.Count > 1) {
+            setup.Slots[1].Kind = MatchSlotKind.Ai;
+            setup.Slots[1].Difficulty = difficulty;
+        }
+
+        if (_ui.Host is { } host) {
+            host.Launch(setup);
+            return;
+        }
+
+        OnMatchRequested(new MatchLaunch { Setup = setup });
     }
 
     private DebugTerminalOverlay CreateTerminal() {
@@ -547,6 +588,36 @@ public class Game1 : Game {
                 if (_ui.Host is not null) {
                     _ui.Host.Prefs.ShowMenuKeys = on;
                 }
+            },
+            ShowDebugInfo = _prefs.Prefs.ShowDebugInfo,
+            PersistShowDebugInfo = on => {
+                _prefs.Prefs.ShowDebugInfo = on;
+                _prefs.Save();
+                if (_ui.Host is not null) {
+                    _ui.Host.Prefs.ShowDebugInfo = on;
+                }
+            },
+            SpawnSidebarUnits = (tab, count) => DebugMatchHooks.SpawnSidebar(_match, tab, count)
+        };
+
+        if (_debugPrefs.CreatedNew) {
+            runtime.FogOfWar = _prefs.Prefs.FogOfWar;
+        } else {
+            _debugPrefs.Prefs.ApplyTo(runtime);
+            _prefs.Prefs.ShowDebugInfo = runtime.ShowDebugInfo;
+        }
+
+        runtime.PersistSession = () => {
+            _debugPrefs.Prefs = DebugSessionPrefs.FromRuntime(runtime);
+            _debugPrefs.Save();
+            if (_prefs.Prefs.ShowDebugInfo == runtime.ShowDebugInfo) {
+                return;
+            }
+
+            _prefs.Prefs.ShowDebugInfo = runtime.ShowDebugInfo;
+            _prefs.Save();
+            if (_ui.Host is not null) {
+                _ui.Host.Prefs.ShowDebugInfo = runtime.ShowDebugInfo;
             }
         };
 

@@ -16,8 +16,8 @@ public sealed class CommandValidator {
             return false;
         }
 
-        if (command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.Repair or CommandType.Sell) {
-            if ((command.Type is CommandType.Produce or CommandType.PlaceBuilding) && command.Source.IsNone) {
+        if (command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.Repair or CommandType.Sell or CommandType.HoldCancel) {
+            if ((command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.HoldCancel) && command.Source.IsNone) {
                 return true;
             }
 

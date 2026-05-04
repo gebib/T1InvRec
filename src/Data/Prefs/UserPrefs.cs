@@ -45,6 +45,8 @@ public sealed class UserPrefs {
     public bool HideServiceStatus { get; set; }
     /// <summary>Debug: show the frozen menu-key legend tab in Settings. Off by default.</summary>
     public bool ShowMenuKeys { get; set; }
+    /// <summary>Debug: live gameplay overlay (FPS, sim, camera). Off by default; persists once toggled.</summary>
+    public bool ShowDebugInfo { get; set; }
     public bool InvertScrollVertical { get; set; }
     public bool InvertScrollHorizontal { get; set; }
 
@@ -104,6 +106,7 @@ public sealed class UserPrefs {
             GameNickname = GameNickname,
             HideServiceStatus = HideServiceStatus,
             ShowMenuKeys = ShowMenuKeys,
+            ShowDebugInfo = ShowDebugInfo,
             InvertScrollVertical = InvertScrollVertical,
             InvertScrollHorizontal = InvertScrollHorizontal
         };
@@ -148,6 +151,7 @@ public sealed class UserPrefs {
         GameNickname = other.GameNickname;
         HideServiceStatus = other.HideServiceStatus;
         ShowMenuKeys = other.ShowMenuKeys;
+        ShowDebugInfo = other.ShowDebugInfo;
         InvertScrollVertical = other.InvertScrollVertical;
         InvertScrollHorizontal = other.InvertScrollHorizontal;
     }

@@ -29,6 +29,10 @@ public sealed class HudSlot {
     public bool InProgress { get; init; }
     public float Progress { get; init; }
     public bool Ready { get; init; }
+    public bool Standby { get; init; }
+    public bool Dimmed { get; init; }
+    public int QueueCount { get; init; }
+    public int OwnedCount { get; init; }
 }
 
 /// <summary>In-match RA2-style right sidebar.</summary>
@@ -68,6 +72,7 @@ public sealed class HudOverlay {
     public IReadOnlyList<DiplomacyRow> DiplomacyRows { get; set; } = [];
 
     public event Action<string>? ActionPicked;
+    public event Action<string>? HoldCancelPicked;
     public event Action? ReturnToMenu;
     public event Action<Ra2Tab>? TabPicked;
     public event Action? RepairToggled;
@@ -81,6 +86,7 @@ public sealed class HudOverlay {
     private readonly List<Rectangle> _slotRects = [];
     private Rectangle _returnRect;
     private bool _prevDown;
+    private bool _prevSecondary;
     private int _hoverSlot = -1;
     private int _hoverTab = -1;
     private bool _hoverRepair;
@@ -193,6 +199,7 @@ public sealed class HudOverlay {
 
     public void ResetPointer() {
         _prevDown = false;
+        _prevSecondary = false;
         _scrollDragging = false;
         _hoverSlot = -1;
         _hoverTab = -1;
@@ -200,7 +207,7 @@ public sealed class HudOverlay {
         _hoverSell = false;
     }
 
-    public void Update(Point pos, bool primaryDown) {
+    public void Update(Point pos, bool primaryDown, bool secondaryDown = false) {
         if (!InputListen.WindowActive) {
             ResetPointer();
             return;
@@ -243,7 +250,18 @@ public sealed class HudOverlay {
 
         var released = _prevDown && !primaryDown;
         var consumeRelease = wasDragging || _scrollDragging || _scrollTrack.Contains(pos);
+        var secondaryReleased = _prevSecondary && !secondaryDown;
         _prevDown = primaryDown;
+        _prevSecondary = secondaryDown;
+        if (secondaryReleased && !consumeRelease) {
+            for (var i = 0; i < Math.Min(Slots.Count, _slotRects.Count); i++) {
+                if (VisibleSlot(_slotRects[i]).Contains(pos)) {
+                    HoldCancelPicked?.Invoke(Slots[i].Id);
+                    return;
+                }
+            }
+        }
+
         if (!released || consumeRelease) {
             return;
         }
@@ -287,7 +305,7 @@ public sealed class HudOverlay {
         }
 
         for (var i = 0; i < Math.Min(Slots.Count, _slotRects.Count); i++) {
-            if (VisibleSlot(_slotRects[i]).Contains(pos) && !Slots[i].Locked) {
+            if (VisibleSlot(_slotRects[i]).Contains(pos) && !Slots[i].Locked && !Slots[i].Dimmed) {
                 ActionPicked?.Invoke(Slots[i].Id);
                 return;
             }
@@ -345,15 +363,33 @@ public sealed class HudOverlay {
             }
 
             var slot = Slots[i];
+            var iconTint = slot.Locked || slot.Dimmed ? new Color(70, 74, 80) : Color.White;
             if (textures.TryGetValue(slot.IconKey, out var icon)) {
                 var box = SquareInside(new Rectangle(rect.X + 6, rect.Y + 4, rect.Width - 12, Math.Max(24, rect.Height - 24)));
                 var dest = Contain(icon.Width, icon.Height, box);
-                batch.Draw(icon, dest, slot.Locked ? new Color(90, 90, 90) : Color.White);
+                batch.Draw(icon, dest, iconTint);
             }
 
             if (slot.InProgress) {
                 var h = (int)(rect.Height * (1f - slot.Progress));
                 Fill(batch, pixel, new Rectangle(rect.X, rect.Y, rect.Width, h), new Color(0, 0, 0, 160));
+            }
+
+            if (slot.Dimmed && !slot.Ready) {
+                Fill(batch, pixel, rect, new Color(0, 0, 0, 140));
+            }
+
+            if (slot.Standby) {
+                Fill(batch, pixel, rect, new Color(8, 12, 18, 150));
+                var standby = "STANDBY";
+                var standbySize = Measure(font, standby, Type(UiType.Caption));
+                DrawText(
+                    batch,
+                    font,
+                    standby,
+                    new Vector2(rect.X + (rect.Width - standbySize.X) / 2f, rect.Y + (rect.Height - standbySize.Y) / 2f - 4),
+                    new Color(255, 214, 96),
+                    Type(UiType.Caption));
             }
 
             if (slot.Ready && (int)(Time * 4) % 2 == 0) {
@@ -364,10 +400,13 @@ public sealed class HudOverlay {
                 Fill(batch, pixel, rect, new Color(0, 0, 0, 120));
             }
 
+            DrawCountBadge(batch, pixel, font, new Rectangle(rect.Right - 22, rect.Y + 3, 19, 16), slot.QueueCount, new Color(232, 168, 48), new Color(36, 22, 8));
+            DrawCountBadge(batch, pixel, font, new Rectangle(rect.X + 3, rect.Bottom - 36, 19, 16), slot.OwnedCount, new Color(72, 210, 196), new Color(6, 24, 28));
+
             var label = FitLabel(font, slot.Label, rect.Width - 8, Type(UiType.Caption));
-            var labelColor = slot.Locked ? UiTheme.TextMuted : hover ? UiTheme.Orange : Color.White;
+            var labelColor = slot.Locked || slot.Dimmed ? UiTheme.TextMuted : hover ? UiTheme.Orange : Color.White;
             var labelH = Measure(font, label, Type(UiType.Caption)).Y;
-            if (rect.Height > labelH + 4) {
+            if (rect.Height > labelH + 4 && !slot.Standby) {
                 DrawText(batch, font, label, new Vector2(rect.X + 4, rect.Bottom - labelH - 3), labelColor, Type(UiType.Caption));
             }
         }
@@ -423,6 +462,31 @@ public sealed class HudOverlay {
         Fill(batch, pixel, box, new Color(8, 14, 20, 220));
         UiPixel.Border(batch, pixel, box, new Color(42, 58, 72), 1);
         DrawText(batch, font, text, new Vector2(box.X + 14, box.Y + 5), new Color(232, 210, 140), Type(UiType.Title));
+    }
+
+    private void DrawCountBadge(
+        SpriteBatch batch,
+        Texture2D pixel,
+        SpriteFont font,
+        Rectangle badge,
+        int count,
+        Color fill,
+        Color ink) {
+        if (count <= 0) {
+            return;
+        }
+
+        var label = count > 99 ? "99+" : count.ToString();
+        Fill(batch, pixel, badge, fill);
+        UiPixel.Border(batch, pixel, badge, new Color(0, 0, 0, 180), 1);
+        var size = Measure(font, label, Type(UiType.Caption));
+        DrawText(
+            batch,
+            font,
+            label,
+            new Vector2(badge.X + (badge.Width - size.X) / 2f, badge.Y + (badge.Height - size.Y) / 2f),
+            ink,
+            Type(UiType.Caption));
     }
 
     private bool TabUnlocked(Ra2Tab tab) => tab switch {

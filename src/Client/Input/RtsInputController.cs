@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Client.Core;
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Render.Camera;
@@ -48,10 +49,10 @@ public sealed class RtsInputController {
     public int HoveredId { get; private set; } = -1;
     public bool PlacingBuilding => PlaceDefId is not null;
 
-    public event Action? UnitSelectedBark;
-    public event Action? MoveBark;
-    public event Action? AttackBark;
-    public event Action? CheerBark;
+    public event Action<string>? UnitSelectedBark;
+    public event Action<string>? MoveBark;
+    public event Action<string>? AttackBark;
+    public event Action<string>? CheerBark;
     public event Action<Ra2Tab>? TabRequested;
     public event Action? HomeCamera;
     public event Action<int>? HudWheel;
@@ -75,7 +76,8 @@ public sealed class RtsInputController {
         Rectangle minimap,
         int mapWidth,
         int mapHeight,
-        IReadOnlyList<InputEvent> events) {
+        IReadOnlyList<InputEvent> events,
+        float dt = 1f / 60f) {
         if (!InputListen.WindowActive) {
             ResetPointer();
             HoveredId = -1;
@@ -87,7 +89,7 @@ public sealed class RtsInputController {
         var overDiplomacy = DiplomacyOpen && mouse.X < sidebar.X && mouse.X >= sidebar.X - 300 && mouse.Y >= 70 && mouse.Y <= 420;
         var overHud = overDiplomacy || (sidebar.Contains(mouse.X, mouse.Y) && !overMinimap);
         const int band = 8;
-        const float pan = 16f;
+        var pan = 1500f * Math.Clamp(dt, 0.001f, 0.05f);
         var onRim = InputListen.WindowActive
                     && mouse.X >= 0 && mouse.Y >= 0
                     && mouse.X < viewportWidth && mouse.Y < viewportHeight;
@@ -132,9 +134,11 @@ public sealed class RtsInputController {
             : hoverOwn >= 0 ? hoverOwn : hoverEnemy;
         var selectedCombat = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && !data.Unit(u.DefId).CanHarvest));
         var selectedHarvester = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && data.Unit(u.DefId).CanHarvest));
+        var selectedMobile = selectedCombat || selectedHarvester;
 
         if (PlaceDefId is not null) {
-            Cursor = sim.CanPlaceBuilding(localPlayer, tx, ty, data.Building(PlaceDefId).Footprint) ? RtsCursorKind.Place : RtsCursorKind.No;
+            var place = data.Building(PlaceDefId);
+            Cursor = sim.CanPlaceBuilding(localPlayer, tx, ty, place.WidthTiles, place.HeightTiles) ? RtsCursorKind.Place : RtsCursorKind.No;
         } else if (RepairMode) {
             Cursor = RtsCursorKind.Repair;
         } else if (SellMode) {
@@ -143,7 +147,7 @@ public sealed class RtsInputController {
             Cursor = RtsCursorKind.Attack;
         } else if ((!overHud || overMinimap) && hoverOre && selectedHarvester) {
             Cursor = RtsCursorKind.Harvest;
-        } else if ((!overHud || overMinimap) && Selected.Count > 0 && hoverOwn < 0) {
+        } else if ((!overHud || overMinimap) && selectedMobile && hoverOwn < 0) {
             Cursor = RtsCursorKind.Move;
         } else if (!overHud && hoverOwn >= 0) {
             Cursor = RtsCursorKind.Select;
@@ -151,7 +155,7 @@ public sealed class RtsInputController {
             Cursor = RtsCursorKind.Default;
         }
 
-        HandleRightClickTap(mouse);
+        HandleRightClickTap(mouse, overHud);
 
         var waypointNow = false;
         var panning = false;
@@ -164,9 +168,6 @@ public sealed class RtsInputController {
 
             if (evt.Action == InputAction.Pan && evt.Kind == InputEventKind.Held) {
                 panning = true;
-                _panOrigin ??= new Point(mouse.X, mouse.Y);
-                var offset = new Vector2(mouse.X - _panOrigin.Value.X, mouse.Y - _panOrigin.Value.Y);
-                camera.PanBy(offset * 0.08f);
                 _followId = null;
             }
 
@@ -219,14 +220,18 @@ public sealed class RtsInputController {
             }
         }
 
-        if (!panning) {
+        if (panning) {
+            _panOrigin ??= new Point(mouse.X, mouse.Y);
+            var offset = new Vector2(mouse.X - _panOrigin.Value.X, mouse.Y - _panOrigin.Value.Y);
+            camera.PanBy(offset * 0.2f);
+        } else {
             _panOrigin = null;
         }
 
         if (_waypointHeld && !waypointNow) {
             if (_waypoints.Count > 0 && Selected.Count > 0) {
                 IssueOrder(data, snapshot, bus, localPlayer, _waypoints[^1], -1, OrderMode.Auto);
-                MoveBark?.Invoke();
+                BarkIfUnit(snapshot, MoveBark);
             }
 
             _waypoints.Clear();
@@ -251,6 +256,24 @@ public sealed class RtsInputController {
         _rmbDragged = false;
         _clickClosed = true;
         _lmbConsumed = false;
+    }
+
+    private void BarkIfUnit(SimSnapshot snapshot, Action<string>? bark) {
+        if (LeadSelectedUnitDef(snapshot) is { } def) {
+            bark?.Invoke(def);
+        }
+    }
+
+    private string? LeadSelectedUnitDef(SimSnapshot snapshot) {
+        foreach (var id in Selected) {
+            foreach (var unit in snapshot.Units) {
+                if (unit.Id.Value == id) {
+                    return unit.DefId;
+                }
+            }
+        }
+
+        return null;
     }
 
     public Rectangle? CurrentBox(int mx, int my) {
@@ -287,7 +310,7 @@ public sealed class RtsInputController {
             case InputAction.AttackMove:
                 if (worldClick && Selected.Count > 0) {
                     IssueOrder(data, snapshot, bus, localPlayer, dest, hoverEnemy, OrderMode.AttackMove);
-                    AttackBark?.Invoke();
+                    BarkIfUnit(snapshot, AttackBark);
                     _lmbConsumed = true;
                     if (overMinimap) {
                         camera.LookAtTile(dest.TileX, dest.TileY);
@@ -299,7 +322,7 @@ public sealed class RtsInputController {
             case InputAction.ForceAttack:
                 if (worldClick && Selected.Count > 0) {
                     IssueOrder(data, snapshot, bus, localPlayer, dest, hoverEnemy >= 0 ? hoverEnemy : hoverOwn, OrderMode.ForceAttack);
-                    AttackBark?.Invoke();
+                    BarkIfUnit(snapshot, AttackBark);
                     _lmbConsumed = true;
                     if (overMinimap) {
                         camera.LookAtTile(dest.TileX, dest.TileY);
@@ -311,7 +334,7 @@ public sealed class RtsInputController {
             case InputAction.Crush:
                 if (worldClick && Selected.Count > 0) {
                     IssueOrder(data, snapshot, bus, localPlayer, dest, -1, OrderMode.Crush);
-                    MoveBark?.Invoke();
+                    BarkIfUnit(snapshot, MoveBark);
                     _lmbConsumed = true;
                 }
 
@@ -380,7 +403,7 @@ public sealed class RtsInputController {
                     }
 
                     if (Selected.Count > 0) {
-                        UnitSelectedBark?.Invoke();
+                        BarkIfUnit(snapshot, UnitSelectedBark);
                     }
                 }
 
@@ -421,7 +444,7 @@ public sealed class RtsInputController {
                 TabRequested?.Invoke(Ra2Tab.Vehicles);
                 break;
             case InputAction.Cheer:
-                CheerBark?.Invoke();
+                BarkIfUnit(snapshot, CheerBark);
                 break;
             case InputAction.Ally:
                 if (hoverEnemy >= 0) {
@@ -480,8 +503,8 @@ public sealed class RtsInputController {
         }
 
         if (PlaceDefId is not null) {
-            var footprint = data.Building(PlaceDefId).Footprint;
-            if (sim.CanPlaceBuilding(localPlayer, dest.TileX, dest.TileY, footprint)) {
+            var place = data.Building(PlaceDefId);
+            if (sim.CanPlaceBuilding(localPlayer, dest.TileX, dest.TileY, place.WidthTiles, place.HeightTiles)) {
                 var hq = snapshot.Buildings.FirstOrDefault(b => b.PlayerId == localPlayer && T1InvRec.Data.Gameplay.SkirmishKit.IsHq(b.DefId));
                 bus.Submit(new GameCommand {
                     Type = CommandType.PlaceBuilding,
@@ -568,19 +591,9 @@ public sealed class RtsInputController {
         if (_boxDrag && _boxStart is { } start) {
             Selected.Clear();
             var rect = Normalize(start, new Point(mouse.X, mouse.Y));
-            foreach (var unit in snapshot.Units) {
-                if (!friendly(unit.PlayerId)) {
-                    continue;
-                }
-
-                var p = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
-                if (rect.Contains(p.ToPoint())) {
-                    Selected.Add(unit.Id.Value);
-                }
-            }
-
+            CollectBox(snapshot, camera, rect, worldVw, vh, friendly);
             if (Selected.Count > 0) {
-                UnitSelectedBark?.Invoke();
+                BarkIfUnit(snapshot, UnitSelectedBark);
             }
 
             _boxStart = null;
@@ -591,26 +604,101 @@ public sealed class RtsInputController {
         _boxStart = null;
         _boxDrag = false;
 
-        // GDD: with a selection, LMB on the world issues the order. LMB on an owned unit/building selects.
-        if (Selected.Count > 0 && hoverOwn < 0) {
-            var attacked = IssueOrder(data, snapshot, bus, localPlayer, dest, hoverEnemy, OrderMode.Auto);
-            if (attacked) {
-                AttackBark?.Invoke();
-            } else {
-                MoveBark?.Invoke();
-            }
-
+        if (hoverOwn >= 0) {
+            Selected.Clear();
+            Selected.Add(hoverOwn);
+            BarkIfUnit(snapshot, UnitSelectedBark);
             return;
         }
 
-        Selected.Clear();
-        Pick(snapshot, camera, mouse.X, mouse.Y, worldVw, vh, friendly);
-        if (Selected.Count > 0) {
-            UnitSelectedBark?.Invoke();
+        if (SelectedHasUnit(snapshot)) {
+            var attacked = IssueOrder(data, snapshot, bus, localPlayer, dest, hoverEnemy, OrderMode.Auto);
+            if (attacked) {
+                BarkIfUnit(snapshot, AttackBark);
+            } else {
+                BarkIfUnit(snapshot, MoveBark);
+            }
         }
     }
 
-    private void HandleRightClickTap(MouseState mouse) {
+    private void CollectBox(
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        Rectangle rect,
+        int worldVw,
+        int vh,
+        Func<int, bool> friendly) {
+        foreach (var unit in snapshot.Units) {
+            if (!friendly(unit.PlayerId)) {
+                continue;
+            }
+
+            var p = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
+            if (rect.Contains(p.ToPoint())) {
+                Selected.Add(unit.Id.Value);
+            }
+        }
+
+        foreach (var building in snapshot.Buildings) {
+            if (!friendly(building.PlayerId)) {
+                continue;
+            }
+
+            if (BuildingHitsBox(camera, building, rect, worldVw, vh)) {
+                Selected.Add(building.Id.Value);
+            }
+        }
+    }
+
+    private static bool BuildingHitsBox(
+        IsometricCamera camera,
+        SnapshotBuilding building,
+        Rectangle rect,
+        int vw,
+        int vh) {
+        var x0 = float.MaxValue;
+        var y0 = float.MaxValue;
+        var x1 = float.MinValue;
+        var y1 = float.MinValue;
+        for (var dy = 0; dy < Math.Max(1, building.FootprintH); dy++) {
+            for (var dx = 0; dx < Math.Max(1, building.FootprintW); dx++) {
+                var p = camera.WorldToView(
+                    BuildingFootprint.WorldX(building.TileX + dx, 1),
+                    BuildingFootprint.WorldY(building.TileY + dy, 1),
+                    vw, vh);
+                x0 = MathF.Min(x0, p.X);
+                y0 = MathF.Min(y0, p.Y);
+                x1 = MathF.Max(x1, p.X);
+                y1 = MathF.Max(y1, p.Y);
+                if (rect.Contains(p.ToPoint())) {
+                    return true;
+                }
+            }
+        }
+
+        if (x1 < x0) {
+            return false;
+        }
+
+        var aabb = new Rectangle(
+            (int)MathF.Floor(x0),
+            (int)MathF.Floor(y0),
+            Math.Max(1, (int)MathF.Ceiling(x1 - x0)),
+            Math.Max(1, (int)MathF.Ceiling(y1 - y0)));
+        return rect.Intersects(aabb);
+    }
+
+    private bool SelectedHasUnit(SimSnapshot snapshot) {
+        foreach (var unit in snapshot.Units) {
+            if (Selected.Contains(unit.Id.Value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void HandleRightClickTap(MouseState mouse, bool overHud) {
         var down = mouse.RightButton == ButtonState.Pressed;
         if (down && !_rmbWasDown) {
             _rmbOrigin = new Point(mouse.X, mouse.Y);
@@ -623,7 +711,7 @@ public sealed class RtsInputController {
             }
         }
 
-        if (!down && _rmbWasDown && !_rmbDragged) {
+        if (!down && _rmbWasDown && !_rmbDragged && !overHud) {
             CancelOrDeselect();
         }
 
@@ -671,9 +759,7 @@ public sealed class RtsInputController {
             Selected.Add(unit.Id.Value);
         }
 
-        if (Selected.Count > 0) {
-            UnitSelectedBark?.Invoke();
-        }
+        BarkIfUnit(snapshot, UnitSelectedBark);
     }
 
     private void SelectType(SimSnapshot snapshot, IsometricCamera camera, int localPlayer, int vw, int vh, bool mapWide) {
@@ -695,6 +781,8 @@ public sealed class RtsInputController {
 
             Selected.Add(unit.Id.Value);
         }
+
+        BarkIfUnit(snapshot, UnitSelectedBark);
     }
 
     private void SelectAll(SimSnapshot snapshot, IsometricCamera camera, int localPlayer, int vw, int vh, bool mapWide) {
@@ -711,9 +799,7 @@ public sealed class RtsInputController {
             Selected.Add(unit.Id.Value);
         }
 
-        if (Selected.Count > 0) {
-            UnitSelectedBark?.Invoke();
-        }
+        BarkIfUnit(snapshot, UnitSelectedBark);
     }
 
     private void Cycle(SimSnapshot snapshot, int localPlayer, int step) {
@@ -726,7 +812,7 @@ public sealed class RtsInputController {
         var next = mine[(current + step + mine.Count) % mine.Count];
         Selected.Clear();
         Selected.Add(next);
-        UnitSelectedBark?.Invoke();
+        BarkIfUnit(snapshot, UnitSelectedBark);
     }
 
     private void Scatter(DefinitionRegistry data, SimSnapshot snapshot, CommandBus bus, int localPlayer, FixedVector2 dest) {
@@ -740,13 +826,6 @@ public sealed class RtsInputController {
             var offset = FixedVector2.FromTile(dest.TileX + (i % 3) - 1, dest.TileY + (i / 3) - 1);
             bus.Submit(new GameCommand { Type = CommandType.Move, PlayerId = localPlayer, Source = unit.Id, Destination = offset });
             i++;
-        }
-    }
-
-    private void Pick(SimSnapshot snapshot, IsometricCamera camera, int mx, int my, int vw, int vh, Func<int, bool> friendly) {
-        var best = HoverOwn(snapshot, camera, mx, my, vw, vh, friendly);
-        if (best >= 0) {
-            Selected.Add(best);
         }
     }
 
@@ -798,18 +877,23 @@ public sealed class RtsInputController {
             return best;
         }
 
+        bestD = float.MaxValue;
         foreach (var b in snapshot.Buildings) {
             if (friendly(b.PlayerId)) {
                 continue;
             }
 
-            var p = camera.WorldToView(b.TileX * 1024 + 512, b.TileY * 1024 + 512, vw, vh);
-            if (Vector2.DistanceSquared(p, new Vector2(mx, my)) < 60 * 60) {
-                return b.Id.Value;
+            if (!HitsBuilding(camera, b, mx, my, vw, vh, out var d)) {
+                continue;
+            }
+
+            if (d < bestD) {
+                bestD = d;
+                best = b.Id.Value;
             }
         }
 
-        return -1;
+        return best;
     }
 
     private static int NearestOwnBuilding(SimSnapshot snapshot, FixedVector2 dest, int localPlayer) {
@@ -820,7 +904,8 @@ public sealed class RtsInputController {
                 continue;
             }
 
-            var d = Math.Abs(b.TileX - dest.TileX) + Math.Abs(b.TileY - dest.TileY);
+            var d = BuildingFootprint.Chebyshev(
+                dest.TileX, dest.TileY, 1, 1, b.TileX, b.TileY, b.FootprintW, b.FootprintH);
             if (d < bestD) {
                 bestD = d;
                 best = b.Id.Value;
@@ -846,7 +931,7 @@ public sealed class RtsInputController {
                 continue;
             }
 
-            if (Math.Abs(b.TileX - tx) <= 1 && Math.Abs(b.TileY - ty) <= 1) {
+            if (BuildingFootprint.Contains(b.TileX, b.TileY, b.FootprintW, b.FootprintH, tx, ty)) {
                 return b.Id.Value;
             }
         }
@@ -871,18 +956,48 @@ public sealed class RtsInputController {
     }
 
     private static int PickBuilding(SimSnapshot snapshot, IsometricCamera camera, int mx, int my, int vw, int vh, Func<int, bool> friendly) {
+        var best = -1;
+        var bestD = float.MaxValue;
         foreach (var b in snapshot.Buildings) {
             if (!friendly(b.PlayerId)) {
                 continue;
             }
 
-            var p = camera.WorldToView(b.TileX * 1024 + 512, b.TileY * 1024 + 512, vw, vh);
-            if (Vector2.DistanceSquared(p, new Vector2(mx, my)) < 70 * 70) {
-                return b.Id.Value;
+            if (!HitsBuilding(camera, b, mx, my, vw, vh, out var d)) {
+                continue;
+            }
+
+            if (d < bestD) {
+                bestD = d;
+                best = b.Id.Value;
             }
         }
 
-        return -1;
+        return best;
+    }
+
+    private static bool HitsBuilding(
+        IsometricCamera camera,
+        SnapshotBuilding building,
+        int mx,
+        int my,
+        int vw,
+        int vh,
+        out float distanceSquared) {
+        var pos = camera.WorldToView(
+            BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+            BuildingFootprint.WorldY(building.TileY, building.FootprintH),
+            vw, vh);
+        distanceSquared = Vector2.DistanceSquared(pos, new Vector2(mx, my));
+        var tile = camera.ScreenToTile(mx, my, vw, vh);
+        if (BuildingFootprint.Contains(building.TileX, building.TileY, building.FootprintW, building.FootprintH, tile.tileX, tile.tileY)) {
+            distanceSquared = Math.Min(distanceSquared, 1f);
+            return true;
+        }
+
+        var radius = IsometricCamera.TileWidth * camera.ViewScale * Math.Max(building.FootprintW, building.FootprintH) * 0.55f;
+        radius = Math.Max(radius, 48f * camera.ViewScale);
+        return distanceSquared < radius * radius;
     }
 
     private bool IssueOrder(

@@ -120,7 +120,10 @@ public sealed class DebugCommandRegistry {
             command.Execute(ctx);
         } catch (Exception ex) {
             session.WriteError("error: " + ex.Message);
+            return;
         }
+
+        session.Runtime.PersistSession?.Invoke();
     }
 
     /// <summary>

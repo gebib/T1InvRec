@@ -36,6 +36,7 @@ public sealed class UnitState {
     public bool Moving;
     public bool Alive = true;
     public int Xp;
+    public int StuckTicks;
 }
 
 /// <summary>Data-oriented-ish unit storage (list + dictionary).</summary>

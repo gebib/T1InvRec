@@ -21,10 +21,16 @@ public sealed class DebugRuntimeState {
     public int? FrozenHour { get; set; }
     /// <summary>When true, draw the iso tile grid overlay. Off by default.</summary>
     public bool ShowTileGrid { get; set; }
-    /// <summary>When true, draw fog of war. Seeded from match setup on launch.</summary>
+    /// <summary>When true, draw the live gameplay debug overlay (top-left). Off by default.</summary>
+    public bool ShowDebugInfo { get; set; }
+    /// <summary>When true, draw fog of war. Restored from debug prefs; otherwise seeded from player fog.</summary>
     public bool FogOfWar { get; set; }
     /// <summary>When true, play enemy base-control VO (training, construction complete, etc.). Off by default.</summary>
     public bool HearEnemyBaseControl { get; set; }
+    /// <summary>When true, skip menus on boot and launch the default local skirmish.</summary>
+    public bool AutoSkirmish { get; set; }
+    /// <summary>AI opponent level for auto/quicky skirmish: 0 Cannon Fodder … 7 Extinction Event.</summary>
+    public int AutoSkirmishDifficulty { get; set; } = 2;
     public Action<bool>? PersistUnlockCampaigns { get; set; }
     public Action<bool>? PersistUnlockSpeedrun { get; set; }
     public Action<string>? CompleteMission { get; set; }
@@ -34,6 +40,12 @@ public sealed class DebugRuntimeState {
     public Action<bool>? PersistHideServiceStatus { get; set; }
     public bool ShowMenuKeys { get; set; }
     public Action<bool>? PersistShowMenuKeys { get; set; }
+    public Action<bool>? PersistShowDebugInfo { get; set; }
+    /// <summary>Writes the current session flags (grid, fog, speeds, terminal chrome, auto-skirmish).</summary>
+    public Action? PersistSession { get; set; }
+    public bool QuickySkirmishRequested { get; set; }
+    /// <summary>Debug spawn: tab is <c>infantry</c> or <c>vehicles</c>, count is how many. Returns a terminal line.</summary>
+    public Func<string, int, string>? SpawnSidebarUnits { get; set; }
     public DebugTerminalStyle Style { get; } = new();
 
     public bool ConsumeCloseOverlay() {
@@ -58,5 +70,14 @@ public sealed class DebugRuntimeState {
         var name = GotoScreenRequested;
         GotoScreenRequested = null;
         return string.IsNullOrWhiteSpace(name) ? null : name;
+    }
+
+    public bool ConsumeQuickySkirmish() {
+        if (!QuickySkirmishRequested) {
+            return false;
+        }
+
+        QuickySkirmishRequested = false;
+        return true;
     }
 }

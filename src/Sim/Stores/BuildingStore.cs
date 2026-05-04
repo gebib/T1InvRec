@@ -21,6 +21,8 @@ public sealed class BuildingState {
     public int ProductionRemaining;
     public int Cooldown;
     public int Footprint = 2;
+    public int FootprintW = 2;
+    public int FootprintH = 2;
     public bool Alive = true;
     public bool IsComplete => BuildRemaining <= 0;
 }
@@ -33,7 +35,9 @@ public sealed class BuildingStore {
 
     public IReadOnlyList<BuildingState> Alive => _alive;
 
-    public BuildingState Create(int playerId, string defId, int tileX, int tileY, int hp, int buildRemaining, int footprint = 2) {
+    public BuildingState Create(int playerId, string defId, int tileX, int tileY, int hp, int buildRemaining, int footprint = 2, int footprintH = -1) {
+        var w = Math.Max(1, footprint);
+        var h = Math.Max(1, footprintH < 0 ? footprint : footprintH);
         var building = new BuildingState {
             Id = new EntityId(_nextId++),
             PlayerId = playerId,
@@ -42,7 +46,9 @@ public sealed class BuildingStore {
             TileY = tileY,
             Hp = hp,
             BuildRemaining = buildRemaining,
-            Footprint = footprint
+            Footprint = Math.Max(w, h),
+            FootprintW = w,
+            FootprintH = h
         };
         _byId[building.Id.Value] = building;
         _alive.Add(building);
@@ -81,9 +87,10 @@ public sealed class BuildingStore {
 
     public bool Occupies(int tileX, int tileY, int footprint = 1) {
         foreach (var building in _alive) {
-            var size = Math.Max(1, building.Footprint);
-            if (tileX >= building.TileX && tileX < building.TileX + size
-                && tileY >= building.TileY && tileY < building.TileY + size) {
+            var w = Math.Max(1, building.FootprintW);
+            var h = Math.Max(1, building.FootprintH);
+            if (tileX >= building.TileX && tileX < building.TileX + w
+                && tileY >= building.TileY && tileY < building.TileY + h) {
                 _ = footprint;
                 return true;
             }

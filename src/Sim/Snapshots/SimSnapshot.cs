@@ -38,7 +38,19 @@ public readonly struct SnapshotUnit {
 }
 
 public readonly struct SnapshotBuilding {
-    public SnapshotBuilding(EntityId id, int playerId, string defId, int tileX, int tileY, int hp, int maxHp, int buildRemaining, string? producing, int productionRemaining) {
+    public SnapshotBuilding(
+        EntityId id,
+        int playerId,
+        string defId,
+        int tileX,
+        int tileY,
+        int hp,
+        int maxHp,
+        int buildRemaining,
+        string? producing,
+        int productionRemaining,
+        int footprintW = 2,
+        int footprintH = 2) {
         Id = id;
         PlayerId = playerId;
         DefId = defId;
@@ -49,6 +61,8 @@ public readonly struct SnapshotBuilding {
         BuildRemaining = buildRemaining;
         Producing = producing;
         ProductionRemaining = productionRemaining;
+        FootprintW = Math.Max(1, footprintW);
+        FootprintH = Math.Max(1, footprintH);
     }
 
     public EntityId Id { get; }
@@ -61,6 +75,8 @@ public readonly struct SnapshotBuilding {
     public int BuildRemaining { get; }
     public string? Producing { get; }
     public int ProductionRemaining { get; }
+    public int FootprintW { get; }
+    public int FootprintH { get; }
 }
 
 public readonly struct SnapshotOre {
@@ -75,6 +91,26 @@ public readonly struct SnapshotOre {
     public int TileY { get; }
     public int Remaining { get; }
     public string Kind { get; }
+}
+
+public readonly struct SnapshotQueueJob {
+    public SnapshotQueueJob(int playerId, string defId, int remaining, int total, bool standby, bool ready, bool isBuilding) {
+        PlayerId = playerId;
+        DefId = defId;
+        Remaining = remaining;
+        Total = total;
+        Standby = standby;
+        Ready = ready;
+        IsBuilding = isBuilding;
+    }
+
+    public int PlayerId { get; }
+    public string DefId { get; }
+    public int Remaining { get; }
+    public int Total { get; }
+    public bool Standby { get; }
+    public bool Ready { get; }
+    public bool IsBuilding { get; }
 }
 
 /// <summary>Immutable-enough view of sim state after a tick.</summary>
@@ -95,6 +131,7 @@ public sealed class SimSnapshot {
     public IReadOnlyList<SnapshotBuilding> Buildings { get; init; } = [];
     public IReadOnlyList<SnapshotOre> Ore { get; init; } = [];
     public IReadOnlyList<string?> ReadyToPlace { get; init; } = [];
+    public IReadOnlyList<SnapshotQueueJob> Production { get; init; } = [];
     public byte[] FogPlayer0 { get; init; } = [];
     public byte[] FogPlayer1 { get; init; } = [];
 

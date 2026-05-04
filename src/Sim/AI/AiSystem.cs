@@ -49,7 +49,7 @@ public sealed class AiSystem {
         var faction = data.Building(hq.DefId).Faction;
         PlaceReady(playerId, tick, hq, data, buildings, queue, sim);
         Expand(playerId, tick, hq, faction, profile, data, buildings, economy, queue, sim);
-        Train(playerId, tick, faction, profile, data, units, buildings, economy, queue);
+        Train(playerId, tick, faction, profile, data, units, buildings, economy, queue, sim);
         Attack(playerId, tick, profile, data, units, buildings, queue, sim);
     }
 
@@ -67,7 +67,7 @@ public sealed class AiSystem {
         }
 
         var def = data.Building(ready);
-        var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, def.Footprint);
+        var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, def.WidthTiles, def.HeightTiles);
         if (spot is null) {
             return;
         }
@@ -105,7 +105,7 @@ public sealed class AiSystem {
 
         var hasBarracks = buildings.Alive.Any(b => b.PlayerId == playerId && b.DefId == barracksDef.Id);
         if (!hasBarracks && economy.Credits(playerId) >= barracksDef.CostCredits) {
-            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, barracksDef.Footprint);
+            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, barracksDef.WidthTiles, barracksDef.HeightTiles);
             if (spot is { } p) {
                 queue.Enqueue(new GameCommand {
                     Type = CommandType.PlaceBuilding,
@@ -126,7 +126,7 @@ public sealed class AiSystem {
 
         var hasFactory = buildings.Alive.Any(b => b.PlayerId == playerId && b.DefId == factoryDef.Id);
         if (!hasFactory && economy.Credits(playerId) >= factoryDef.CostCredits) {
-            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, factoryDef.Footprint);
+            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, factoryDef.WidthTiles, factoryDef.HeightTiles);
             if (spot is { } p) {
                 queue.Enqueue(new GameCommand {
                     Type = CommandType.PlaceBuilding,
@@ -149,7 +149,8 @@ public sealed class AiSystem {
         UnitStore units,
         BuildingStore buildings,
         EconomySystem economy,
-        CommandQueue queue) {
+        CommandQueue queue,
+        Simulation sim) {
         var army = units.Alive.Count(u => u.PlayerId == playerId && !data.Unit(u.DefId).CanHarvest);
         if (army >= profile.MaxArmy) {
             return;
@@ -161,9 +162,12 @@ public sealed class AiSystem {
         var barracksDef = SkirmishKit.FirstRole(data, faction, "barracks");
         var factoryDef = SkirmishKit.FirstRole(data, faction, "factory");
         var barracks = barracksDef is null ? null : buildings.Alive.FirstOrDefault(b =>
-            b.PlayerId == playerId && b.DefId == barracksDef.Id && b.IsComplete && b.ProductionDefId is null);
+            b.PlayerId == playerId && b.DefId == barracksDef.Id && b.IsComplete);
         var factory = factoryDef is null ? null : buildings.Alive.FirstOrDefault(b =>
-            b.PlayerId == playerId && b.DefId == factoryDef.Id && b.IsComplete && b.ProductionDefId is null);
+            b.PlayerId == playerId && b.DefId == factoryDef.Id && b.IsComplete);
+        if (sim.Production.Busy(playerId)) {
+            return;
+        }
 
         var harvesters = harvesterDef is null ? 1 : units.Alive.Count(u => u.PlayerId == playerId && u.DefId == harvesterDef.Id);
         if (harvesterDef is not null && factory is not null && harvesters == 0 && economy.Credits(playerId) >= harvesterDef.CostCredits) {

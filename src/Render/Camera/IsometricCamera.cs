@@ -80,13 +80,63 @@ public sealed class IsometricCamera {
         return (screen - Pan) * ViewScale + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
     }
 
-    public (int tileX, int tileY) ScreenToTile(int sx, int sy, int viewportWidth, int viewportHeight) {
+    public Vector2 ScreenToTileF(float sx, float sy, int viewportWidth, int viewportHeight) {
         var local = (new Vector2(sx, sy) - new Vector2(viewportWidth / 2f, viewportHeight / 2f)) / ViewScale + Pan;
         var tx = local.X / (TileWidth / 2f);
         var ty = local.Y / (TileHeight / 2f);
-        var mapX = (ty + tx) / 2f;
-        var mapY = (ty - tx) / 2f;
-        return ((int)MathF.Floor(mapX), (int)MathF.Floor(mapY));
+        return new Vector2((ty + tx) / 2f, (ty - tx) / 2f);
+    }
+
+    public (int tileX, int tileY) ScreenToTile(int sx, int sy, int viewportWidth, int viewportHeight) {
+        var tile = ScreenToTileF(sx, sy, viewportWidth, viewportHeight);
+        return ((int)MathF.Floor(tile.X), (int)MathF.Floor(tile.Y));
+    }
+
+    /// <summary>
+    /// Tile-space parallelogram of the game window (top-left, top-right, bottom-right, bottom-left).
+    /// Iso is orthographic, so opposite sides stay equal — not a perspective trapezoid.
+    /// </summary>
+    public Vector2[] VisibleTileQuad(
+        int viewX,
+        int viewY,
+        int viewW,
+        int viewH,
+        int viewportWidth,
+        int viewportHeight) {
+        var right = viewX + Math.Max(1, viewW);
+        var bottom = viewY + Math.Max(1, viewH);
+        return [
+            ScreenToTileF(viewX, viewY, viewportWidth, viewportHeight),
+            ScreenToTileF(right, viewY, viewportWidth, viewportHeight),
+            ScreenToTileF(right, bottom, viewportWidth, viewportHeight),
+            ScreenToTileF(viewX, bottom, viewportWidth, viewportHeight)
+        ];
+    }
+
+    /// <summary>
+    /// Axis-aligned tile range covered by a screen rectangle. Grows when the game
+    /// screen is larger or zoomed out; independent of minimap thumbnail size.
+    /// </summary>
+    public (int MinX, int MinY, int MaxX, int MaxY) VisibleTileBounds(
+        int viewX,
+        int viewY,
+        int viewW,
+        int viewH,
+        int viewportWidth,
+        int viewportHeight) {
+        var quad = VisibleTileQuad(viewX, viewY, viewW, viewH, viewportWidth, viewportHeight);
+        var minX = quad[0].X;
+        var minY = quad[0].Y;
+        var maxX = quad[0].X;
+        var maxY = quad[0].Y;
+        for (var i = 1; i < quad.Length; i++) {
+            minX = MathF.Min(minX, quad[i].X);
+            minY = MathF.Min(minY, quad[i].Y);
+            maxX = MathF.Max(maxX, quad[i].X);
+            maxY = MathF.Max(maxY, quad[i].Y);
+        }
+
+        return ((int)MathF.Floor(minX), (int)MathF.Floor(minY), (int)MathF.Floor(maxX), (int)MathF.Floor(maxY));
     }
 
     /// <summary>Map parallelogram corners transformed into viewport pixels.</summary>

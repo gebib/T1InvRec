@@ -50,6 +50,7 @@ config/platform/platform.secrets.json
 config/platform/backend.json
 config/platform/campaign_progress.json
 config/platform/user_prefs.json
+config/platform/debug_prefs.json
 config/platform/dev_account.json
 **/appsettings.Development.json
 *.pfx
