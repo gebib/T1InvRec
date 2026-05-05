@@ -16,6 +16,9 @@ public sealed class DebugSessionPrefs {
     public int? FrozenHour { get; set; }
     public bool AutoSkirmish { get; set; }
     public int AutoSkirmishDifficulty { get; set; } = 2;
+    public bool AutoSkirmishCycleMaps { get; set; } = true;
+    public string AutoSkirmishMapId { get; set; } = "";
+    public int AutoSkirmishCycleIndex { get; set; }
     public int TransparencyPercent { get; set; }
     public string Background { get; set; } = DebugTerminalStyle.DefaultBackground.ToHex();
     public string Frame { get; set; } = DebugTerminalStyle.DefaultFrame.ToHex();
@@ -38,6 +41,9 @@ public sealed class DebugSessionPrefs {
             FrozenHour = runtime.FrozenHour,
             AutoSkirmish = runtime.AutoSkirmish,
             AutoSkirmishDifficulty = runtime.AutoSkirmishDifficulty,
+            AutoSkirmishCycleMaps = runtime.AutoSkirmishCycleMaps,
+            AutoSkirmishMapId = runtime.AutoSkirmishMapId ?? "",
+            AutoSkirmishCycleIndex = runtime.AutoSkirmishCycleIndex,
             TransparencyPercent = style.TransparencyPercent,
             Background = style.Background.ToHex(),
             Frame = style.Frame.ToHex(),
@@ -60,6 +66,9 @@ public sealed class DebugSessionPrefs {
         runtime.FrozenHour = FrozenHour is { } hour ? Math.Clamp(hour, 0, 23) : null;
         runtime.AutoSkirmish = AutoSkirmish;
         runtime.AutoSkirmishDifficulty = AiDifficultyCatalog.ClampLevel(AutoSkirmishDifficulty);
+        runtime.AutoSkirmishCycleMaps = AutoSkirmishCycleMaps;
+        runtime.AutoSkirmishMapId = AutoSkirmishMapId ?? "";
+        runtime.AutoSkirmishCycleIndex = Math.Max(0, AutoSkirmishCycleIndex);
         runtime.SimSpeed = DebugTimeScale.Multiplier(runtime.GameSpeedSetting);
 
         var style = runtime.Style;

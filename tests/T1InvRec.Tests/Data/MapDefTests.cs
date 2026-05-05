@@ -52,5 +52,28 @@ public sealed class MapDefTests {
         Assert.Contains('T', tiles);
         Assert.Equal('G', map.TileAt(12, 12));
         Assert.Equal('W', map.TileAt(60, 52));
+        Assert.True(map.HasPlayableRect);
+        Assert.True(map.InPlayable(12, 12));
+        Assert.True(map.InPlayable(0, 0));
+        Assert.True(map.InPlayable(127, 127));
+        Assert.False(map.InPlayable(-1, 0));
+    }
+
+    [Fact]
+    public void PlayableRect_BlocksPathingOutsideInnerLimit() {
+        var map = new MapDef {
+            Width = 16,
+            Height = 16,
+            PlayableX = 2,
+            PlayableY = 2,
+            PlayableW = 10,
+            PlayableH = 10
+        };
+        var grid = new T1InvRec.Sim.Pathfinding.PathGrid(map);
+        Assert.False(grid.IsWalkable(0, 0));
+        Assert.False(grid.IsWalkable(1, 5));
+        Assert.True(grid.IsWalkable(2, 2));
+        Assert.True(grid.IsWalkable(11, 11));
+        Assert.False(grid.IsWalkable(12, 12));
     }
 }

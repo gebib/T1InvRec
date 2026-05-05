@@ -15,7 +15,7 @@ namespace T1InvRec.Render;
 /*
  * File: src/Render/WorldRenderer.cs
  *
- * Orchestrates terrain + entity draw. Map boundary = FA2-style parallelogram (red outer, blue playable).
+ * Orchestrates terrain + entity draw. Map boundary = dimetric diamonds (red outer, blue playable).
  */
 
 /// <summary>World draw entry used by Game1 during skirmish.</summary>
@@ -50,7 +50,7 @@ public sealed class WorldRenderer {
         _fog.Draw(spriteBatch, pixel, map, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
         _terrain.DrawProps(spriteBatch, map, snapshot, camera, textures, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId);
-        DrawMapParallelogramBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
+        DrawMapRectBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
         if (tileGrid) {
             _terrain.DrawTileGrid(spriteBatch, pixel, map, camera, worldVw, worldVh);
         }
@@ -58,15 +58,19 @@ public sealed class WorldRenderer {
         spriteBatch.End();
     }
 
-    private static void DrawMapParallelogramBounds(
+    private static void DrawMapRectBounds(
         SpriteBatch spriteBatch,
         Texture2D pixel,
         MapDef map,
         IsometricCamera camera,
         int vw,
         int vh) {
-        var outer = camera.MapParallelogramView(map.Width, map.Height, vw, vh);
-        var inner = camera.MapPlayableParallelogramView(map.Width, map.Height, vw, vh, insetFraction: 0.045f);
+        var outer = camera.MapOuterRectView(map.Width, map.Height, vw, vh);
+        var px = map.HasPlayableRect ? map.PlayableX : 0;
+        var py = map.HasPlayableRect ? map.PlayableY : 0;
+        var pw = map.HasPlayableRect ? map.PlayableW : map.Width;
+        var ph = map.HasPlayableRect ? map.PlayableH : map.Height;
+        var inner = camera.MapPlayableRectView(px, py, pw, ph, vw, vh);
         var red = new Color(220, 36, 36);
         var blue = new Color(40, 120, 255);
         DrawClosedPoly(spriteBatch, pixel, outer, red, thickness: 3f);

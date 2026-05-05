@@ -11,8 +11,15 @@ public sealed class MapDef {
     public string DisplayName { get; set; } = "";
     public string DisplayNameKey { get; set; } = "";
     public string ShownName => string.IsNullOrWhiteSpace(DisplayName) ? Id : DisplayName;
+    /// <summary>East–west tile count of the square top-down grid (not screen pixels).</summary>
     public int Width { get; set; }
+    /// <summary>North–south tile count of the square top-down grid (not screen pixels).</summary>
     public int Height { get; set; }
+    /// <summary>Playable rectangle in tiles. Width/height 0 means the whole map is playable.</summary>
+    public int PlayableX { get; set; }
+    public int PlayableY { get; set; }
+    public int PlayableW { get; set; }
+    public int PlayableH { get; set; }
     public string Biome { get; set; } = "";
     public string Tileset { get; set; } = "";
     public string PaintPng { get; set; } = "";
@@ -41,6 +48,20 @@ public sealed class MapDef {
 
             return nodes;
         }
+    }
+
+    public bool HasPlayableRect => PlayableW > 0 && PlayableH > 0;
+
+    public bool InPlayable(int x, int y) {
+        if ((uint)x >= (uint)Width || (uint)y >= (uint)Height) {
+            return false;
+        }
+
+        if (!HasPlayableRect) {
+            return true;
+        }
+
+        return x >= PlayableX && y >= PlayableY && x < PlayableX + PlayableW && y < PlayableY + PlayableH;
     }
 
     public char TileAt(int x, int y) {

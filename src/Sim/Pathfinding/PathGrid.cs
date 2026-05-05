@@ -5,7 +5,7 @@ namespace T1InvRec.Sim.Pathfinding;
 /*
  * File: src/Sim/Pathfinding/PathGrid.cs
  *
- * Walkability grid from MapDef. Water and trees blocked; buildings stamp extra blocks.
+ * Walkability grid from MapDef. Water, trees, and tiles outside the playable rect are blocked.
  */
 
 /// <summary>Navigation grid derived from map tiles and buildings.</summary>
@@ -19,7 +19,7 @@ public sealed class PathGrid {
         for (var y = 0; y < Height; y++) {
             for (var x = 0; x < Width; x++) {
                 var t = map.TileAt(x, y);
-                _blocked[y * Width + x] = t is 'W' or 'T';
+                _blocked[y * Width + x] = !map.InPlayable(x, y) || t is 'W' or 'T';
             }
         }
     }

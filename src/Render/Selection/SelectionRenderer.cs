@@ -10,10 +10,10 @@ namespace T1InvRec.Render.Selection;
 /*
  * File: src/Render/Selection/SelectionRenderer.cs
  *
- * Minimap: terrain bodies + units in a HUD rectangle (no tile grid).
+ * Minimap: dimetric diamond thumbnail + camera frame with the same aspect as the game window.
  */
 
-/// <summary>Draws a top-down minimap into a screen rectangle.</summary>
+/// <summary>Draws a 2:1 dimetric minimap into a screen rectangle.</summary>
 public sealed class MinimapRenderer {
     public void Draw(
         SpriteBatch spriteBatch,
@@ -28,9 +28,9 @@ public sealed class MinimapRenderer {
         int viewportWidth = 0,
         int viewportHeight = 0,
         Rectangle worldView = default) {
-        spriteBatch.Draw(pixel, dest, new Color(58, 96, 42));
-        var cw = dest.Width / (float)map.Width;
-        var ch = dest.Height / (float)map.Height;
+        var space = MinimapSpace.From(dest, map.Width, map.Height);
+        spriteBatch.Draw(pixel, dest, new Color(8, 12, 18));
+        FillDiamond(spriteBatch, pixel, space, IsometricCamera.MapLandDiamond(map.Width, map.Height), new Color(58, 96, 42));
         for (var y = 0; y < map.Height; y++) {
             for (var x = 0; x < map.Width; x++) {
                 var visible = !fogEnabled || snapshot.IsFogVisible(localPlayer, x, y, map.Width);
@@ -45,11 +45,7 @@ public sealed class MinimapRenderer {
                     'D' => new Color(120, 92, 56),
                     _ => new Color(58, 96, 42)
                 };
-                var x0 = dest.X + (int)MathF.Floor(x * cw);
-                var y0 = dest.Y + (int)MathF.Floor(y * ch);
-                var x1 = dest.X + (int)MathF.Ceiling((x + 1) * cw);
-                var y1 = dest.Y + (int)MathF.Ceiling((y + 1) * ch);
-                spriteBatch.Draw(pixel, new Rectangle(x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0)), color);
+                DrawDot(spriteBatch, pixel, space.ToMinimap(IsometricCamera.TileCenterScreen(x, y)), 2, color);
             }
         }
 
@@ -57,9 +53,9 @@ public sealed class MinimapRenderer {
             if (fogEnabled && !snapshot.IsFogVisible(localPlayer, ore.TileX, ore.TileY, map.Width)) {
                 continue;
             }
-            spriteBatch.Draw(pixel, new Rectangle(
-                dest.X + (int)(ore.TileX * cw), dest.Y + (int)(ore.TileY * ch), 3, 3),
-                ore.Kind == "oil" ? new Color(48, 36, 28) : new Color(212, 168, 64));
+
+            var color = ore.Kind == "oil" ? new Color(48, 36, 28) : new Color(212, 168, 64);
+            DrawDot(spriteBatch, pixel, space.ToMinimap(IsometricCamera.TileCenterScreen(ore.TileX, ore.TileY)), 3, color);
         }
 
         foreach (var unit in snapshot.Units) {
@@ -67,10 +63,9 @@ public sealed class MinimapRenderer {
                 && !snapshot.IsFogVisible(localPlayer, unit.X / 1024, unit.Y / 1024, map.Width)) {
                 continue;
             }
-            var tx = unit.X / 1024f;
-            var ty = unit.Y / 1024f;
-            spriteBatch.Draw(pixel, new Rectangle(
-                dest.X + (int)(tx * cw), dest.Y + (int)(ty * ch), 3, 3), playerColors.GetValueOrDefault(unit.PlayerId, Color.White));
+
+            var pos = space.ToMinimap(IsometricCamera.WorldToScreen(unit.X, unit.Y));
+            DrawDot(spriteBatch, pixel, pos, 3, playerColors.GetValueOrDefault(unit.PlayerId, Color.White));
         }
 
         foreach (var b in snapshot.Buildings) {
@@ -80,162 +75,86 @@ public sealed class MinimapRenderer {
                     (x, y) => snapshot.IsFogVisible(localPlayer, x, y, map.Width))) {
                 continue;
             }
-            var bw = Math.Max(2, (int)MathF.Ceiling(b.FootprintW * cw));
-            var bh = Math.Max(2, (int)MathF.Ceiling(b.FootprintH * ch));
-            spriteBatch.Draw(pixel, new Rectangle(
-                dest.X + (int)(b.TileX * cw), dest.Y + (int)(b.TileY * ch), bw, bh),
-                playerColors.GetValueOrDefault(b.PlayerId, Color.White));
+
+            var pos = space.ToMinimap(IsometricCamera.WorldToScreen(
+                BuildingFootprint.WorldX(b.TileX, b.FootprintW),
+                BuildingFootprint.WorldY(b.TileY, b.FootprintH)));
+            var size = Math.Max(2, Math.Max(b.FootprintW, b.FootprintH) + 1);
+            DrawDot(spriteBatch, pixel, pos, size, playerColors.GetValueOrDefault(b.PlayerId, Color.White));
         }
 
         if (camera is not null && viewportWidth > 0 && viewportHeight > 0 && worldView.Width > 0 && worldView.Height > 0) {
-            var tiles = camera.VisibleTileQuad(
+            var (min, max) = camera.VisibleMapScreenRect(
                 worldView.X, worldView.Y, worldView.Width, worldView.Height, viewportWidth, viewportHeight);
-            var quad = TileQuadOnMinimap(dest, map.Width, map.Height, tiles);
-            var frame = new Color(168, 255, 96);
-            FillParallelogram(spriteBatch, pixel, quad, dest, new Color(168, 255, 96, 40));
-            for (var i = 0; i < 4; i++) {
-                DrawClippedLine(spriteBatch, pixel, quad[i], quad[(i + 1) % 4], dest, frame, 2f);
+            var a = space.ToMinimap(min);
+            var b = space.ToMinimap(max);
+            var x0 = (int)MathF.Floor(MathF.Min(a.X, b.X));
+            var y0 = (int)MathF.Floor(MathF.Min(a.Y, b.Y));
+            var x1 = (int)MathF.Ceiling(MathF.Max(a.X, b.X));
+            var y1 = (int)MathF.Ceiling(MathF.Max(a.Y, b.Y));
+            var rect = Rectangle.Intersect(dest, new Rectangle(x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0)));
+            if (rect.Width > 0 && rect.Height > 0) {
+                var fill = new Color(168, 255, 96, 40);
+                var frame = new Color(168, 255, 96);
+                spriteBatch.Draw(pixel, rect, fill);
+                spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Y, rect.Width, 2), frame);
+                spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Bottom - 2, rect.Width, 2), frame);
+                spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Y, 2, rect.Height), frame);
+                spriteBatch.Draw(pixel, new Rectangle(rect.Right - 2, rect.Y, 2, rect.Height), frame);
             }
         }
     }
 
-    /// <summary>Maps tile-space points onto the minimap destination rectangle.</summary>
+    /// <summary>Maps tile-space points onto the minimap via 2:1 dimetric projection.</summary>
     public static Vector2[] TileQuadOnMinimap(Rectangle dest, int mapWidth, int mapHeight, Vector2[] tiles) {
         var quad = new Vector2[tiles.Length];
         if (dest.Width <= 0 || dest.Height <= 0 || mapWidth <= 0 || mapHeight <= 0) {
             return quad;
         }
 
-        var cw = dest.Width / (float)mapWidth;
-        var ch = dest.Height / (float)mapHeight;
+        var space = MinimapSpace.From(dest, mapWidth, mapHeight);
         for (var i = 0; i < tiles.Length; i++) {
-            quad[i] = new Vector2(dest.X + tiles[i].X * cw, dest.Y + tiles[i].Y * ch);
+            quad[i] = space.ToMinimap(IsometricCamera.TileSpaceToScreen(tiles[i].X, tiles[i].Y));
         }
 
         return quad;
     }
 
-    private static void FillParallelogram(
-        SpriteBatch spriteBatch,
-        Texture2D pixel,
-        Vector2[] quad,
-        Rectangle dest,
-        Color color) {
-        if (quad.Length < 4) {
+    private static void FillDiamond(SpriteBatch spriteBatch, Texture2D pixel, MinimapSpace space, Vector2[] mapPts, Color color) {
+        if (mapPts.Length < 4) {
             return;
         }
 
-        var minY = quad[0].Y;
-        var maxY = quad[0].Y;
-        for (var i = 1; i < 4; i++) {
-            minY = MathF.Min(minY, quad[i].Y);
-            maxY = MathF.Max(maxY, quad[i].Y);
-        }
-
-        var y0 = Math.Max(dest.Y, (int)MathF.Floor(minY));
-        var y1 = Math.Min(dest.Bottom - 1, (int)MathF.Ceiling(maxY));
-        for (var y = y0; y <= y1; y++) {
-            var scan = y + 0.5f;
-            var xMin = float.PositiveInfinity;
-            var xMax = float.NegativeInfinity;
-            for (var i = 0; i < 4; i++) {
-                var a = quad[i];
-                var b = quad[(i + 1) % 4];
-                if (a.Y > b.Y) {
-                    (a, b) = (b, a);
-                }
-
-                if (scan < a.Y || scan >= b.Y || b.Y - a.Y < 0.001f) {
-                    continue;
-                }
-
-                var x = a.X + (scan - a.Y) * (b.X - a.X) / (b.Y - a.Y);
-                xMin = MathF.Min(xMin, x);
-                xMax = MathF.Max(xMax, x);
+        var n = space.ToMinimap(mapPts[0]);
+        var e = space.ToMinimap(mapPts[1]);
+        var s = space.ToMinimap(mapPts[2]);
+        var w = space.ToMinimap(mapPts[3]);
+        var top = (int)MathF.Floor(n.Y);
+        var bottom = (int)MathF.Ceiling(s.Y);
+        for (var y = top; y <= bottom; y++) {
+            var t = (y - n.Y) / Math.Max(1f, s.Y - n.Y);
+            Vector2 left;
+            Vector2 right;
+            if (t < 0.5f) {
+                var u = t * 2f;
+                left = Vector2.Lerp(n, w, u);
+                right = Vector2.Lerp(n, e, u);
+            } else {
+                var u = (t - 0.5f) * 2f;
+                left = Vector2.Lerp(w, s, u);
+                right = Vector2.Lerp(e, s, u);
             }
 
-            if (xMax <= xMin) {
-                continue;
-            }
-
-            var x0 = Math.Max(dest.X, (int)MathF.Floor(xMin));
-            var x1 = Math.Min(dest.Right, (int)MathF.Ceiling(xMax));
+            var x0 = (int)MathF.Floor(MathF.Min(left.X, right.X));
+            var x1 = (int)MathF.Ceiling(MathF.Max(left.X, right.X));
             if (x1 > x0) {
                 spriteBatch.Draw(pixel, new Rectangle(x0, y, x1 - x0, 1), color);
             }
         }
     }
 
-    private static void DrawClippedLine(
-        SpriteBatch spriteBatch,
-        Texture2D pixel,
-        Vector2 a,
-        Vector2 b,
-        Rectangle dest,
-        Color color,
-        float thickness) {
-        if (!ClipToRect(ref a, ref b, dest)) {
-            return;
-        }
-
-        var d = b - a;
-        var len = d.Length();
-        if (len < 1f) {
-            return;
-        }
-
-        spriteBatch.Draw(
-            pixel, a, null, color, MathF.Atan2(d.Y, d.X), Vector2.Zero,
-            new Vector2(len, Math.Max(1f, thickness)), SpriteEffects.None, 0f);
-    }
-
-    private static bool ClipToRect(ref Vector2 a, ref Vector2 b, Rectangle r) {
-        var dx = b.X - a.X;
-        var dy = b.Y - a.Y;
-        var t0 = 0f;
-        var t1 = 1f;
-        if (!ClipT(-dx, a.X - r.X, ref t0, ref t1)
-            || !ClipT(dx, r.Right - a.X, ref t0, ref t1)
-            || !ClipT(-dy, a.Y - r.Y, ref t0, ref t1)
-            || !ClipT(dy, r.Bottom - a.Y, ref t0, ref t1)) {
-            return false;
-        }
-
-        if (t1 < 1f) {
-            b = a + new Vector2(dx, dy) * t1;
-        }
-
-        if (t0 > 0f) {
-            a += new Vector2(dx, dy) * t0;
-        }
-
-        return true;
-    }
-
-    private static bool ClipT(float p, float q, ref float t0, ref float t1) {
-        if (MathF.Abs(p) < 1e-5f) {
-            return q >= 0f;
-        }
-
-        var t = q / p;
-        if (p < 0f) {
-            if (t > t1) {
-                return false;
-            }
-
-            if (t > t0) {
-                t0 = t;
-            }
-        } else {
-            if (t < t0) {
-                return false;
-            }
-
-            if (t < t1) {
-                t1 = t;
-            }
-        }
-
-        return true;
+    private static void DrawDot(SpriteBatch spriteBatch, Texture2D pixel, Vector2 pos, int size, Color color) {
+        var s = Math.Max(1, size);
+        spriteBatch.Draw(pixel, new Rectangle((int)MathF.Round(pos.X) - s / 2, (int)MathF.Round(pos.Y) - s / 2, s, s), color);
     }
 }

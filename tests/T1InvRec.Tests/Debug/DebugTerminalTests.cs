@@ -21,7 +21,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "set_fog", "win", "speed", "set_game_speed", "set_day_night_cycle_speed", "freeze_time_at", "ai", "net", "save", "render", "activate_tile_grid", "show_debug_info", "audio", "hear_enemy_base", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy", "quicky_skirmish", "auto_skirmis", "spawn_infantry", "spawn_vehicle" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "set_fog", "win", "speed", "set_game_speed", "set_day_night_cycle_speed", "freeze_time_at", "ai", "net", "save", "render", "activate_tile_grid", "show_debug_info", "audio", "hear_enemy_base", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy", "quicky_skirmish", "auto_skirmis", "list_maps", "spawn_infantry", "spawn_vehicle" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -41,7 +41,8 @@ public sealed class DebugTerminalTests {
         Assert.Contains("quicky_skirmish", help, StringComparison.Ordinal);
         Assert.Contains("Starts a default local skirmish", help, StringComparison.Ordinal);
         Assert.Contains("auto_skirmis", help, StringComparison.Ordinal);
-        Assert.Contains("auto_skirmis [true|false] [0-7]", help, StringComparison.Ordinal);
+        Assert.Contains("auto_skirmis [true|false] [0-7] [cycle|<map>]", help, StringComparison.Ordinal);
+        Assert.Contains("list_maps", help, StringComparison.Ordinal);
         Assert.Contains("spawn_infantry <n>", help, StringComparison.Ordinal);
         Assert.Contains("spawn_vehicle <n>", help, StringComparison.Ordinal);
     }
@@ -182,6 +183,46 @@ public sealed class DebugTerminalTests {
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Error
             && line.Text.Contains("usage: auto_skirmis", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void AutoSkirmis_AcceptsDifficultyAlone() {
+        var session = CreateSession();
+        session.InsertText("auto_skirmis 3");
+        session.Submit();
+        Assert.False(session.Runtime.AutoSkirmish);
+        Assert.Equal(3, session.Runtime.AutoSkirmishDifficulty);
+        Assert.False(session.Runtime.QuickySkirmishRequested);
+    }
+
+    [Fact]
+    public void AutoSkirmis_CycleAndPinnedMap() {
+        var session = CreateSession();
+        session.InsertText("auto_skirmis cycle");
+        session.Submit();
+        Assert.True(session.Runtime.AutoSkirmishCycleMaps);
+        session.InsertText("auto_skirmis Sk_1v1_hilo");
+        session.Submit();
+        Assert.False(session.Runtime.AutoSkirmishCycleMaps);
+        Assert.Equal("Sk_1v1_hilo", session.Runtime.AutoSkirmishMapId);
+        session.InsertText("auto_skirmis true 4 cycle");
+        session.Submit();
+        Assert.True(session.Runtime.AutoSkirmish);
+        Assert.Equal(4, session.Runtime.AutoSkirmishDifficulty);
+        Assert.True(session.Runtime.AutoSkirmishCycleMaps);
+        Assert.True(session.Runtime.ConsumeQuickySkirmish());
+    }
+
+    [Fact]
+    public void ListMaps_PrintsNameSlotsAndSize() {
+        var session = CreateSession();
+        session.InsertText("list_maps");
+        session.Submit();
+        var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
+        Assert.Contains("list_maps:", text, StringComparison.Ordinal);
+        Assert.Contains("players", text, StringComparison.Ordinal);
+        Assert.Contains("Sk_1v1_hilo", text, StringComparison.Ordinal);
+        Assert.Contains("1v1 Hilo Bay", text, StringComparison.Ordinal);
     }
 
     [Fact]

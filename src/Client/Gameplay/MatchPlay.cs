@@ -12,6 +12,7 @@ using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
 using T1InvRec.Render;
 using T1InvRec.Render.Camera;
+using T1InvRec.Render.Selection;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
 using T1InvRec.UI.HUD;
@@ -262,6 +263,7 @@ public sealed partial class MatchPlay : IDisposable {
     public bool HearEnemyBaseControl { get; set; }
     public bool AutoSkirmish { get; set; }
     public int AutoSkirmishDifficulty { get; set; } = 2;
+    public string AutoSkirmishMapLabel { get; set; } = "";
     public float UiScale { get; set; } = 1f;
     public bool FogOfWar {
         get => _fog;
@@ -408,7 +410,8 @@ public sealed partial class MatchPlay : IDisposable {
             Sell = _input.SellMode,
             MatchAiDifficulty = matchAi,
             AutoSkirmish = AutoSkirmish,
-            AutoSkirmishDifficulty = AutoSkirmishDifficulty
+            AutoSkirmishDifficulty = AutoSkirmishDifficulty,
+            AutoSkirmishMapLabel = AutoSkirmishMapLabel
         };
     }
 
@@ -476,7 +479,10 @@ public sealed partial class MatchPlay : IDisposable {
                 return;
             }
 
-            _camera.Pan = IsometricCamera.WorldToScreen((int)(u * _loop.Sim.Map.Width * 1024), (int)(v * _loop.Sim.Map.Height * 1024));
+            var (tx, ty) = MinimapSpace.From(_hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height).TileAt(u, v);
+            _camera.LookAtTile(
+                Math.Clamp(tx, 0, Math.Max(0, _loop.Sim.Map.Width - 1)),
+                Math.Clamp(ty, 0, Math.Max(0, _loop.Sim.Map.Height - 1)));
             if (_device is not null) {
                 _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, Math.Max(64, _device.Viewport.Width), _device.Viewport.Height);
             }
@@ -667,7 +673,7 @@ public sealed partial class MatchPlay : IDisposable {
             }
 
             var pos = _camera.WorldToView(unit.X, unit.Y, worldVw, vh);
-            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, 44f);
+            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, 70f);
             return;
         }
     }
@@ -723,11 +729,11 @@ public sealed partial class MatchPlay : IDisposable {
             return;
         }
 
-        var cw = minimap.Width / (float)Math.Max(1, map.Width);
-        var ch = minimap.Height / (float)Math.Max(1, map.Height);
+        var space = MinimapSpace.From(minimap, map.Width, map.Height);
         foreach (var beacon in _input.Beacons) {
-            var x = minimap.X + (int)(beacon.TileX * cw) - 2;
-            var y = minimap.Y + (int)(beacon.TileY * ch) - 2;
+            var pos = space.ToMinimap(IsometricCamera.TileCenterScreen(beacon.TileX, beacon.TileY));
+            var x = (int)MathF.Round(pos.X) - 2;
+            var y = (int)MathF.Round(pos.Y) - 2;
             _batch.Draw(_pixel, new Rectangle(x, y, 5, 5), new Color(40, 220, 255));
         }
     }

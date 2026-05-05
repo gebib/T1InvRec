@@ -10,7 +10,7 @@ namespace T1InvRec.Render.Terrain;
 /*
  * File: src/Render/Terrain/TerrainRenderer.cs
  *
- * Draws diamond ground/water tiles and tree/ore overlays from MapDef + snapshot ore.
+ * Draws 2:1 dimetric ground/water tiles and tree/ore overlays from MapDef + snapshot ore.
  */
 
 /// <summary>Isometric terrain tile rendering. One tile per ground type so fields do not checkerboard.</summary>

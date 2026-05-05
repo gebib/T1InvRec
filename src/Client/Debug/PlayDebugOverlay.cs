@@ -160,7 +160,7 @@ public sealed class PlayDebugOverlay {
             ? AiDifficultyCatalog.DebugLabel(info.MatchAiDifficulty)
             : "none";
         Add($"AI    match {matchAi}", Player);
-        Add($"AUTO  skirmis {(info.AutoSkirmish ? "on" : "off")}  {AiDifficultyCatalog.DebugLabel(info.AutoSkirmishDifficulty)}", Player);
+        Add($"AUTO  skirmis {(info.AutoSkirmish ? "on" : "off")}  {AiDifficultyCatalog.DebugLabel(info.AutoSkirmishDifficulty)}  {info.AutoSkirmishMapLabel}", Player);
     }
 
     private void Add(string text, Color color) {
@@ -238,4 +238,5 @@ public sealed class MatchDebugInfo {
     public int MatchAiDifficulty { get; init; } = -1;
     public bool AutoSkirmish { get; init; }
     public int AutoSkirmishDifficulty { get; init; } = 2;
+    public string AutoSkirmishMapLabel { get; init; } = "";
 }

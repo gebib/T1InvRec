@@ -91,11 +91,7 @@ public sealed class SpriteBatchRenderer {
                 DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, new Color(0, 0, 0, 90), flip);
                 DrawSprite(spriteBatch, tex, pos, camera.ViewScale, color, flip);
                 if (ShowHealthBar(unit.PlayerId, unit.Id.Value, friendlyPlayers, selected, hoveredId)) {
-                    DrawBar(spriteBatch, pixel, pos, camera.ViewScale, unit.Hp / (float)Math.Max(1, unit.MaxHp), tex.Width);
-                }
-
-                if (friendlyPlayers.Contains(unit.PlayerId) && selected.Contains(unit.Id.Value)) {
-                    DrawSelection(spriteBatch, pixel, pos, camera.ViewScale, tex.Width);
+                    DrawBar(spriteBatch, pixel, pos, camera.ViewScale, unit.Hp / (float)Math.Max(1, unit.MaxHp), tex.Width, tex.Height, overHead: true);
                 }
             }));
         }
@@ -124,12 +120,15 @@ public sealed class SpriteBatchRenderer {
         spriteBatch.Draw(tex, pos, null, color, 0f, origin, zoom, flip, 0f);
     }
 
-    private static void DrawBar(SpriteBatch spriteBatch, Texture2D pixel, Vector2 pos, float zoom, float pct, int spriteW) {
-        var w = Math.Max(16, spriteW * zoom * 0.6f);
+    private static void DrawBar(SpriteBatch spriteBatch, Texture2D pixel, Vector2 pos, float zoom, float pct, int spriteW, int spriteH = 0, bool overHead = false) {
+        var w = Math.Max(12, spriteW * zoom * (overHead ? 0.45f : 0.6f));
+        var thickness = overHead ? 3 : 4;
         var x = (int)MathF.Round(pos.X - w / 2f);
-        var y = (int)MathF.Round(pos.Y - 28 * zoom);
-        spriteBatch.Draw(pixel, new Rectangle(x, y, (int)MathF.Round(w), 4), Color.Black);
-        spriteBatch.Draw(pixel, new Rectangle(x, y, (int)MathF.Round(w * Math.Clamp(pct, 0, 1)), 4),
+        var y = overHead
+            ? (int)MathF.Round(pos.Y - (Math.Max(spriteH, 16) - 2f) * zoom)
+            : (int)MathF.Round(pos.Y - 28 * zoom);
+        spriteBatch.Draw(pixel, new Rectangle(x, y, (int)MathF.Round(w), thickness), Color.Black);
+        spriteBatch.Draw(pixel, new Rectangle(x, y, (int)MathF.Round(w * Math.Clamp(pct, 0, 1)), thickness),
             pct > 0.5f ? Color.LimeGreen : pct > 0.25f ? Color.Gold : Color.OrangeRed);
     }
 

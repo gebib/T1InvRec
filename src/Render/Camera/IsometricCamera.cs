@@ -5,11 +5,12 @@ namespace T1InvRec.Render.Camera;
 /*
  * File: src/Render/Camera/IsometricCamera.cs
  *
- * Diamond isometric projection (2:1, FA2/RA2 style). An N×N tile map projects to a
- * parallelogram/rhombus on screen; FitMap frames that whole silhouette in the viewport.
+ * 2:1 dimetric projection of a square tile grid (top-down cells side by side).
+ * +X is down-right, +Y is down-left. A W×H map is a diamond on screen; 128×128
+ * is a square plot of land, not a staggered rectangle.
  */
 
-/// <summary>Fixed-angle 2.5D isometric camera.</summary>
+/// <summary>Fixed-angle 2.5D dimetric camera (square tiles, 2:1 screen diamonds).</summary>
 public sealed class IsometricCamera {
     public const int TileWidth = 128;
     public const int TileHeight = 64;
@@ -24,42 +25,85 @@ public sealed class IsometricCamera {
     /// <summary>User zoom × resolution scale. Use for projection and sprite size.</summary>
     public float ViewScale => Zoom * Math.Max(0.01f, ResolutionScale);
 
+    /// <summary>Screen position of a tile's diamond center (before pan/zoom).</summary>
+    public static Vector2 TileCenterScreen(int tileX, int tileY) {
+        return TileSpaceToScreen(tileX + 0.5f, tileY + 0.5f);
+    }
+
     public static Vector2 WorldToScreen(int worldX, int worldY) {
-        var tx = worldX / (float)WorldPerTile;
-        var ty = worldY / (float)WorldPerTile;
+        return TileSpaceToScreen(worldX / (float)WorldPerTile, worldY / (float)WorldPerTile);
+    }
+
+    /// <summary>Linear 2:1 dimetric map of square tile space onto the screen.</summary>
+    public static Vector2 TileSpaceToScreen(float tx, float ty) {
+        var cx = tx - 0.5f;
+        var cy = ty - 0.5f;
         return new Vector2(
-            (tx - ty) * (TileWidth / 2f),
-            (tx + ty) * (TileHeight / 2f));
+            (cx - cy) * (TileWidth / 2f),
+            (cx + cy + 1f) * (TileHeight / 2f));
+    }
+
+    /// <summary>Axis-aligned screen bounds of every tile diamond (for fit/minimap letterbox).</summary>
+    public static (Vector2 Min, Vector2 Max) MapScreenBounds(int mapWidth, int mapHeight) {
+        var w = Math.Max(0, mapWidth);
+        var h = Math.Max(0, mapHeight);
+        if (w == 0 || h == 0) {
+            return (Vector2.Zero, Vector2.Zero);
+        }
+
+        var hw = TileWidth / 2f;
+        var hh = TileHeight / 2f;
+        return (new Vector2(-h * hw, 0f), new Vector2(w * hw, (w + h) * hh));
     }
 
     /// <summary>
-    /// Four corners of the map parallelogram in screen space (outer tile corners).
-    /// Order: north, east, south, west of the iso silhouette.
+    /// Outer vertices of the map diamond (red edge): north, east, south, west.
     /// </summary>
-    public static Vector2[] MapParallelogramCorners(int mapWidth, int mapHeight) {
-        // Outer corners of the filled W×H tile rectangle (no missing bevel).
+    public static Vector2[] MapLandDiamond(int mapWidth, int mapHeight) {
+        var w = Math.Max(1, mapWidth);
+        var h = Math.Max(1, mapHeight);
+        var hw = TileWidth / 2f;
+        var hh = TileHeight / 2f;
         return [
-            WorldToScreen(0, 0),
-            WorldToScreen(mapWidth * WorldPerTile, 0),
-            WorldToScreen(mapWidth * WorldPerTile, mapHeight * WorldPerTile),
-            WorldToScreen(0, mapHeight * WorldPerTile)
+            TileCenterScreen(0, 0) + new Vector2(0f, -hh),
+            TileCenterScreen(w - 1, 0) + new Vector2(hw, 0f),
+            TileCenterScreen(w - 1, h - 1) + new Vector2(0f, hh),
+            TileCenterScreen(0, h - 1) + new Vector2(-hw, 0f)
         ];
     }
 
-    /// <summary>Axis-aligned bounds of the iso parallelogram (for FitMap / letterbox math).</summary>
-    public static (Vector2 Min, Vector2 Max) MapScreenBounds(int mapWidth, int mapHeight) {
-        var corners = MapParallelogramCorners(mapWidth, mapHeight);
-        var min = corners[0];
-        var max = corners[0];
-        foreach (var c in corners) {
-            min = Vector2.Min(min, c);
-            max = Vector2.Max(max, c);
+    /// <summary>
+    /// Diamond through the centers of the playable corner tiles (blue inner edge).
+    /// </summary>
+    public static Vector2[] PlayableLandDiamond(int x, int y, int width, int height) {
+        var x0 = x;
+        var y0 = y;
+        var x1 = x + Math.Max(1, width) - 1;
+        var y1 = y + Math.Max(1, height) - 1;
+        return [
+            TileCenterScreen(x0, y0),
+            TileCenterScreen(x1, y0),
+            TileCenterScreen(x1, y1),
+            TileCenterScreen(x0, y1)
+        ];
+    }
+
+    /// <summary>
+    /// Axis-aligned rectangle through the centers of the outermost playable tiles.
+    /// </summary>
+    public static (Vector2 Min, Vector2 Max) PlayableScreenBounds(int x, int y, int width, int height) {
+        var pts = PlayableLandDiamond(x, y, width, height);
+        var min = pts[0];
+        var max = pts[0];
+        for (var i = 1; i < pts.Length; i++) {
+            min = Vector2.Min(min, pts[i]);
+            max = Vector2.Max(max, pts[i]);
         }
 
         return (min, max);
     }
 
-    /// <summary>Zoom/pan so the full map parallelogram fits in the viewport.</summary>
+    /// <summary>Zoom/pan so the full map diamond fits in the viewport.</summary>
     public void FitMap(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight, float padding = 0.92f) {
         var (min, max) = MapScreenBounds(mapWidth, mapHeight);
         var size = max - min;
@@ -80,11 +124,30 @@ public sealed class IsometricCamera {
         return (screen - Pan) * ViewScale + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
     }
 
+    /// <summary>Undo pan/zoom: a pixel in the game window → map screen space (same space as MapScreenBounds).</summary>
+    public Vector2 ViewToMapScreen(float vx, float vy, int viewportWidth, int viewportHeight) {
+        return (new Vector2(vx, vy) - new Vector2(viewportWidth / 2f, viewportHeight / 2f)) / ViewScale + Pan;
+    }
+
+    /// <summary>
+    /// Visible game window as an axis-aligned rect in map screen space.
+    /// Aspect matches the monitor frame and does not squash while panning.
+    /// </summary>
+    public (Vector2 Min, Vector2 Max) VisibleMapScreenRect(
+        int viewX,
+        int viewY,
+        int viewW,
+        int viewH,
+        int viewportWidth,
+        int viewportHeight) {
+        var a = ViewToMapScreen(viewX, viewY, viewportWidth, viewportHeight);
+        var b = ViewToMapScreen(viewX + Math.Max(1, viewW), viewY + Math.Max(1, viewH), viewportWidth, viewportHeight);
+        return (Vector2.Min(a, b), Vector2.Max(a, b));
+    }
+
     public Vector2 ScreenToTileF(float sx, float sy, int viewportWidth, int viewportHeight) {
         var local = (new Vector2(sx, sy) - new Vector2(viewportWidth / 2f, viewportHeight / 2f)) / ViewScale + Pan;
-        var tx = local.X / (TileWidth / 2f);
-        var ty = local.Y / (TileHeight / 2f);
-        return new Vector2((ty + tx) / 2f, (ty - tx) / 2f);
+        return ScreenPointToTileF(local.X, local.Y);
     }
 
     public (int tileX, int tileY) ScreenToTile(int sx, int sy, int viewportWidth, int viewportHeight) {
@@ -93,8 +156,8 @@ public sealed class IsometricCamera {
     }
 
     /// <summary>
-    /// Tile-space parallelogram of the game window (top-left, top-right, bottom-right, bottom-left).
-    /// Iso is orthographic, so opposite sides stay equal — not a perspective trapezoid.
+    /// Tile-space quad of the game window (top-left, top-right, bottom-right, bottom-left).
+    /// A screen rectangle is a rhombus in square tile space.
     /// </summary>
     public Vector2[] VisibleTileQuad(
         int viewX,
@@ -124,6 +187,17 @@ public sealed class IsometricCamera {
         int viewH,
         int viewportWidth,
         int viewportHeight) {
+        var (minX, minY, maxX, maxY) = VisibleTileRange(viewX, viewY, viewW, viewH, viewportWidth, viewportHeight);
+        return ((int)MathF.Floor(minX), (int)MathF.Floor(minY), (int)MathF.Ceiling(maxX), (int)MathF.Ceiling(maxY));
+    }
+
+    public (float MinX, float MinY, float MaxX, float MaxY) VisibleTileRange(
+        int viewX,
+        int viewY,
+        int viewW,
+        int viewH,
+        int viewportWidth,
+        int viewportHeight) {
         var quad = VisibleTileQuad(viewX, viewY, viewW, viewH, viewportWidth, viewportHeight);
         var minX = quad[0].X;
         var minY = quad[0].Y;
@@ -136,36 +210,21 @@ public sealed class IsometricCamera {
             maxY = MathF.Max(maxY, quad[i].Y);
         }
 
-        return ((int)MathF.Floor(minX), (int)MathF.Floor(minY), (int)MathF.Floor(maxX), (int)MathF.Floor(maxY));
+        return (minX, minY, maxX, maxY);
     }
 
-    /// <summary>Map parallelogram corners transformed into viewport pixels.</summary>
-    public Vector2[] MapParallelogramView(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight) {
-        var corners = MapParallelogramCorners(mapWidth, mapHeight);
-        var view = new Vector2[4];
-        for (var i = 0; i < 4; i++) {
-            view[i] = ScreenToView(corners[i], viewportWidth, viewportHeight);
-        }
-
-        return view;
+    public Vector2[] MapOuterRectView(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight) {
+        return PolyView(MapLandDiamond(mapWidth, mapHeight), viewportWidth, viewportHeight);
     }
 
-    /// <summary>Inset parallelogram toward center (playable indicator).</summary>
-    public Vector2[] MapPlayableParallelogramView(
-        int mapWidth,
-        int mapHeight,
+    public Vector2[] MapPlayableRectView(
+        int playableX,
+        int playableY,
+        int playableW,
+        int playableH,
         int viewportWidth,
-        int viewportHeight,
-        float insetFraction = 0.04f) {
-        var outer = MapParallelogramView(mapWidth, mapHeight, viewportWidth, viewportHeight);
-        var center = (outer[0] + outer[1] + outer[2] + outer[3]) * 0.25f;
-        var inset = Math.Clamp(insetFraction, 0.01f, 0.2f);
-        var inner = new Vector2[4];
-        for (var i = 0; i < 4; i++) {
-            inner[i] = Vector2.Lerp(outer[i], center, inset);
-        }
-
-        return inner;
+        int viewportHeight) {
+        return PolyView(PlayableLandDiamond(playableX, playableY, playableW, playableH), viewportWidth, viewportHeight);
     }
 
     public void PanBy(Vector2 deltaScreen) {
@@ -174,7 +233,7 @@ public sealed class IsometricCamera {
 
     /// <summary>Center the view on a tile. Does not change zoom.</summary>
     public void LookAtTile(int tileX, int tileY) {
-        Pan = WorldToScreen(tileX * WorldPerTile + WorldPerTile / 2, tileY * WorldPerTile + WorldPerTile / 2);
+        Pan = TileCenterScreen(tileX, tileY);
     }
 
     /// <summary>Keeps the view center on a map tile so the camera cannot leave the map.</summary>
@@ -191,5 +250,24 @@ public sealed class IsometricCamera {
         }
 
         LookAtTile(cx, cy);
+    }
+
+    private Vector2[] PolyView(Vector2[] pts, int viewportWidth, int viewportHeight) {
+        var view = new Vector2[pts.Length];
+        for (var i = 0; i < pts.Length; i++) {
+            view[i] = ScreenToView(pts[i], viewportWidth, viewportHeight);
+        }
+
+        return view;
+    }
+
+    public static Vector2 ScreenPointToTileF(float sx, float sy) {
+        var hw = TileWidth / 2f;
+        var hh = TileHeight / 2f;
+        var u = sx / hw;
+        var v = sy / hh - 1f;
+        var cx = (u + v) * 0.5f;
+        var cy = (v - u) * 0.5f;
+        return new Vector2(cx + 0.5f, cy + 0.5f);
     }
 }

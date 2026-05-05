@@ -66,4 +66,23 @@ public static class DebugLineParser {
 
         return null;
     }
+
+    /// <summary>On/off without 0/1, so a lone <c>0</c> can mean difficulty.</summary>
+    public static bool? ParseOnOff(string? value) {
+        if (string.IsNullOrWhiteSpace(value)) {
+            return null;
+        }
+
+        if (value.Equals("on", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("true", StringComparison.OrdinalIgnoreCase)) {
+            return true;
+        }
+
+        if (value.Equals("off", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("false", StringComparison.OrdinalIgnoreCase)) {
+            return false;
+        }
+
+        return null;
+    }
 }

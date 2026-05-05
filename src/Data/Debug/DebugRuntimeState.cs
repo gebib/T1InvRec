@@ -1,3 +1,5 @@
+using T1InvRec.Data.Menus;
+
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
@@ -31,6 +33,14 @@ public sealed class DebugRuntimeState {
     public bool AutoSkirmish { get; set; }
     /// <summary>AI opponent level for auto/quicky skirmish: 0 Cannon Fodder … 7 Extinction Event.</summary>
     public int AutoSkirmishDifficulty { get; set; } = 2;
+    /// <summary>When true (default), each launch uses the next map in alphabetical order.</summary>
+    public bool AutoSkirmishCycleMaps { get; set; } = true;
+    /// <summary>Pinned map id when not cycling.</summary>
+    public string AutoSkirmishMapId { get; set; } = "";
+    /// <summary>Index into the alphabetical map list for the next cycle launch.</summary>
+    public int AutoSkirmishCycleIndex { get; set; }
+    /// <summary>Optional live map list (pack + catalog). Falls back to the skirmish catalog.</summary>
+    public Func<IReadOnlyList<ListedMapInfo>>? ListMaps { get; set; }
     public Action<bool>? PersistUnlockCampaigns { get; set; }
     public Action<bool>? PersistUnlockSpeedrun { get; set; }
     public Action<string>? CompleteMission { get; set; }

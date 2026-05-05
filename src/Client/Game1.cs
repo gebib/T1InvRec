@@ -255,6 +255,8 @@ public class Game1 : Game {
             _match.HearEnemyBaseControl = _terminal.Session.Runtime.HearEnemyBaseControl;
             _match.AutoSkirmish = _terminal.Session.Runtime.AutoSkirmish;
             _match.AutoSkirmishDifficulty = _terminal.Session.Runtime.AutoSkirmishDifficulty;
+            _match.AutoSkirmishMapLabel = AutoSkirmishMaps.Status(
+                _terminal.Session.Runtime, AutoSkirmishMaps.ForRuntime(_terminal.Session.Runtime));
             _match.UiScale = DisplayResolutions.UiScale(_prefs.Prefs.Resolution);
             if (_input.Stack.TerminalOpen) {
                 _match.ApplyClock(_match.FrozenHour, 0f, _match.DayNightSpeed);
@@ -504,12 +506,19 @@ public class Game1 : Game {
     private void StartQuickySkirmish() {
         _ui.ExitPause();
         var setup = MatchSetup.DefaultSkirmish();
-        var difficulty = AiDifficultyCatalog.FromLevel(_terminal.Session.Runtime.AutoSkirmishDifficulty);
+        var runtime = _terminal.Session.Runtime;
+        var maps = AutoSkirmishMaps.ForRuntime(runtime);
+        var chosen = AutoSkirmishMaps.TakeForLaunch(runtime, maps);
+        setup.MapId = chosen.Id;
+        setup.ResizeSlots(Math.Max(2, chosen.PlayerSlots));
+        MatchSlotRules.Repair(setup);
+        var difficulty = AiDifficultyCatalog.FromLevel(runtime.AutoSkirmishDifficulty);
         if (setup.Slots.Count > 1) {
             setup.Slots[1].Kind = MatchSlotKind.Ai;
             setup.Slots[1].Difficulty = difficulty;
         }
 
+        runtime.PersistSession?.Invoke();
         if (_ui.Host is { } host) {
             host.Launch(setup);
             return;
@@ -597,7 +606,8 @@ public class Game1 : Game {
                     _ui.Host.Prefs.ShowDebugInfo = on;
                 }
             },
-            SpawnSidebarUnits = (tab, count) => DebugMatchHooks.SpawnSidebar(_match, tab, count)
+            SpawnSidebarUnits = (tab, count) => DebugMatchHooks.SpawnSidebar(_match, tab, count),
+            ListMaps = () => AutoSkirmishMaps.All(_pack)
         };
 
         if (_debugPrefs.CreatedNew) {

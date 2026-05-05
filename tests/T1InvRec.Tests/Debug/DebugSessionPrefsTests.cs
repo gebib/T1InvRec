@@ -16,6 +16,9 @@ public sealed class DebugSessionPrefsTests {
             AutoSkirmish = true
         };
         source.AutoSkirmishDifficulty = 7;
+        source.AutoSkirmishCycleMaps = false;
+        source.AutoSkirmishMapId = "Sk_1v1_hilo";
+        source.AutoSkirmishCycleIndex = 3;
         source.Style.TransparencyPercent = 40;
         source.Style.Background = new DebugRgb(1, 2, 3);
         source.Style.WindowWidth = 800;
@@ -34,6 +37,9 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(18, dest.FrozenHour);
         Assert.True(dest.AutoSkirmish);
         Assert.Equal(7, dest.AutoSkirmishDifficulty);
+        Assert.False(dest.AutoSkirmishCycleMaps);
+        Assert.Equal("Sk_1v1_hilo", dest.AutoSkirmishMapId);
+        Assert.Equal(3, dest.AutoSkirmishCycleIndex);
         Assert.Equal(40, dest.Style.TransparencyPercent);
         Assert.Equal(new DebugRgb(1, 2, 3), dest.Style.Background);
         Assert.Equal(800, dest.Style.WindowWidth);

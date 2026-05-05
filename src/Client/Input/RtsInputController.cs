@@ -5,6 +5,7 @@ using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Render.Camera;
+using T1InvRec.Render.Selection;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
 using T1InvRec.Sim.Snapshots;
@@ -114,7 +115,7 @@ public sealed class RtsInputController {
         if (overMinimap) {
             var u = (mouse.X - minimap.X) / (float)minimap.Width;
             var v = (mouse.Y - minimap.Y) / (float)minimap.Height;
-            (tx, ty) = MinimapPick.TileAt(u, v, mapWidth, mapHeight);
+            (tx, ty) = MinimapSpace.From(minimap, mapWidth, mapHeight).TileAt(u, v);
         } else {
             (tx, ty) = camera.ScreenToTile(mouse.X, mouse.Y, worldVw, viewportHeight);
         }
