@@ -5,7 +5,9 @@ namespace T1InvRec.Sim.Pathfinding;
 /*
  * File: src/Sim/Pathfinding/PathGrid.cs
  *
- * Walkability grid from MapDef. Water, trees, and tiles outside the playable rect are blocked.
+ * Walkability grid from MapDef. Water, trees, and tiles outside the playable
+ * world bounds are blocked. Cells currently match visual tiles (8 m); nav will
+ * subdivide to WorldMetrics.NavCellMeters without moving unit positions.
  */
 
 /// <summary>Navigation grid derived from map tiles and buildings.</summary>

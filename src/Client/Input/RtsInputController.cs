@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Input;
 using T1InvRec.Client.Core;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.World;
 using T1InvRec.Data.Loading;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
@@ -242,7 +243,7 @@ public sealed class RtsInputController {
 
         if (_followId is { } follow && snapshot.Units.Any(u => u.Id.Value == follow)) {
             var unit = snapshot.Units.First(u => u.Id.Value == follow);
-            camera.LookAtTile(unit.X / 1024, unit.Y / 1024);
+            camera.LookAtTile(WorldCoords.FixedToTile(unit.X), WorldCoords.FixedToTile(unit.Y));
         }
 
         _ = sim;
@@ -922,7 +923,7 @@ public sealed class RtsInputController {
                 continue;
             }
 
-            if (unit.X / 1024 == tx && unit.Y / 1024 == ty) {
+            if (WorldCoords.FixedToTile(unit.X) == tx && WorldCoords.FixedToTile(unit.Y) == ty) {
                 return unit.Id.Value;
             }
         }

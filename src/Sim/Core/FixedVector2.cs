@@ -1,15 +1,18 @@
+using T1InvRec.Data.World;
+
 namespace T1InvRec.Sim.Core;
 
 /*
  * File: src/Sim/Core/FixedVector2.cs
  *
- * Integer world-space 2D vector. 1024 units = 1 map tile (deterministic, no floats).
- * - FromTile places at tile center. TileX/TileY convert back.
+ * Integer world-space 2D vector. Authoritative unit is the meter; stored as
+ * WorldMetrics.UnitsPerMeter subunits so lockstep never uses IEEE floats.
+ * 1024 subunits = 1 visual tile = 8 m. FromTile places at tile center.
  */
 
-/// <summary>Deterministic world-space 2D vector (1024 units per tile).</summary>
+/// <summary>Deterministic world-space 2D vector (fixed-point meters).</summary>
 public readonly struct FixedVector2 : IEquatable<FixedVector2> {
-    public const int UnitsPerTile = 1024;
+    public const int UnitsPerTile = WorldMetrics.UnitsPerTile;
 
     public FixedVector2(int x, int y) {
         X = x;
@@ -20,13 +23,14 @@ public readonly struct FixedVector2 : IEquatable<FixedVector2> {
     public int Y { get; }
 
     public static FixedVector2 FromTile(int tileX, int tileY) {
-        return new FixedVector2(
-            tileX * UnitsPerTile + UnitsPerTile / 2,
-            tileY * UnitsPerTile + UnitsPerTile / 2);
+        return new FixedVector2(WorldCoords.TileCenterFixed(tileX), WorldCoords.TileCenterFixed(tileY));
     }
 
-    public int TileX => X >= 0 ? X / UnitsPerTile : (X - UnitsPerTile + 1) / UnitsPerTile;
-    public int TileY => Y >= 0 ? Y / UnitsPerTile : (Y - UnitsPerTile + 1) / UnitsPerTile;
+    public int TileX => WorldCoords.FixedToTile(X);
+    public int TileY => WorldCoords.FixedToTile(Y);
+
+    public int MetersX => WorldCoords.FixedToMeters(X);
+    public int MetersY => WorldCoords.FixedToMeters(Y);
 
     public long LengthSquared => (long)X * X + (long)Y * Y;
 

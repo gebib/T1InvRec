@@ -4,6 +4,7 @@ using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Shaders;
+using T1InvRec.Data.World;
 using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render.Sprites;
@@ -67,8 +68,8 @@ public sealed class SpriteBatchRenderer {
         }
 
         foreach (var unit in snapshot.Units) {
-            var ux = unit.X / 1024;
-            var uy = unit.Y / 1024;
+            var ux = WorldCoords.FixedToTile(unit.X);
+            var uy = WorldCoords.FixedToTile(unit.Y);
             if (fogEnabled && unit.PlayerId != localPlayer
                 && !snapshot.IsFogVisible(localPlayer, ux, uy, snapshot.MapWidth)) {
                 continue;

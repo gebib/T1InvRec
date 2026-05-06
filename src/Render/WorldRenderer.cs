@@ -8,6 +8,7 @@ using T1InvRec.Render.FogOfWar;
 using T1InvRec.Render.Shaders;
 using T1InvRec.Render.Sprites;
 using T1InvRec.Render.Terrain;
+using T1InvRec.Data.World;
 using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render;
@@ -15,7 +16,8 @@ namespace T1InvRec.Render;
 /*
  * File: src/Render/WorldRenderer.cs
  *
- * Orchestrates terrain + entity draw. Map boundary = dimetric diamonds (red outer, blue playable).
+ * Orchestrates terrain + entity draw. Map boundary = projected world-meter AABBs
+ * (red outer authored world, blue playable world).
  */
 
 /// <summary>World draw entry used by Game1 during skirmish.</summary>
@@ -65,12 +67,9 @@ public sealed class WorldRenderer {
         IsometricCamera camera,
         int vw,
         int vh) {
-        var outer = camera.MapOuterRectView(map.Width, map.Height, vw, vh);
-        var px = map.HasPlayableRect ? map.PlayableX : 0;
-        var py = map.HasPlayableRect ? map.PlayableY : 0;
-        var pw = map.HasPlayableRect ? map.PlayableW : map.Width;
-        var ph = map.HasPlayableRect ? map.PlayableH : map.Height;
-        var inner = camera.MapPlayableRectView(px, py, pw, ph, vw, vh);
+        var layout = MapWorldLayout.From(map);
+        var outer = camera.WorldBoundsView(layout.Outer, vw, vh);
+        var inner = camera.WorldBoundsView(layout.Playable, vw, vh);
         var red = new Color(220, 36, 36);
         var blue = new Color(40, 120, 255);
         DrawClosedPoly(spriteBatch, pixel, outer, red, thickness: 3f);

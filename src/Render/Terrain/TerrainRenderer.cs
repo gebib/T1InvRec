@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Shaders;
+using T1InvRec.Data.World;
 using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render.Terrain;
@@ -51,7 +52,7 @@ public sealed class TerrainRenderer {
             for (var x = minX; x < maxX; x += step) {
                 var visible = !fogEnabled || snapshot.IsFogVisible(localPlayer, x, y, map.Width);
                 var tile = map.TileAt(x, y);
-                var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
+                var pos = camera.WorldToView(WorldCoords.TileCenterFixed(x), WorldCoords.TileCenterFixed(y), vw, vh);
                 var tint = visible ? DayNightCycle.Albedo(ambient) : Color.Black;
                 var tex = tile switch {
                     'W' => water,
@@ -106,7 +107,7 @@ public sealed class TerrainRenderer {
                         continue;
                     }
 
-                    var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
+                    var pos = camera.WorldToView(WorldCoords.TileCenterFixed(x), WorldCoords.TileCenterFixed(y), vw, vh);
                     DrawSprite(spriteBatch, tree, pos + shadowOffset, camera.ViewScale, new Color(0, 0, 0, 90));
                     DrawSprite(spriteBatch, tree, pos, camera.ViewScale, DayNightCycle.Albedo(ambient));
                 }
@@ -118,7 +119,7 @@ public sealed class TerrainRenderer {
                 continue;
             }
 
-            var pos = camera.WorldToView(node.TileX * 1024 + 512, node.TileY * 1024 + 512, vw, vh);
+            var pos = camera.WorldToView(WorldCoords.TileCenterFixed(node.TileX), WorldCoords.TileCenterFixed(node.TileY), vw, vh);
             var nodeTex = node.Kind switch {
                 "oil" when oil is not null => oil,
                 "water" when waterNode is not null => waterNode,
@@ -146,7 +147,7 @@ public sealed class TerrainRenderer {
         var hh = IsometricCamera.TileHeight * camera.ViewScale * 0.5f;
         for (var y = minY; y < maxY; y++) {
             for (var x = minX; x < maxX; x++) {
-                var pos = camera.WorldToView(x * 1024 + 512, y * 1024 + 512, vw, vh);
+                var pos = camera.WorldToView(WorldCoords.TileCenterFixed(x), WorldCoords.TileCenterFixed(y), vw, vh);
                 var n = pos + new Vector2(0, -hh);
                 var e = pos + new Vector2(hw, 0);
                 var s = pos + new Vector2(0, hh);

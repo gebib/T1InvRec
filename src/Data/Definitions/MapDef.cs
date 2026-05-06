@@ -16,6 +16,7 @@ public sealed class MapDef {
     /// <summary>North–south tile count of the square top-down grid (not screen pixels).</summary>
     public int Height { get; set; }
     /// <summary>Playable rectangle in tiles. Width/height 0 means the whole map is playable.</summary>
+    /// <remarks>World-meter AABBs are <see cref="T1InvRec.Data.World.MapWorldLayout"/>.</remarks>
     public int PlayableX { get; set; }
     public int PlayableY { get; set; }
     public int PlayableW { get; set; }

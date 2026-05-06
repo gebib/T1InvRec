@@ -10,6 +10,7 @@ using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.World;
 using T1InvRec.Render;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
@@ -166,7 +167,7 @@ public sealed partial class MatchPlay : IDisposable {
                 var screen = _camera.WorldToView(x, y, worldVw, vh);
                 _audio.PlayWorld(kind, x, y, screen, worldVw, vh, _camera.ViewScale);
                 if (kind is "shot" or "explode" or "place") {
-                    _input.NoteAction(T1InvRec.Sim.Core.FixedVector2.FromTile(x / 1024, y / 1024));
+                    _input.NoteAction(FixedVector2.FromTile(WorldCoords.FixedToTile(x), WorldCoords.FixedToTile(y)));
                 }
             });
             _commands.Bind(_loop.Session);
@@ -210,7 +211,7 @@ public sealed partial class MatchPlay : IDisposable {
             }
 
             var look = _camera.ScreenToTile(worldVw / 2, vh / 2, worldVw, vh);
-            _audio.UpdateListener(look.tileX * 1024, look.tileY * 1024, _camera.ViewScale);
+            _audio.UpdateListener(WorldCoords.TileToFixed(look.tileX), WorldCoords.TileToFixed(look.tileY), _camera.ViewScale);
         } else {
             _cursor.Kind = RtsCursorKind.Default;
         }
@@ -665,8 +666,8 @@ public sealed partial class MatchPlay : IDisposable {
             }
 
             var friendly = friends.Contains(unit.PlayerId);
-            var ux = unit.X / 1024;
-            var uy = unit.Y / 1024;
+            var ux = WorldCoords.FixedToTile(unit.X);
+            var uy = WorldCoords.FixedToTile(unit.Y);
             var visible = !_fog || friendly || snapshot.IsFogVisible(_localPlayer, ux, uy, snapshot.MapWidth);
             if (!visible) {
                 return;
@@ -781,7 +782,7 @@ public sealed partial class MatchPlay : IDisposable {
             return;
         }
 
-        var pos = _camera.WorldToView(tileX * 1024 + 512, tileY * 1024 + 512, worldVw, vh);
+        var pos = _camera.WorldToView(WorldCoords.TileCenterFixed(tileX), WorldCoords.TileCenterFixed(tileY), worldVw, vh);
         var hw = IsometricCamera.TileWidth * _camera.ViewScale * 0.5f;
         var hh = IsometricCamera.TileHeight * _camera.ViewScale * 0.5f;
         var n = pos + new Vector2(0, -hh);

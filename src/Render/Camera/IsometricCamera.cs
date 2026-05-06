@@ -1,20 +1,21 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.World;
 
 namespace T1InvRec.Render.Camera;
 
 /*
  * File: src/Render/Camera/IsometricCamera.cs
  *
- * 2:1 dimetric projection of a square tile grid (top-down cells side by side).
- * +X is down-right, +Y is down-left. A W×H map is a diamond on screen; 128×128
- * is a square plot of land, not a staggered rectangle.
+ * 2:1 dimetric projection of a Cartesian world. Simulation lives in meters
+ * (fixed-point); this camera only converts world → screen and screen → world.
+ * +X is down-right, +Y is down-left. A square plot is a diamond on screen.
  */
 
-/// <summary>Fixed-angle 2.5D dimetric camera (square tiles, 2:1 screen diamonds).</summary>
+/// <summary>Fixed-angle 2.5D dimetric camera (square world, 2:1 screen diamonds).</summary>
 public sealed class IsometricCamera {
     public const int TileWidth = 128;
     public const int TileHeight = 64;
-    public const int WorldPerTile = 1024;
+    public const int WorldPerTile = WorldMetrics.UnitsPerTile;
 
     public Vector2 Pan { get; set; }
     public float Zoom { get; set; } = 1f;
@@ -32,6 +33,32 @@ public sealed class IsometricCamera {
 
     public static Vector2 WorldToScreen(int worldX, int worldY) {
         return TileSpaceToScreen(worldX / (float)WorldPerTile, worldY / (float)WorldPerTile);
+    }
+
+    /// <summary>Window pixel → continuous tile space, then to fixed-point world (not a simulation step).</summary>
+    public (int WorldX, int WorldY) ScreenToWorld(
+        float sx,
+        float sy,
+        int viewportWidth,
+        int viewportHeight) {
+        var tile = ScreenToTileF(sx, sy, viewportWidth, viewportHeight);
+        return (
+            (int)MathF.Round(tile.X * WorldPerTile),
+            (int)MathF.Round(tile.Y * WorldPerTile));
+    }
+
+    /// <summary>Projects a Cartesian world AABB (meters) to a view-space diamond.</summary>
+    public Vector2[] WorldBoundsView(WorldBounds bounds, int viewportWidth, int viewportHeight) {
+        var x0 = WorldCoords.MetersToFixed(bounds.MinX);
+        var y0 = WorldCoords.MetersToFixed(bounds.MinY);
+        var x1 = WorldCoords.MetersToFixed(bounds.MaxX);
+        var y1 = WorldCoords.MetersToFixed(bounds.MaxY);
+        return [
+            WorldToView(x0, y0, viewportWidth, viewportHeight),
+            WorldToView(x1, y0, viewportWidth, viewportHeight),
+            WorldToView(x1, y1, viewportWidth, viewportHeight),
+            WorldToView(x0, y1, viewportWidth, viewportHeight)
+        ];
     }
 
     /// <summary>Linear 2:1 dimetric map of square tile space onto the screen.</summary>
@@ -214,7 +241,7 @@ public sealed class IsometricCamera {
     }
 
     public Vector2[] MapOuterRectView(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight) {
-        return PolyView(MapLandDiamond(mapWidth, mapHeight), viewportWidth, viewportHeight);
+        return WorldBoundsView(WorldBounds.FromTiles(0, 0, mapWidth, mapHeight), viewportWidth, viewportHeight);
     }
 
     public Vector2[] MapPlayableRectView(
@@ -224,7 +251,10 @@ public sealed class IsometricCamera {
         int playableH,
         int viewportWidth,
         int viewportHeight) {
-        return PolyView(PlayableLandDiamond(playableX, playableY, playableW, playableH), viewportWidth, viewportHeight);
+        return WorldBoundsView(
+            WorldBounds.FromTiles(playableX, playableY, playableW, playableH),
+            viewportWidth,
+            viewportHeight);
     }
 
     public void PanBy(Vector2 deltaScreen) {
@@ -250,15 +280,6 @@ public sealed class IsometricCamera {
         }
 
         LookAtTile(cx, cy);
-    }
-
-    private Vector2[] PolyView(Vector2[] pts, int viewportWidth, int viewportHeight) {
-        var view = new Vector2[pts.Length];
-        for (var i = 0; i < pts.Length; i++) {
-            view[i] = ScreenToView(pts[i], viewportWidth, viewportHeight);
-        }
-
-        return view;
     }
 
     public static Vector2 ScreenPointToTileF(float sx, float sy) {

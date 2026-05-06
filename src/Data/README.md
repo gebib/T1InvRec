@@ -10,6 +10,7 @@
 
 ```text
 Data/
+├── World/          meters, bounds, tile/nav/fixed conversions
 ├── Definitions/    UnitDef, BuildingDef, WeaponDef, MapDef, …
 ├── Enums/          FactionId, …
 ├── Loading/        DataLoader, DefinitionRegistry, LocalizationLoader

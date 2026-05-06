@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.World;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
 
@@ -131,6 +132,29 @@ public sealed class IsometricCameraTests {
         Assert.True(min.Y > outerMin.Y);
         Assert.True(max.X < outerMax.X);
         Assert.True(max.Y < outerMax.Y);
+    }
+
+    [Fact]
+    public void WorldBoundsView_MatchesMapLandDiamondForFullMap() {
+        var camera = new IsometricCamera { Zoom = 1f, ResolutionScale = 1f };
+        camera.Pan = Vector2.Zero;
+        var bounds = WorldBounds.FromTiles(0, 0, 8, 8);
+        var view = camera.WorldBoundsView(bounds, 1280, 720);
+        var diamond = IsometricCamera.MapLandDiamond(8, 8);
+        for (var i = 0; i < 4; i++) {
+            var expected = camera.ScreenToView(diamond[i], 1280, 720);
+            Assert.Equal(expected.X, view[i].X, 2);
+            Assert.Equal(expected.Y, view[i].Y, 2);
+        }
+    }
+
+    [Fact]
+    public void ScreenToWorld_RoundTripsTileCenter() {
+        var camera = new IsometricCamera { Zoom = 1f, ResolutionScale = 1f };
+        camera.LookAtTile(7, 9);
+        var (wx, wy) = camera.ScreenToWorld(640, 360, 1280, 720);
+        Assert.Equal(WorldCoords.TileCenterFixed(7), wx);
+        Assert.Equal(WorldCoords.TileCenterFixed(9), wy);
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Render.Camera;
+using T1InvRec.Data.World;
 using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render.Selection;
@@ -60,7 +61,7 @@ public sealed class MinimapRenderer {
 
         foreach (var unit in snapshot.Units) {
             if (fogEnabled && unit.PlayerId != localPlayer
-                && !snapshot.IsFogVisible(localPlayer, unit.X / 1024, unit.Y / 1024, map.Width)) {
+                && !snapshot.IsFogVisible(localPlayer, WorldCoords.FixedToTile(unit.X), WorldCoords.FixedToTile(unit.Y), map.Width)) {
                 continue;
             }
 

@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Client.Gameplay;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.World;
 using T1InvRec.UI.Core;
 
 namespace T1InvRec.Client.Debug;
@@ -154,7 +155,7 @@ public sealed class PlayDebugOverlay {
 
         var fog = info.Fog ? "FOG ON" : "fog off";
         var freeze = info.FrozenHour is { } hour ? $" freeze {hour:00}h" : "";
-        Add($"MAP   {info.MapId}  {info.MapW}x{info.MapH}  {fog}  {info.Clock}{freeze}", World);
+        Add($"MAP   {info.MapId}  {info.MapW}x{info.MapH} tiles  {info.MapW * WorldMetrics.MetersPerTile}×{info.MapH * WorldMetrics.MetersPerTile} m  {fog}  {info.Clock}{freeze}", World);
 
         var matchAi = info.MatchAiDifficulty >= 0
             ? AiDifficultyCatalog.DebugLabel(info.MatchAiDifficulty)

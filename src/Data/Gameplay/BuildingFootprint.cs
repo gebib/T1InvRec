@@ -1,3 +1,5 @@
+using T1InvRec.Data.World;
+
 namespace T1InvRec.Data.Gameplay;
 
 /// <summary>
@@ -7,11 +9,11 @@ namespace T1InvRec.Data.Gameplay;
 /// </summary>
 public static class BuildingFootprint {
     public static int WorldX(int tileX, int widthTiles) {
-        return tileX * 1024 + Math.Max(1, widthTiles) * 512;
+        return WorldCoords.TileToFixed(tileX) + Math.Max(1, widthTiles) * WorldMetrics.HalfTileUnits;
     }
 
     public static int WorldY(int tileY, int heightTiles) {
-        return tileY * 1024 + Math.Max(1, heightTiles) * 512;
+        return WorldCoords.TileToFixed(tileY) + Math.Max(1, heightTiles) * WorldMetrics.HalfTileUnits;
     }
 
     public static bool Contains(int originX, int originY, int widthTiles, int heightTiles, int tileX, int tileY) {
