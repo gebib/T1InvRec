@@ -190,7 +190,7 @@ public sealed partial class MatchPlay : IDisposable {
                     _input.Update(
                         _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
                         _hud.Sidebar, _hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
-                        (float)gameTime.ElapsedGameTime.TotalSeconds);
+                        (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound);
                     _hud.RepairMode = _input.RepairMode;
                     _hud.SellMode = _input.SellMode;
                     _hud.DiplomacyOpen = _input.DiplomacyOpen;
@@ -203,7 +203,7 @@ public sealed partial class MatchPlay : IDisposable {
                     _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed, mouse.RightButton == ButtonState.Pressed);
                 }
 
-                _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, worldVw, vh);
+                _camera.ClampToMap(_loop.Sim.Map, worldVw, vh, PanUnbound);
                 if (live.WinnerPlayerId >= 0 && _announcedWinner != live.WinnerPlayerId) {
                     _announcedWinner = live.WinnerPlayerId;
                     _audio.PlayBark(live.WinnerPlayerId == _localPlayer ? "you_are_victorious" : "you_have_lost");
@@ -229,7 +229,7 @@ public sealed partial class MatchPlay : IDisposable {
         var worldVw = Math.Max(64, vw);
         _world.Draw(
             _device, _batch, _loop.Sim.Map, _data, snapshot, _camera,
-            _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId);
+            _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId, PanUnbound);
         DrawBatch.Begin(_batch);
         var box = _input.CurrentBox(DeviceInput.Mouse().X, DeviceInput.Mouse().Y);
         if (box is { } r) {
@@ -247,10 +247,10 @@ public sealed partial class MatchPlay : IDisposable {
         _hud.Draw(_batch, _pixel, _font, _textures);
         _batch.End();
         DrawBatch.Begin(_batch);
-        var worldView = new Rectangle(0, 0, Math.Max(1, vw - _hud.SidebarWidth), Math.Max(1, vh));
+        var worldView = new Rectangle(0, 0, worldVw, vh);
         _world.Minimap.Draw(
             _batch, _pixel, _loop.Sim.Map, snapshot, _playerColors, _hud.MinimapBounds, _fog, _localPlayer,
-            _camera, worldVw, vh, worldView);
+            _camera, worldVw, vh, worldView, PanUnbound);
         DrawBeacons(_loop.Sim.Map, _hud.MinimapBounds);
         if (ShowCursor) {
             DrawCursor(_batch);
@@ -261,6 +261,8 @@ public sealed partial class MatchPlay : IDisposable {
 
     public bool ShowTileGrid { get; set; }
     public bool ShowDebugInfo { get; set; }
+    /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
+    public bool PanUnbound { get; set; }
     public bool HearEnemyBaseControl { get; set; }
     public bool AutoSkirmish { get; set; }
     public int AutoSkirmishDifficulty { get; set; } = 2;
@@ -451,7 +453,7 @@ public sealed partial class MatchPlay : IDisposable {
             _camera.FitMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, 1280, 720);
         }
 
-        _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, 1280, 720);
+        _camera.ClampToMap(_loop.Sim.Map, 1280, 720, PanUnbound);
     }
 
     private void WireHud() {
@@ -480,12 +482,15 @@ public sealed partial class MatchPlay : IDisposable {
                 return;
             }
 
-            var (tx, ty) = MinimapSpace.From(_hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height).TileAt(u, v);
+            var (tx, ty) = MinimapSpace.From(_hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, PanUnbound).TileAt(u, v);
             _camera.LookAtTile(
                 Math.Clamp(tx, 0, Math.Max(0, _loop.Sim.Map.Width - 1)),
                 Math.Clamp(ty, 0, Math.Max(0, _loop.Sim.Map.Height - 1)));
             if (_device is not null) {
-                _camera.ClampToMap(_loop.Sim.Map.Width, _loop.Sim.Map.Height, Math.Max(64, _device.Viewport.Width), _device.Viewport.Height);
+                var vw = Math.Max(64, _device.Viewport.Width);
+                var vh = _device.Viewport.Height;
+                _hud.Layout(vw, vh, UiScale);
+                _camera.ClampToMap(_loop.Sim.Map, vw, vh, PanUnbound);
             }
         };
         _hud.DiplomacyAllyToggled += id => _loop.Sim?.ToggleAlly(_localPlayer, id);
@@ -730,7 +735,7 @@ public sealed partial class MatchPlay : IDisposable {
             return;
         }
 
-        var space = MinimapSpace.From(minimap, map.Width, map.Height);
+        var space = MinimapSpace.From(minimap, map.Width, map.Height, PanUnbound);
         foreach (var beacon in _input.Beacons) {
             var pos = space.ToMinimap(IsometricCamera.TileCenterScreen(beacon.TileX, beacon.TileY));
             var x = (int)MathF.Round(pos.X) - 2;

@@ -9,6 +9,7 @@ namespace T1InvRec.Data.Debug;
 public sealed class DebugSessionPrefs {
     public bool ShowTileGrid { get; set; }
     public bool ShowDebugInfo { get; set; }
+    public bool PanUnbound { get; set; }
     public bool FogOfWar { get; set; } = true;
     public bool HearEnemyBaseControl { get; set; }
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
@@ -34,6 +35,7 @@ public sealed class DebugSessionPrefs {
         return new DebugSessionPrefs {
             ShowTileGrid = runtime.ShowTileGrid,
             ShowDebugInfo = runtime.ShowDebugInfo,
+            PanUnbound = runtime.PanUnbound,
             FogOfWar = runtime.FogOfWar,
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
             GameSpeedSetting = runtime.GameSpeedSetting,
@@ -59,6 +61,7 @@ public sealed class DebugSessionPrefs {
     public void ApplyTo(DebugRuntimeState runtime) {
         runtime.ShowTileGrid = ShowTileGrid;
         runtime.ShowDebugInfo = ShowDebugInfo;
+        runtime.PanUnbound = PanUnbound;
         runtime.FogOfWar = FogOfWar;
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;
         runtime.GameSpeedSetting = Math.Clamp(GameSpeedSetting, DebugTimeScale.Min, DebugTimeScale.Max);

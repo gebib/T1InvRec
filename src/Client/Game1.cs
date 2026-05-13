@@ -251,6 +251,7 @@ public class Game1 : Game {
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
             _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
             _match.ShowDebugInfo = _terminal.Session.Runtime.ShowDebugInfo;
+            _match.PanUnbound = _terminal.Session.Runtime.PanUnbound;
             _match.FogOfWar = _terminal.Session.Runtime.FogOfWar;
             _match.HearEnemyBaseControl = _terminal.Session.Runtime.HearEnemyBaseControl;
             _match.AutoSkirmish = _terminal.Session.Runtime.AutoSkirmish;

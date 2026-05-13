@@ -16,8 +16,8 @@ public sealed class DataValidationTests {
         Assert.True(pack.Registry.Buildings.ContainsKey("common_wall"));
         Assert.Equal(6, pack.Registry.Missions.Count);
         Assert.True(pack.Registry.Maps.ContainsKey("hilo_bay"));
-        Assert.Equal(128, pack.Registry.Maps["naaf_m01_first_contact"].Width);
-        Assert.Equal(192, pack.Registry.Maps["naaf_m02_silence_breaks"].Width);
+        Assert.Equal(64, pack.Registry.Maps["naaf_m01_first_contact"].Width);
+        Assert.Equal(96, pack.Registry.Maps["naaf_m02_silence_breaks"].Width);
         Assert.Equal("UFO_Kethrani", pack.Registry.Factions["UFO_Kethrani"].Folder);
         Assert.False(string.IsNullOrWhiteSpace(pack.DataHash));
         Assert.False(string.IsNullOrWhiteSpace(pack.SimulationHash));

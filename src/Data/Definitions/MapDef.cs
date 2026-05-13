@@ -29,6 +29,10 @@ public sealed class MapDef {
     public List<MapResourceNodeDef> Resources { get; set; } = [];
     public List<MapRectDef> WaterRects { get; set; } = [];
     public List<MapRectDef> DirtRects { get; set; } = [];
+    /// <summary>Extra water tiles for non-rectangular lakes and rivers.</summary>
+    public List<MapCellDef> WaterCells { get; set; } = [];
+    /// <summary>Extra dirt tiles for roads and tracks that are not axis-aligned boxes.</summary>
+    public List<MapCellDef> DirtCells { get; set; } = [];
     public List<MapCellDef> BlockedTiles { get; set; } = [];
 
     private char[]? _tiles;
@@ -107,17 +111,20 @@ public sealed class MapDef {
             StampRect(rect, 'D');
         }
 
+        foreach (var cell in DirtCells) {
+            StampCell(cell, 'D');
+        }
+
         foreach (var rect in WaterRects) {
             StampRect(rect, 'W');
         }
 
+        foreach (var cell in WaterCells) {
+            StampCell(cell, 'W');
+        }
+
         foreach (var cell in BlockedTiles) {
-            if ((uint)cell.X < (uint)w && (uint)cell.Y < (uint)h) {
-                var i = cell.Y * w + cell.X;
-                if (_tiles[i] != 'W') {
-                    _tiles[i] = 'T';
-                }
-            }
+            StampCell(cell, 'T', skip: 'W');
         }
     }
 
@@ -133,6 +140,21 @@ public sealed class MapDef {
                 _tiles![y * w + x] = tile;
             }
         }
+    }
+
+    private void StampCell(MapCellDef cell, char tile, char? skip = null) {
+        var w = Math.Max(1, Width);
+        var h = Math.Max(1, Height);
+        if ((uint)cell.X >= (uint)w || (uint)cell.Y >= (uint)h) {
+            return;
+        }
+
+        var i = cell.Y * w + cell.X;
+        if (skip is not null && _tiles![i] == skip) {
+            return;
+        }
+
+        _tiles![i] = tile;
     }
 }
 

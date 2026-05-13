@@ -218,8 +218,8 @@ public static class ReplayCatalog {
 
     public static string MapKey(string mapId) {
         var id = (mapId ?? "").Trim().ToLowerInvariant().Replace('-', '_');
-        if (id is "hilo_bay" or "sk_1v1_hilo") {
-            return "sk_1v1_hilo";
+        if (id is "hilo_bay" or "sk_4v4_atoll") {
+            return "sk_4v4_atoll";
         }
 
         return id switch {
@@ -423,7 +423,7 @@ public static class ReplayCatalog {
     private static bool TryKnownMap(string mapId, out SkirmishMapInfo map) {
         var key = NormalizeId(mapId);
         if (key is "hilo_bay") {
-            key = "sk_1v1_hilo";
+            key = "sk_4v4_atoll";
         }
 
         foreach (var row in SkirmishMapCatalog.All()) {

@@ -50,13 +50,28 @@ public sealed class MapDefTests {
         Assert.Contains('D', tiles);
         Assert.Contains('W', tiles);
         Assert.Contains('T', tiles);
-        Assert.Equal('G', map.TileAt(12, 12));
-        Assert.Equal('W', map.TileAt(60, 52));
+        Assert.Equal(128, map.Width);
+        Assert.Equal(128, map.Height);
+        Assert.True(map.Spawns.Count >= 8);
+        var spawn = map.Spawns.First(s => s.Slot == 0);
+        Assert.Equal('G', map.TileAt(spawn.X, spawn.Y));
         Assert.True(map.HasPlayableRect);
-        Assert.True(map.InPlayable(12, 12));
-        Assert.True(map.InPlayable(0, 0));
-        Assert.True(map.InPlayable(127, 127));
+        Assert.True(map.InPlayable(spawn.X, spawn.Y));
         Assert.False(map.InPlayable(-1, 0));
+    }
+
+    [Fact]
+    public void WaterAndDirtCells_StampIrregularShapes() {
+        var map = new MapDef {
+            Width = 12,
+            Height = 12,
+            DirtCells = [new MapCellDef { X = 3, Y = 3 }, new MapCellDef { X = 4, Y = 4 }],
+            WaterCells = [new MapCellDef { X = 8, Y = 8 }, new MapCellDef { X = 9, Y = 7 }]
+        };
+        Assert.Equal('D', map.TileAt(3, 3));
+        Assert.Equal('D', map.TileAt(4, 4));
+        Assert.Equal('W', map.TileAt(8, 8));
+        Assert.Equal('G', map.TileAt(0, 0));
     }
 
     [Fact]

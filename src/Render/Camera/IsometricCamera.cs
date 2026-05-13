@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.Definitions;
 using T1InvRec.Data.World;
 
 namespace T1InvRec.Render.Camera;
@@ -6,12 +7,14 @@ namespace T1InvRec.Render.Camera;
 /*
  * File: src/Render/Camera/IsometricCamera.cs
  *
- * 2:1 dimetric projection of a Cartesian world. Simulation lives in meters
- * (fixed-point); this camera only converts world → screen and screen → world.
- * +X is down-right, +Y is down-left. A square plot is a diamond on screen.
+ * C&C-style rectangular field: 2:1 diamond tiles packed on a Cartesian screen
+ * lattice (+X right, +Y down). The map silhouette is a rectangle with a sawtooth
+ * fringe, not one large rotated diamond. Simulation stays in meters; this camera
+ * only converts world ↔ screen. The blue line through edge-tile centers is the
+ * pan limit so the full window, including pixels under the HUD, stays on the map.
  */
 
-/// <summary>Fixed-angle 2.5D dimetric camera (square world, 2:1 screen diamonds).</summary>
+/// <summary>Fixed-angle 2.5D camera: diamond tiles, rectangular map, inner scroll clamp.</summary>
 public sealed class IsometricCamera {
     public const int TileWidth = 128;
     public const int TileHeight = 64;
@@ -47,30 +50,22 @@ public sealed class IsometricCamera {
             (int)MathF.Round(tile.Y * WorldPerTile));
     }
 
-    /// <summary>Projects a Cartesian world AABB (meters) to a view-space diamond.</summary>
+    /// <summary>Projects a Cartesian world AABB (meters) to a view-space rectangle.</summary>
     public Vector2[] WorldBoundsView(WorldBounds bounds, int viewportWidth, int viewportHeight) {
-        var x0 = WorldCoords.MetersToFixed(bounds.MinX);
-        var y0 = WorldCoords.MetersToFixed(bounds.MinY);
-        var x1 = WorldCoords.MetersToFixed(bounds.MaxX);
-        var y1 = WorldCoords.MetersToFixed(bounds.MaxY);
-        return [
-            WorldToView(x0, y0, viewportWidth, viewportHeight),
-            WorldToView(x1, y0, viewportWidth, viewportHeight),
-            WorldToView(x1, y1, viewportWidth, viewportHeight),
-            WorldToView(x0, y1, viewportWidth, viewportHeight)
-        ];
+        var a = WorldToScreen(WorldCoords.MetersToFixed(bounds.MinX), WorldCoords.MetersToFixed(bounds.MinY));
+        var b = WorldToScreen(WorldCoords.MetersToFixed(bounds.MaxX), WorldCoords.MetersToFixed(bounds.MaxY));
+        return MapRectView((Vector2.Min(a, b), Vector2.Max(a, b)), viewportWidth, viewportHeight);
     }
 
-    /// <summary>Linear 2:1 dimetric map of square tile space onto the screen.</summary>
+    /// <summary>
+    /// Diamond tiles on a Cartesian lattice: +X is screen-right, +Y is screen-down.
+    /// A W×H map fills a rectangle (about 2:1 for a square tile count).
+    /// </summary>
     public static Vector2 TileSpaceToScreen(float tx, float ty) {
-        var cx = tx - 0.5f;
-        var cy = ty - 0.5f;
-        return new Vector2(
-            (cx - cy) * (TileWidth / 2f),
-            (cx + cy + 1f) * (TileHeight / 2f));
+        return new Vector2(tx * (TileWidth / 2f), ty * (TileHeight / 2f));
     }
 
-    /// <summary>Axis-aligned screen bounds of every tile diamond (for fit/minimap letterbox).</summary>
+    /// <summary>Axis-aligned screen bounds of every tile diamond, including the sawtooth fringe (red edge).</summary>
     public static (Vector2 Min, Vector2 Max) MapScreenBounds(int mapWidth, int mapHeight) {
         var w = Math.Max(0, mapWidth);
         var h = Math.Max(0, mapHeight);
@@ -80,57 +75,47 @@ public sealed class IsometricCamera {
 
         var hw = TileWidth / 2f;
         var hh = TileHeight / 2f;
-        return (new Vector2(-h * hw, 0f), new Vector2(w * hw, (w + h) * hh));
+        var min = TileCenterScreen(0, 0) - new Vector2(hw, hh);
+        var max = TileCenterScreen(w - 1, h - 1) + new Vector2(hw, hh);
+        return (min, max);
     }
 
-    /// <summary>
-    /// Outer vertices of the map diamond (red edge): north, east, south, west.
-    /// </summary>
-    public static Vector2[] MapLandDiamond(int mapWidth, int mapHeight) {
-        var w = Math.Max(1, mapWidth);
-        var h = Math.Max(1, mapHeight);
-        var hw = TileWidth / 2f;
-        var hh = TileHeight / 2f;
-        return [
-            TileCenterScreen(0, 0) + new Vector2(0f, -hh),
-            TileCenterScreen(w - 1, 0) + new Vector2(hw, 0f),
-            TileCenterScreen(w - 1, h - 1) + new Vector2(0f, hh),
-            TileCenterScreen(0, h - 1) + new Vector2(-hw, 0f)
-        ];
+    /// <summary>Outer red rectangle: AABB of all ground diamonds (sawtooth sits on this edge).</summary>
+    public static Vector2[] MapLandRect(int mapWidth, int mapHeight) {
+        return RectCorners(MapScreenBounds(mapWidth, mapHeight));
     }
 
-    /// <summary>
-    /// Diamond through the centers of the playable corner tiles (blue inner edge).
-    /// </summary>
-    public static Vector2[] PlayableLandDiamond(int x, int y, int width, int height) {
-        var x0 = x;
-        var y0 = y;
-        var x1 = x + Math.Max(1, width) - 1;
-        var y1 = y + Math.Max(1, height) - 1;
-        return [
-            TileCenterScreen(x0, y0),
-            TileCenterScreen(x1, y0),
-            TileCenterScreen(x1, y1),
-            TileCenterScreen(x0, y1)
-        ];
+    /// <summary>Blue inner rectangle through the centers of the outermost playable tiles.</summary>
+    public static Vector2[] PlayableLandRect(int x, int y, int width, int height) {
+        return RectCorners(PlayableScreenBounds(x, y, width, height));
     }
 
     /// <summary>
     /// Axis-aligned rectangle through the centers of the outermost playable tiles.
+    /// This is the blue inner line: as close to the red land AABB as a rectangle
+    /// can sit without leaving the centers of the edge tiles.
     /// </summary>
     public static (Vector2 Min, Vector2 Max) PlayableScreenBounds(int x, int y, int width, int height) {
-        var pts = PlayableLandDiamond(x, y, width, height);
-        var min = pts[0];
-        var max = pts[0];
-        for (var i = 1; i < pts.Length; i++) {
-            min = Vector2.Min(min, pts[i]);
-            max = Vector2.Max(max, pts[i]);
-        }
-
-        return (min, max);
+        var x0 = x;
+        var y0 = y;
+        var x1 = x + Math.Max(1, width) - 1;
+        var y1 = y + Math.Max(1, height) - 1;
+        var a = TileCenterScreen(x0, y0);
+        var b = TileCenterScreen(x1, y1);
+        return (Vector2.Min(a, b), Vector2.Max(a, b));
     }
 
-    /// <summary>Zoom/pan so the full map diamond fits in the viewport.</summary>
+    /// <summary>Blue scroll limit: centers of the map's outermost tiles.</summary>
+    public static (Vector2 Min, Vector2 Max) ScrollScreenBounds(int mapWidth, int mapHeight) {
+        return PlayableScreenBounds(0, 0, Math.Max(1, mapWidth), Math.Max(1, mapHeight));
+    }
+
+    /// <summary>Outer red land AABB, or the blue edge-tile-center rectangle.</summary>
+    public static (Vector2 Min, Vector2 Max) CameraPanBounds(int mapWidth, int mapHeight, bool panUnbound) {
+        return panUnbound ? MapScreenBounds(mapWidth, mapHeight) : ScrollScreenBounds(mapWidth, mapHeight);
+    }
+
+    /// <summary>Zoom/pan so the map's screen AABB fits in the viewport.</summary>
     public void FitMap(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight, float padding = 0.92f) {
         var (min, max) = MapScreenBounds(mapWidth, mapHeight);
         var size = max - min;
@@ -149,6 +134,15 @@ public sealed class IsometricCamera {
 
     public Vector2 ScreenToView(Vector2 screen, int viewportWidth, int viewportHeight) {
         return (screen - Pan) * ViewScale + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
+    }
+
+    public Vector2[] MapRectView((Vector2 Min, Vector2 Max) bounds, int viewportWidth, int viewportHeight) {
+        return [
+            ScreenToView(new Vector2(bounds.Min.X, bounds.Min.Y), viewportWidth, viewportHeight),
+            ScreenToView(new Vector2(bounds.Max.X, bounds.Min.Y), viewportWidth, viewportHeight),
+            ScreenToView(new Vector2(bounds.Max.X, bounds.Max.Y), viewportWidth, viewportHeight),
+            ScreenToView(new Vector2(bounds.Min.X, bounds.Max.Y), viewportWidth, viewportHeight)
+        ];
     }
 
     /// <summary>Undo pan/zoom: a pixel in the game window → map screen space (same space as MapScreenBounds).</summary>
@@ -184,7 +178,6 @@ public sealed class IsometricCamera {
 
     /// <summary>
     /// Tile-space quad of the game window (top-left, top-right, bottom-right, bottom-left).
-    /// A screen rectangle is a rhombus in square tile space.
     /// </summary>
     public Vector2[] VisibleTileQuad(
         int viewX,
@@ -241,20 +234,11 @@ public sealed class IsometricCamera {
     }
 
     public Vector2[] MapOuterRectView(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight) {
-        return WorldBoundsView(WorldBounds.FromTiles(0, 0, mapWidth, mapHeight), viewportWidth, viewportHeight);
+        return MapRectView(MapScreenBounds(mapWidth, mapHeight), viewportWidth, viewportHeight);
     }
 
-    public Vector2[] MapPlayableRectView(
-        int playableX,
-        int playableY,
-        int playableW,
-        int playableH,
-        int viewportWidth,
-        int viewportHeight) {
-        return WorldBoundsView(
-            WorldBounds.FromTiles(playableX, playableY, playableW, playableH),
-            viewportWidth,
-            viewportHeight);
+    public Vector2[] MapScrollLimitView(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight) {
+        return MapRectView(ScrollScreenBounds(mapWidth, mapHeight), viewportWidth, viewportHeight);
     }
 
     public void PanBy(Vector2 deltaScreen) {
@@ -266,29 +250,89 @@ public sealed class IsometricCamera {
         Pan = TileCenterScreen(tileX, tileY);
     }
 
-    /// <summary>Keeps the view center on a map tile so the camera cannot leave the map.</summary>
-    public void ClampToMap(int mapWidth, int mapHeight, int viewportWidth, int viewportHeight) {
-        if (mapWidth <= 0 || mapHeight <= 0) {
+    /// <summary>
+    /// Keeps the full game window inside the pan limit, including pixels under the HUD.
+    /// Blue (edge-tile centers) by default; outer red land when <paramref name="panUnbound"/> is true.
+    /// </summary>
+    public void ClampToMap(
+        MapDef map,
+        int viewportWidth,
+        int viewportHeight,
+        bool panUnbound = false) {
+        if (map is null) {
             return;
         }
 
-        var (tx, ty) = ScreenToTile(viewportWidth / 2, viewportHeight / 2, viewportWidth, viewportHeight);
-        var cx = Math.Clamp(tx, 0, mapWidth - 1);
-        var cy = Math.Clamp(ty, 0, mapHeight - 1);
-        if (cx == tx && cy == ty) {
+        ClampToMap(map.Width, map.Height, viewportWidth, viewportHeight, panUnbound);
+    }
+
+    public void ClampToMap(
+        int mapWidth,
+        int mapHeight,
+        int viewportWidth,
+        int viewportHeight,
+        bool panUnbound = false) {
+        if (mapWidth <= 0 || mapHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) {
             return;
         }
 
-        LookAtTile(cx, cy);
+        var (pmin, pmax) = CameraPanBounds(mapWidth, mapHeight, panUnbound);
+        ClampVisibleTo(pmin, pmax, new Rectangle(0, 0, viewportWidth, viewportHeight), viewportWidth, viewportHeight);
     }
 
     public static Vector2 ScreenPointToTileF(float sx, float sy) {
-        var hw = TileWidth / 2f;
-        var hh = TileHeight / 2f;
-        var u = sx / hw;
-        var v = sy / hh - 1f;
-        var cx = (u + v) * 0.5f;
-        var cy = (v - u) * 0.5f;
-        return new Vector2(cx + 0.5f, cy + 0.5f);
+        return new Vector2(sx / (TileWidth / 2f), sy / (TileHeight / 2f));
+    }
+
+    private void ClampVisibleTo(
+        Vector2 pmin,
+        Vector2 pmax,
+        Rectangle view,
+        int viewportWidth,
+        int viewportHeight) {
+        var playW = pmax.X - pmin.X;
+        var playH = pmax.Y - pmin.Y;
+        if (playW < 1f || playH < 1f) {
+            return;
+        }
+
+        var viewW = Math.Max(1, view.Width);
+        var viewH = Math.Max(1, view.Height);
+        var minScale = MathF.Max(viewW / playW, viewH / playH);
+        if (ViewScale < minScale) {
+            Zoom = minScale / Math.Max(0.01f, ResolutionScale);
+        }
+
+        var (vmin, vmax) = VisibleMapScreenRect(view.X, view.Y, viewW, viewH, viewportWidth, viewportHeight);
+        Pan += new Vector2(
+            ShiftToLimit(vmin.X, vmax.X, pmin.X, pmax.X),
+            ShiftToLimit(vmin.Y, vmax.Y, pmin.Y, pmax.Y));
+    }
+
+    private static float ShiftToLimit(float visMin, float visMax, float limitMin, float limitMax) {
+        var visSize = visMax - visMin;
+        var limitSize = limitMax - limitMin;
+        if (visSize >= limitSize - 0.01f) {
+            return (limitMin + limitMax) * 0.5f - (visMin + visMax) * 0.5f;
+        }
+
+        if (visMin < limitMin) {
+            return limitMin - visMin;
+        }
+
+        if (visMax > limitMax) {
+            return limitMax - visMax;
+        }
+
+        return 0f;
+    }
+
+    private static Vector2[] RectCorners((Vector2 Min, Vector2 Max) bounds) {
+        return [
+            new Vector2(bounds.Min.X, bounds.Min.Y),
+            new Vector2(bounds.Max.X, bounds.Min.Y),
+            new Vector2(bounds.Max.X, bounds.Max.Y),
+            new Vector2(bounds.Min.X, bounds.Max.Y)
+        ];
     }
 }

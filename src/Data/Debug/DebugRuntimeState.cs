@@ -25,6 +25,8 @@ public sealed class DebugRuntimeState {
     public bool ShowTileGrid { get; set; }
     /// <summary>When true, draw the live gameplay debug overlay (top-left). Off by default.</summary>
     public bool ShowDebugInfo { get; set; }
+    /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
+    public bool PanUnbound { get; set; }
     /// <summary>When true, draw fog of war. Restored from debug prefs; otherwise seeded from player fog.</summary>
     public bool FogOfWar { get; set; }
     /// <summary>When true, play enemy base-control VO (training, construction complete, etc.). Off by default.</summary>

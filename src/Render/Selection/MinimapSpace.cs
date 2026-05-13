@@ -6,21 +6,24 @@ namespace T1InvRec.Render.Selection;
 /*
  * File: src/Render/Selection/MinimapSpace.cs
  *
- * Letterbox the map diamond's screen AABB into the HUD minimap so the
+ * Letterbox the scrollable map rectangle into the HUD minimap so the
  * camera frame keeps the same aspect as the game window.
  */
 
-/// <summary>Map-screen ↔ minimap pixel mapping (preserves dimetric map aspect).</summary>
+/// <summary>Map-screen ↔ minimap pixel mapping (preserves map aspect).</summary>
 public readonly struct MinimapSpace {
     public Rectangle Dest { get; init; }
     public Rectangle Fitted { get; init; }
     public Vector2 MapMin { get; init; }
     public Vector2 MapMax { get; init; }
 
-    public static MinimapSpace From(Rectangle dest, int mapWidth, int mapHeight) {
-        var (min, max) = IsometricCamera.MapScreenBounds(mapWidth, mapHeight);
-        var mw = Math.Max(1f, max.X - min.X);
-        var mh = Math.Max(1f, max.Y - min.Y);
+    public static MinimapSpace From(Rectangle dest, int mapWidth, int mapHeight, bool panUnbound = false) {
+        return From(dest, IsometricCamera.CameraPanBounds(mapWidth, mapHeight, panUnbound));
+    }
+
+    public static MinimapSpace From(Rectangle dest, (Vector2 Min, Vector2 Max) bounds) {
+        var mw = Math.Max(1f, bounds.Max.X - bounds.Min.X);
+        var mh = Math.Max(1f, bounds.Max.Y - bounds.Min.Y);
         var scale = Math.Min(dest.Width / mw, dest.Height / mh);
         var w = Math.Max(1, (int)MathF.Round(mw * scale));
         var h = Math.Max(1, (int)MathF.Round(mh * scale));
@@ -31,8 +34,8 @@ public readonly struct MinimapSpace {
                 dest.Y + (dest.Height - h) / 2,
                 w,
                 h),
-            MapMin = min,
-            MapMax = max
+            MapMin = bounds.Min,
+            MapMax = bounds.Max
         };
     }
 

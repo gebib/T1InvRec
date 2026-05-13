@@ -4,7 +4,7 @@ namespace T1InvRec.Data.World;
  * File: src/Data/World/WorldBounds.cs
  *
  * Cartesian AABB in meters. Simulation, pathfinding, camera clamp, and the editor
- * share this type. Screen diamonds are a projection of these bounds — never the source.
+ * share this type. Screen rectangles are a projection of these bounds — never the source.
  */
 
 /// <summary>Axis-aligned world rectangle in meters [Min, Max).</summary>

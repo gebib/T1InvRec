@@ -8,6 +8,7 @@ public sealed class DebugSessionPrefsTests {
         var source = new DebugRuntimeState {
             ShowTileGrid = true,
             ShowDebugInfo = true,
+            PanUnbound = true,
             FogOfWar = false,
             HearEnemyBaseControl = true,
             GameSpeedSetting = 8,
@@ -29,6 +30,7 @@ public sealed class DebugSessionPrefsTests {
 
         Assert.True(dest.ShowTileGrid);
         Assert.True(dest.ShowDebugInfo);
+        Assert.True(dest.PanUnbound);
         Assert.False(dest.FogOfWar);
         Assert.True(dest.HearEnemyBaseControl);
         Assert.Equal(8, dest.GameSpeedSetting);

@@ -5,7 +5,7 @@ namespace T1InvRec.Data.Menus;
 
 /// <summary>
 ///     Prototype skirmish / custom maps. Ids are <c>Sk_NvN_name</c> so player count is obvious.
-///     All reuse Hilo Bay terrain so the hashed data pack does not change.
+///     Each entry points at its own terrain <see cref="MapDef"/>.
 /// </summary>
 public sealed class SkirmishMapInfo {
     public required string Id { get; init; }
@@ -27,20 +27,15 @@ public static class SkirmishMapCatalog {
     public const string DefaultId = "Sk_4v4_atoll";
 
     public static IReadOnlyList<SkirmishMapInfo> All(DataPack? pack = null) {
-        MapDef? terrain = null;
-        pack?.Registry.Maps.TryGetValue(TerrainId, out terrain);
-        var width = terrain?.Width ?? 64;
-        var height = terrain?.Height ?? 64;
-        var biome = string.IsNullOrWhiteSpace(terrain?.Biome) ? "coast" : terrain!.Biome;
         return [
-            Map("Sk_1v1_hilo", 1, width, height, biome, "1v1 Hilo Bay", "Hilo Bay"),
-            Map("Sk_1v1_dunes", 1, width, height, biome, "1v1 Proving Grounds", "Iron Reach Plains"),
-            Map("Sk_2v2_ridge", 2, width, height, biome, "2v2 Team Tactic", "Crimson Basin"),
-            Map("Sk_2v2_harbor", 2, width, height, biome, "2v2 Harbor Watch", "Glass Harbor"),
-            Map("Sk_3v3_delta", 3, width, height, biome, "3v3 River Delta", "Broken Delta"),
-            Map("Sk_3v3_basin", 3, width, height, biome, "3v3 High Basin", "Salt Basin"),
-            Map("Sk_4v4_atoll", 4, width, height, biome, "4v4 All or Nothing", "Coral Atoll"),
-            Map("Sk_4v4_isthmus", 4, width, height, biome, "4v4 Isthmus", "Narrow Isthmus")
+            Entry(pack, "Sk_1v1_hilo", "hilo_cove", 1, 48, 48, "coast_forest", "1v1 Hilo Cove", "Hilo Cove"),
+            Entry(pack, "Sk_1v1_dunes", "proving_dunes", 1, 96, 48, "dry_plains", "1v1 Proving Grounds", "Iron Reach Plains"),
+            Entry(pack, "Sk_2v2_ridge", "crimson_ridge", 2, 48, 96, "highland_forest", "2v2 Team Tactic", "Crimson Basin"),
+            Entry(pack, "Sk_2v2_harbor", "glass_harbor", 2, 80, 64, "urban_harbor", "2v2 Harbor Watch", "Glass Harbor"),
+            Entry(pack, "Sk_3v3_delta", "broken_delta", 3, 128, 72, "river_delta", "3v3 River Delta", "Broken Delta"),
+            Entry(pack, "Sk_3v3_basin", "salt_basin", 3, 72, 72, "salt_lake", "3v3 High Basin", "Salt Basin"),
+            Entry(pack, "Sk_4v4_atoll", "hilo_bay", 4, 128, 128, "hilo_urban_beach", "4v4 All or Nothing", "Coral Atoll"),
+            Entry(pack, "Sk_4v4_isthmus", "narrow_isthmus", 4, 160, 64, "coastal_isthmus", "4v4 Isthmus", "Narrow Isthmus")
         ];
     }
 
@@ -80,14 +75,25 @@ public static class SkirmishMapCatalog {
         MatchSlotRules.Repair(setup);
     }
 
-    private static SkirmishMapInfo Map(string id, int versus, int width, int height, string biome, string title, string place) {
+    private static SkirmishMapInfo Entry(
+        DataPack? pack,
+        string id,
+        string terrainId,
+        int versus,
+        int fallbackW,
+        int fallbackH,
+        string biome,
+        string title,
+        string place) {
+        MapDef? terrain = null;
+        pack?.Registry.Maps.TryGetValue(terrainId, out terrain);
         return new SkirmishMapInfo {
             Id = id,
-            TerrainMapId = TerrainId,
+            TerrainMapId = terrainId,
             Versus = versus,
-            Width = width,
-            Height = height,
-            Biome = biome,
+            Width = terrain?.Width ?? fallbackW,
+            Height = terrain?.Height ?? fallbackH,
+            Biome = string.IsNullOrWhiteSpace(terrain?.Biome) ? biome : terrain.Biome,
             Title = title,
             Place = place
         };

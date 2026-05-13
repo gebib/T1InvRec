@@ -19,7 +19,7 @@ public sealed class ReplayStoreTests {
         Assert.Equal("Night Raid", ReplayCatalog.SuffixOf(ReplayCatalog.DisplayName(replay)));
         Assert.Equal("2v2 Team Tactic", ReplayCatalog.MapTitle("Sk_2v2_ridge"));
         Assert.Equal("Crimson Basin", ReplayCatalog.PlaceName("Sk_2v2_ridge"));
-        Assert.Equal("1v1 Hilo Bay", ReplayCatalog.MapTitle("hilo_bay"));
+        Assert.Equal("4v4 All or Nothing", ReplayCatalog.MapTitle("hilo_bay"));
         Assert.Equal("My Custom Arena", ReplayCatalog.PlaceName("My Custom Arena"));
     }
 

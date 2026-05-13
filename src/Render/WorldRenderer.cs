@@ -8,7 +8,6 @@ using T1InvRec.Render.FogOfWar;
 using T1InvRec.Render.Shaders;
 using T1InvRec.Render.Sprites;
 using T1InvRec.Render.Terrain;
-using T1InvRec.Data.World;
 using T1InvRec.Sim.Snapshots;
 
 namespace T1InvRec.Render;
@@ -16,8 +15,8 @@ namespace T1InvRec.Render;
 /*
  * File: src/Render/WorldRenderer.cs
  *
- * Orchestrates terrain + entity draw. Map boundary = projected world-meter AABBs
- * (red outer authored world, blue playable world).
+ * Orchestrates terrain + entity draw. Map boundary = C&C-style screen rectangles
+ * (red outer tile AABB, blue inner playable / camera limit).
  */
 
 /// <summary>World draw entry used by Game1 during skirmish.</summary>
@@ -45,14 +44,17 @@ public sealed class WorldRenderer {
         bool fogEnabled = false,
         int localPlayer = 0,
         bool tileGrid = false,
-        int hoveredId = -1) {
+        int hoveredId = -1,
+        bool showMapBounds = false) {
         device.Clear(Color.Lerp(new Color(10, 14, 22), DayNight.Ambient, 0.15f));
         DrawBatch.Begin(spriteBatch);
         _terrain.Draw(spriteBatch, map, snapshot, camera, textures, pixel, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         _fog.Draw(spriteBatch, pixel, map, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
         _terrain.DrawProps(spriteBatch, map, snapshot, camera, textures, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId);
-        DrawMapRectBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
+        if (showMapBounds) {
+            DrawMapRectBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
+        }
         if (tileGrid) {
             _terrain.DrawTileGrid(spriteBatch, pixel, map, camera, worldVw, worldVh);
         }
@@ -67,9 +69,8 @@ public sealed class WorldRenderer {
         IsometricCamera camera,
         int vw,
         int vh) {
-        var layout = MapWorldLayout.From(map);
-        var outer = camera.WorldBoundsView(layout.Outer, vw, vh);
-        var inner = camera.WorldBoundsView(layout.Playable, vw, vh);
+        var outer = camera.MapOuterRectView(map.Width, map.Height, vw, vh);
+        var inner = camera.MapScrollLimitView(map.Width, map.Height, vw, vh);
         var red = new Color(220, 36, 36);
         var blue = new Color(40, 120, 255);
         DrawClosedPoly(spriteBatch, pixel, outer, red, thickness: 3f);

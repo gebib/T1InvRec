@@ -43,6 +43,9 @@ public sealed class MenuSetupTests {
             Assert.StartsWith("Sk_", map.Id, StringComparison.Ordinal);
             Assert.Equal(map.Versus * 2, map.PlayerSlots);
         }
+
+        var sizes = maps.Select(m => (m.Width, m.Height)).Distinct().ToList();
+        Assert.True(sizes.Count >= 6);
     }
 
     [Fact]

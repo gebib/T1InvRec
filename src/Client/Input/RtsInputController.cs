@@ -79,7 +79,8 @@ public sealed class RtsInputController {
         int mapWidth,
         int mapHeight,
         IReadOnlyList<InputEvent> events,
-        float dt = 1f / 60f) {
+        float dt = 1f / 60f,
+        bool panUnbound = false) {
         if (!InputListen.WindowActive) {
             ResetPointer();
             HoveredId = -1;
@@ -116,7 +117,7 @@ public sealed class RtsInputController {
         if (overMinimap) {
             var u = (mouse.X - minimap.X) / (float)minimap.Width;
             var v = (mouse.Y - minimap.Y) / (float)minimap.Height;
-            (tx, ty) = MinimapSpace.From(minimap, mapWidth, mapHeight).TileAt(u, v);
+            (tx, ty) = MinimapSpace.From(minimap, mapWidth, mapHeight, panUnbound).TileAt(u, v);
         } else {
             (tx, ty) = camera.ScreenToTile(mouse.X, mouse.Y, worldVw, viewportHeight);
         }
