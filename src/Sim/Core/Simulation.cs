@@ -3,6 +3,7 @@ using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.World;
 using T1InvRec.Sim.AI;
 using T1InvRec.Sim.Combat;
 using T1InvRec.Sim.Commands;
@@ -36,7 +37,11 @@ public sealed class Simulation {
     private readonly CombatSystem _combat = new();
     private readonly AiSystem _ai = new();
     private readonly HashSet<long> _claimedSlots = [];
-    private int[] _occupancy = [];
+    private readonly bool[] _placeOn = new bool[8];
+    private readonly int[] _placeX = new int[8];
+    private readonly int[] _placeY = new int[8];
+    private readonly int[] _placeW = new int[8];
+    private readonly int[] _placeH = new int[8];
     private readonly FogOfWarSystem _fog = new();
     private readonly SnapshotBuilder _snapshots = new();
     private readonly DeterministicRng _rng;
@@ -122,8 +127,6 @@ public sealed class Simulation {
             }
         }
 
-        EnsureOccupancy();
-        FillOccupancy();
         foreach (var command in Queue.Dequeue(Tick)) {
             Replay.Record(command);
             Apply(command);
@@ -132,7 +135,7 @@ public sealed class Simulation {
         MoveUnits();
         Harvest();
         Power.Refresh(_data, Buildings);
-        _combat.Tick(_data, Units, Buildings);
+        _combat.Tick(_data, Units, Buildings, _rng);
         _production.Tick(Buildings, playerId => Power.LowPower(playerId));
         AdvanceQueues();
 
@@ -197,6 +200,9 @@ public sealed class Simulation {
             case CommandType.PlaceBuilding:
                 TryPlace(command);
                 break;
+            case CommandType.PlaceCursor:
+                SetPlaceCursor(command);
+                break;
             case CommandType.Repair:
                 TryRepair(command);
                 break;
@@ -220,21 +226,13 @@ public sealed class Simulation {
         SetPath(unit, dest);
     }
 
-    private void SetPath(UnitState unit, FixedVector2 dest, bool avoidUnits = true) {
+    private void SetPath(UnitState unit, FixedVector2 dest) {
         RefreshClaimedSlots(except: unit.Id.Value);
         var slot = GoalSlots.NextFree(PathGrid, _claimedSlots, dest.TileX, dest.TileY);
         unit.Goal = slot;
         unit.PathIndex = 0;
         unit.StuckTicks = 0;
-        EnsureOccupancy();
-        var self = unit.Id.Value;
-        unit.Path = avoidUnits
-            ? _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY,
-                (x, y) => OccupiedByOther(x, y, self))
-            : [];
-        if (unit.Path.Count == 0) {
-            unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY);
-        }
+        unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY);
     }
 
     private void RefreshClaimedSlots(int except) {
@@ -345,7 +343,7 @@ public sealed class Simulation {
                 LastWorldEvents.Add(("construction_complete", FixedVector2.FromTile(0, 0), playerId));
             } else if (_data.HasUnit(finished.DefId)) {
                 var def = _data.Unit(finished.DefId);
-                var spawn = ProductionSystem.SpawnBeside(PathGrid, Buildings, playerId, def.Id, _data);
+                var spawn = ProductionSystem.SpawnBeside(PathGrid, Buildings, Units, playerId, def.Id, _data);
                 Units.Create(playerId, def.Id, spawn, def.MaxHp);
                 LastWorldEvents.Add(("unit_ready", spawn, playerId));
             }
@@ -451,6 +449,7 @@ public sealed class Simulation {
 
         Buildings.Create(command.PlayerId, def.Id, tx, ty, def.MaxHp, prepaid ? 0 : def.BuildTicks, def.WidthTiles, def.HeightTiles);
         PathGrid.SetBlocked(tx, ty, def.WidthTiles, def.HeightTiles, true);
+        ClearPlaceCursor(command.PlayerId);
         LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
     }
 
@@ -527,13 +526,138 @@ public sealed class Simulation {
         return PlacementRules.Query(PathGrid, Buildings, Units, Economy, playerId, tx, ty, width, height);
     }
 
+    private void SetPlaceCursor(GameCommand command) {
+        var p = command.PlayerId;
+        if ((uint)p > 7) {
+            return;
+        }
+
+        if (command.DefId is null || !_data.TryGetBuilding(command.DefId, out var def)) {
+            ClearPlaceCursor(p);
+            return;
+        }
+
+        _placeOn[p] = true;
+        _placeX[p] = command.Destination.TileX;
+        _placeY[p] = command.Destination.TileY;
+        _placeW[p] = def.WidthTiles;
+        _placeH[p] = def.HeightTiles;
+    }
+
+    private void ClearPlaceCursor(int playerId) {
+        if ((uint)playerId > 7) {
+            return;
+        }
+
+        _placeOn[playerId] = false;
+    }
+
+    private void VacatePlaceSites() {
+        for (var p = 0; p < 8; p++) {
+            if (!_placeOn[p]) {
+                continue;
+            }
+
+            VacateRect(p, _placeX[p], _placeY[p], _placeW[p], _placeH[p]);
+        }
+    }
+
+    private void VacateRect(int playerId, int ox, int oy, int w, int h) {
+        var cx = BuildingFootprint.WorldX(ox, w);
+        var cy = BuildingFootprint.WorldY(oy, h);
+        foreach (var unit in Units.Alive) {
+            if (!Allied(playerId, unit.PlayerId) || !OverlapsLot(unit, ox, oy, w, h)) {
+                continue;
+            }
+
+            var onCell = BuildingFootprint.Contains(ox, oy, w, h, unit.Position.TileX, unit.Position.TileY);
+            var steal = unit.Order is UnitOrder.Idle or UnitOrder.Harvest or UnitOrder.ReturnOre;
+            if (onCell && steal) {
+                var dest = FindVacateGoal(unit, ox, oy, w, h);
+                if (dest is { } goal) {
+                    unit.Order = UnitOrder.Move;
+                    unit.Target = EntityId.None;
+                    SetPath(unit, goal);
+                    continue;
+                }
+            }
+
+            var dx = unit.Position.X - cx;
+            var dy = unit.Position.Y - cy;
+            if (dx == 0 && dy == 0) {
+                var (oxu, oyu) = LocalAvoidance.UnstickOffset(unit.Id.Value, playerId + 1, WorldMetrics.HalfTileUnits);
+                TryShift(unit, oxu, oyu, animate: true);
+                continue;
+            }
+
+            var dist = FixedVector2.IntegerSqrt((long)dx * dx + (long)dy * dy);
+            var step = Math.Max(64, WorldMetrics.HalfTileUnits / 2);
+            TryShift(unit, dx * step / dist, dy * step / dist, animate: true);
+        }
+    }
+
+    private bool OverlapsLot(UnitState unit, int ox, int oy, int w, int h) {
+        if (BuildingFootprint.Contains(ox, oy, w, h, unit.Position.TileX, unit.Position.TileY)) {
+            return true;
+        }
+
+        var x0 = WorldCoords.TileToFixed(ox);
+        var y0 = WorldCoords.TileToFixed(oy);
+        var x1 = WorldCoords.TileToFixed(ox + Math.Max(1, w));
+        var y1 = WorldCoords.TileToFixed(oy + Math.Max(1, h));
+        var px = Math.Clamp(unit.Position.X, x0, x1);
+        var py = Math.Clamp(unit.Position.Y, y0, y1);
+        var r = UnitCollisionRadius(unit.DefId);
+        var dx = unit.Position.X - px;
+        var dy = unit.Position.Y - py;
+        return (long)dx * dx + (long)dy * dy < (long)r * r;
+    }
+
+    private FixedVector2? FindVacateGoal(UnitState unit, int ox, int oy, int w, int h) {
+        RefreshClaimedSlots(except: unit.Id.Value);
+        var ux = unit.Position.TileX;
+        var uy = unit.Position.TileY;
+        for (var r = 1; r < 12; r++) {
+            for (var dy = -r; dy <= r; dy++) {
+                for (var dx = -r; dx <= r; dx++) {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) {
+                        continue;
+                    }
+
+                    var x = ux + dx;
+                    var y = uy + dy;
+                    if (BuildingFootprint.Contains(ox, oy, w, h, x, y) || !PathGrid.IsWalkable(x, y)) {
+                        continue;
+                    }
+
+                    var key = GoalSlots.Pack(x, y);
+                    if (_claimedSlots.Contains(key)) {
+                        continue;
+                    }
+
+                    _claimedSlots.Add(key);
+                    return FixedVector2.FromTile(x, y);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private const int ShiftAnimMin = 32;
+
     private void MoveUnits() {
-        EnsureOccupancy();
-        FillOccupancy();
         foreach (var unit in Units.Alive) {
             if (unit.Order is UnitOrder.Idle) {
                 unit.Moving = false;
                 unit.StuckTicks = 0;
+            }
+        }
+
+        VacatePlaceSites();
+        SeparateUnits();
+        foreach (var unit in Units.Alive) {
+            if (unit.Order is UnitOrder.Idle) {
                 continue;
             }
 
@@ -549,11 +673,8 @@ public sealed class Simulation {
             var waypoint = Steer(unit);
             var speed = _data.Unit(unit.DefId).MoveSpeed;
             var before = unit.Position;
-            var proposed = unit.Position.MoveTowards(waypoint, speed);
-            if (!AcceptMove(unit, proposed)) {
-                TryGiveWay(unit, proposed);
-            }
-
+            MakeWay(unit, waypoint, speed);
+            var proposed = SidestepUnits(unit, unit.Position.MoveTowards(waypoint, speed));
             if (!AcceptMove(unit, proposed)) {
                 proposed = LocalAvoidance.Detour(
                     PathGrid,
@@ -561,7 +682,8 @@ public sealed class Simulation {
                     waypoint,
                     unit.Goal,
                     speed,
-                    (x, y) => OccupiedByOther(x, y, unit.Id.Value));
+                    (_, _) => false);
+                proposed = SidestepUnits(unit, proposed);
             }
 
             if (!AcceptMove(unit, proposed)) {
@@ -570,15 +692,13 @@ public sealed class Simulation {
                 continue;
             }
 
-            ClearOccupancy(before.TileX, before.TileY, unit.Id.Value);
             unit.Position = proposed;
-            MarkOccupancy(proposed.TileX, proposed.TileY, unit.Id.Value);
             var dx = proposed.X - before.X;
             var dy = proposed.Y - before.Y;
             unit.Moving = dx != 0 || dy != 0;
             if (unit.Moving) {
                 unit.StuckTicks = 0;
-                unit.Facing = Math.Abs(dx) >= Math.Abs(dy) ? (dx >= 0 ? 0 : 2) : (dy >= 0 ? 1 : 3);
+                unit.Facing = UnitFacing.FromDelta(dx, dy);
             } else {
                 NoteStuck(unit);
             }
@@ -595,30 +715,19 @@ public sealed class Simulation {
 
         unit.StuckTicks = 0;
         unit.PathIndex = 0;
-        var self = unit.Id.Value;
         unit.Path = _path.FindPath(
             PathGrid,
             unit.Position.TileX,
             unit.Position.TileY,
             unit.Goal.TileX,
-            unit.Goal.TileY,
-            (x, y) => OccupiedByOther(x, y, self));
-        if (unit.Path.Count == 0) {
-            unit.Path = _path.FindPath(
-                PathGrid,
-                unit.Position.TileX,
-                unit.Position.TileY,
-                unit.Goal.TileX,
-                unit.Goal.TileY);
-        }
+            unit.Goal.TileY);
     }
 
     private FixedVector2 Steer(UnitState unit) {
         while (unit.PathIndex < unit.Path.Count) {
             var wp = unit.Path[unit.PathIndex];
             var close = (unit.Position - wp).LengthSquared < 64 * 64;
-            var occupied = OccupiedByOther(wp.TileX, wp.TileY, unit.Id.Value);
-            if (close || occupied) {
+            if (close) {
                 unit.PathIndex++;
                 continue;
             }
@@ -636,138 +745,199 @@ public sealed class Simulation {
             return true;
         }
 
-        return PathGrid.IsWalkable(tx, ty) && !OccupiedByOther(tx, ty, unit.Id.Value);
+        return PathGrid.IsWalkable(tx, ty);
     }
 
-    private bool TryGiveWay(UnitState mover, FixedVector2 proposed) {
-        var tx = proposed.TileX;
-        var ty = proposed.TileY;
-        var id = OccupantId(tx, ty);
-        if (id == 0 || id == mover.Id.Value) {
-            return false;
+    private void MakeWay(UnitState mover, FixedVector2 headingTarget, int speed) {
+        var hx = headingTarget.X - mover.Position.X;
+        var hy = headingTarget.Y - mover.Position.Y;
+        var headingLen = FixedVector2.IntegerSqrt((long)hx * hx + (long)hy * hy);
+        if (headingLen <= 0) {
+            return;
         }
 
-        var blocker = Units.Get(new EntityId(id));
-        if (blocker is null || blocker.Order != UnitOrder.Idle) {
-            return false;
-        }
-
-        var bx = blocker.Position.TileX;
-        var by = blocker.Position.TileY;
-        var mx = mover.Position.TileX;
-        var my = mover.Position.TileY;
-        foreach (var (dx, dy) in LocalAvoidance.GiveWayOrder(bx, by, mx, my)) {
-            var nx = bx + dx;
-            var ny = by + dy;
-            if (nx == mx && ny == my) {
+        var step = Math.Max(48, speed);
+        var ra = UnitCollisionRadius(mover.DefId);
+        foreach (var other in Units.Alive) {
+            if (other.Id.Value == mover.Id.Value || !BlockerYieldsTo(mover, other)) {
                 continue;
             }
 
-            if (!PathGrid.IsWalkable(nx, ny) || OccupiedByOther(nx, ny, blocker.Id.Value)) {
+            var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(other.DefId));
+            var look = LocalAvoidance.LookAhead(minDist);
+            var fromMover = other.Position - mover.Position;
+            var distSq = fromMover.LengthSquared;
+            if (distSq > (long)look * look) {
                 continue;
             }
 
-            ClearOccupancy(bx, by, blocker.Id.Value);
-            blocker.Position = FixedVector2.FromTile(nx, ny);
-            MarkOccupancy(nx, ny, blocker.Id.Value);
-            return true;
-        }
+            var dist = distSq == 0 ? 0 : FixedVector2.IntegerSqrt(distSq);
+            var along = dist == 0
+                ? 1
+                : (int)((fromMover.X * (long)hx + fromMover.Y * (long)hy) / headingLen);
+            var cross = dist == 0
+                ? 0
+                : (int)((fromMover.X * (long)(-hy) + fromMover.Y * (long)hx) / headingLen);
+            var overlapping = distSq < (long)minDist * minDist;
+            var inLane = Math.Abs(cross) < minDist;
+            if (!overlapping) {
+                if (along <= 0 || along > look || !inLane) {
+                    continue;
+                }
+            }
 
-        return false;
+            var clearance = overlapping
+                ? minDist - dist
+                : minDist - Math.Abs(cross);
+            var amount = Math.Min(step, Math.Max(1, clearance));
+            var sign = LocalAvoidance.YieldSign(
+                cross,
+                minDist / 6,
+                other.Id.Value > mover.Id.Value ? 1 : -1);
+            var before = other.Position;
+            var (yx, yy) = LocalAvoidance.YieldOffset(
+                hx, hy, headingLen, fromMover.X, fromMover.Y, dist, amount, sign, inLane);
+            TryShift(other, yx, yy, animate: true);
+            if (other.Position == before) {
+                (yx, yy) = LocalAvoidance.YieldOffset(
+                    hx, hy, headingLen, fromMover.X, fromMover.Y, dist, amount, -sign, inLane);
+                TryShift(other, yx, yy, animate: true);
+            }
+        }
+    }
+
+    private bool BlockerYieldsTo(UnitState mover, UnitState blocker) {
+        return LocalAvoidance.ShouldYield(
+            PassagePriority(blocker),
+            PassagePriority(mover),
+            Allied(mover.PlayerId, blocker.PlayerId));
+    }
+
+    private static int PassagePriority(UnitState unit) {
+        return LocalAvoidance.PassagePriority(unit.Order);
     }
 
     private void SeparateUnits() {
-        const int minDist = 420;
-        var minSq = (long)minDist * minDist;
         var alive = Units.Alive;
         for (var i = 0; i < alive.Count; i++) {
             var a = alive[i];
+            var ra = UnitCollisionRadius(a.DefId);
             for (var j = i + 1; j < alive.Count; j++) {
                 var b = alive[j];
+                var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(b.DefId));
+                var minSq = (long)minDist * minDist;
                 var delta = a.Position - b.Position;
-                if (delta.LengthSquared == 0 || delta.LengthSquared >= minSq) {
-                    if (delta.LengthSquared == 0) {
-                        var bump = new FixedVector2(a.Id.Value > b.Id.Value ? 80 : -80, 0);
-                        var pushed = a.Position + bump;
-                        if (AcceptMove(a, pushed)) {
-                            a.Position = pushed;
-                        }
-                    }
+                if (delta.LengthSquared == 0) {
+                    var (ox, oy) = LocalAvoidance.UnstickOffset(a.Id.Value, b.Id.Value, minDist);
+                    TryShift(a, ox, oy, animate: true);
+                    TryShift(b, -ox, -oy, animate: true);
+                    continue;
+                }
 
+                if (delta.LengthSquared >= minSq) {
                     continue;
                 }
 
                 var dist = FixedVector2.IntegerSqrt(delta.LengthSquared);
-                var push = (minDist - dist) / 2;
-                if (push <= 0) {
+                var gap = minDist - dist;
+                if (gap <= 0) {
                     continue;
                 }
 
-                var nx = delta.X * push / dist;
-                var ny = delta.Y * push / dist;
-                var pa = new FixedVector2(a.Position.X + nx, a.Position.Y + ny);
-                var pb = new FixedVector2(b.Position.X - nx, b.Position.Y - ny);
-                if (AcceptMove(a, pa)) {
-                    a.Position = pa;
+                var aPri = PassagePriority(a);
+                var bPri = PassagePriority(b);
+                int aShare;
+                if (a.PlayerId == b.PlayerId && aPri != bPri) {
+                    aShare = aPri < bPri
+                        ? gap - Math.Max(1, gap / 4)
+                        : Math.Max(1, gap / 4);
+                } else {
+                    aShare = Math.Max(1, gap / 2);
                 }
 
-                if (AcceptMove(b, pb)) {
-                    b.Position = pb;
+                var bShare = gap - aShare;
+                if (bShare < 0) {
+                    bShare = 0;
+                    aShare = gap;
                 }
+
+                var ax = delta.X * aShare / dist;
+                var ay = delta.Y * aShare / dist;
+                var bx = -(delta.X * bShare / dist);
+                var by = -(delta.Y * bShare / dist);
+                if (aPri > 0 && bPri > 0) {
+                    var sign = a.Id.Value > b.Id.Value ? 1 : -1;
+                    var (px, py) = LocalAvoidance.PerpSlip(
+                        delta.X, delta.Y, dist, Math.Max(gap, minDist / 4), sign);
+                    ax += px;
+                    ay += py;
+                    bx -= px;
+                    by -= py;
+                }
+
+                TryShift(a, ax, ay, animate: true);
+                TryShift(b, bx, by, animate: true);
             }
         }
     }
 
-    private void EnsureOccupancy() {
-        var n = PathGrid.Width * PathGrid.Height;
-        if (_occupancy.Length != n) {
-            _occupancy = new int[n];
+    private void TryShift(UnitState unit, int dx, int dy, bool animate) {
+        if (dx == 0 && dy == 0) {
+            return;
         }
+
+        var next = new FixedVector2(unit.Position.X + dx, unit.Position.Y + dy);
+        if (!AcceptMove(unit, next)) {
+            return;
+        }
+
+        unit.Position = next;
+        if (!animate || (long)dx * dx + (long)dy * dy < (long)ShiftAnimMin * ShiftAnimMin) {
+            return;
+        }
+
+        unit.Moving = true;
+        unit.Facing = UnitFacing.FromDelta(dx, dy);
     }
 
-    private void FillOccupancy() {
-        Array.Clear(_occupancy);
-        foreach (var unit in Units.Alive) {
-            MarkOccupancy(unit.Position.TileX, unit.Position.TileY, unit.Id.Value);
-        }
-    }
-
-    private void MarkOccupancy(int x, int y, int id) {
-        if ((uint)x < (uint)PathGrid.Width && (uint)y < (uint)PathGrid.Height) {
-            _occupancy[y * PathGrid.Width + x] = id;
-        }
-    }
-
-    private void ClearOccupancy(int x, int y, int id) {
-        if ((uint)x < (uint)PathGrid.Width && (uint)y < (uint)PathGrid.Height) {
-            var i = y * PathGrid.Width + x;
-            if (_occupancy[i] == id) {
-                _occupancy[i] = 0;
+    private FixedVector2 SidestepUnits(UnitState unit, FixedVector2 proposed) {
+        var ra = UnitCollisionRadius(unit.DefId);
+        foreach (var other in Units.Alive) {
+            if (other.Id.Value == unit.Id.Value
+                || LocalAvoidance.ShouldYield(
+                    PassagePriority(other),
+                    PassagePriority(unit),
+                    Allied(other.PlayerId, unit.PlayerId))) {
+                continue;
             }
+
+            var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(other.DefId));
+            var minSq = (long)minDist * minDist;
+            var delta = proposed - other.Position;
+            if (delta.LengthSquared == 0) {
+                var (ox, oy) = LocalAvoidance.UnstickOffset(unit.Id.Value, other.Id.Value, minDist);
+                proposed = new FixedVector2(proposed.X + ox, proposed.Y + oy);
+                continue;
+            }
+
+            if (delta.LengthSquared >= minSq) {
+                continue;
+            }
+
+            var dist = FixedVector2.IntegerSqrt(delta.LengthSquared);
+            var gap = minDist - dist;
+            var sign = unit.Id.Value > other.Id.Value ? 1 : -1;
+            var (px, py) = LocalAvoidance.PerpSlip(delta.X, delta.Y, dist, Math.Max(gap, minDist / 4), sign);
+            proposed = new FixedVector2(
+                proposed.X + delta.X * gap / dist + px,
+                proposed.Y + delta.Y * gap / dist + py);
         }
+
+        return proposed;
     }
 
-    private int OccupantId(int x, int y) {
-        if (_occupancy.Length == 0
-            || (uint)x >= (uint)PathGrid.Width
-            || (uint)y >= (uint)PathGrid.Height) {
-            return 0;
-        }
-
-        return _occupancy[y * PathGrid.Width + x];
-    }
-
-    private bool OccupiedByOther(int x, int y, int selfId) {
-        if ((uint)x >= (uint)PathGrid.Width || (uint)y >= (uint)PathGrid.Height) {
-            return true;
-        }
-
-        if (_occupancy.Length == 0) {
-            return false;
-        }
-
-        var id = _occupancy[y * PathGrid.Width + x];
-        return id != 0 && id != selfId;
+    private int UnitCollisionRadius(string defId) {
+        return _data.TryGetUnit(defId, out var def) ? def.CollisionRadiusUnits : CollisionBody.InfantryRadius;
     }
 
     private void Harvest() {
@@ -806,6 +976,8 @@ public sealed class Simulation {
                 node.Remaining -= take;
                 unit.Cargo += take;
                 unit.CargoKind = node.Kind;
+                var nodePos = FixedVector2.FromTile(node.TileX, node.TileY);
+                unit.Facing = UnitFacing.FromDelta(nodePos.X - unit.Position.X, nodePos.Y - unit.Position.Y);
                 LastWorldEvents.Add(("harvest", unit.Position, unit.PlayerId));
                 if (unit.Cargo >= cap) {
                     ReturnToHq(unit);

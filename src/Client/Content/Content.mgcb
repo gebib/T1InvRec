@@ -27,3 +27,8 @@
 /importer:EffectImporter
 /processor:EffectProcessor
 /build:Shaders/RtsInstancing.fx
+
+#begin Shaders/TeamColor.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:Shaders/TeamColor.fx

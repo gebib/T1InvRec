@@ -32,7 +32,7 @@ public sealed class ProductionSystem {
         }
     }
 
-    public static FixedVector2 SpawnBeside(Pathfinding.PathGrid grid, BuildingStore buildings, int playerId, string unitId, DefinitionRegistry data) {
+    public static FixedVector2 SpawnBeside(Pathfinding.PathGrid grid, BuildingStore buildings, UnitStore units, int playerId, string unitId, DefinitionRegistry data) {
         BuildingState? producer = null;
         foreach (var building in buildings.Alive) {
             if (building.PlayerId != playerId || !building.IsComplete) {
@@ -50,17 +50,17 @@ public sealed class ProductionSystem {
             return FixedVector2.FromTile(0, 0);
         }
 
-        return FindSpawn(grid, producer.TileX, producer.TileY, producer.FootprintW, producer.FootprintH);
+        return FindSpawn(grid, units, producer.TileX, producer.TileY, producer.FootprintW, producer.FootprintH);
     }
 
-    private static FixedVector2 FindSpawn(Pathfinding.PathGrid grid, int bx, int by, int width, int height) {
+    private static FixedVector2 FindSpawn(Pathfinding.PathGrid grid, UnitStore units, int bx, int by, int width, int height) {
         var start = Math.Max(1, Math.Max(width, height));
-        for (var r = start; r < start + 6; r++) {
+        for (var r = start; r < start + 8; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
                     var x = bx + dx;
                     var y = by + dy;
-                    if (grid.IsWalkable(x, y)) {
+                    if (grid.IsWalkable(x, y) && !UnitOn(units, x, y)) {
                         return FixedVector2.FromTile(x, y);
                     }
                 }
@@ -68,5 +68,15 @@ public sealed class ProductionSystem {
         }
 
         return FixedVector2.FromTile(bx, by + 2);
+    }
+
+    private static bool UnitOn(UnitStore units, int x, int y) {
+        foreach (var unit in units.Alive) {
+            if (unit.Position.TileX == x && unit.Position.TileY == y) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

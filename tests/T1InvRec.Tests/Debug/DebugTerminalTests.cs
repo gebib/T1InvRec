@@ -21,7 +21,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "set_fog", "win", "speed", "set_game_speed", "set_day_night_cycle_speed", "freeze_time_at", "ai", "net", "save", "render", "activate_tile_grid", "show_debug_info", "pan_unbound", "audio", "hear_enemy_base", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy", "quicky_skirmish", "auto_skirmis", "list_maps", "spawn_infantry", "spawn_vehicle" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "datahash", "unlock_cam", "credits", "unlock_sr", "complete_m", "reset_prog", "mp_first", "set_rank", "hide_svc", "show_mk", "goto", "god", "set_fog", "win", "speed", "set_game_speed", "set_day_night_cycle_speed", "freeze_time_at", "ai", "net", "save", "render", "activate_tile_grid", "show_collition_box", "show_debug_info", "pan_unbound", "audio", "hear_enemy_base", "set_terminal_transparancy", "set_terminal_bg", "set_terminal_frame", "set_terminal_input", "set_terminal_output", "set_terminal_error", "set_terminal_command", "set_terminal_reset", "set_terminal_window_sizexy", "quicky_skirmish", "auto_skirmis", "list_maps", "spawn_infantry", "spawn_vehicle" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -126,6 +126,15 @@ public sealed class DebugTerminalTests {
         Assert.Equal(6, count);
         Assert.Contains(match.Scrollback, line =>
             line.Kind == DebugLogKind.Output && line.Text.Contains("spawn: ok", StringComparison.Ordinal));
+
+        match.InsertText("spawn_infantry 60000");
+        match.Submit();
+        Assert.Equal(60000, count);
+
+        match.InsertText("spawn_infantry 60001");
+        match.Submit();
+        Assert.Contains(match.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("0..60000", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -159,7 +168,8 @@ public sealed class DebugTerminalTests {
         session.Submit();
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Output
-            && line.Text.Contains("Cannon Fodder", StringComparison.Ordinal));
+            && line.Text.Contains("Cannon Fodder", StringComparison.Ordinal)
+            && line.Text.Contains("color next", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -244,6 +254,10 @@ public sealed class DebugTerminalTests {
         session.Submit();
         Assert.True(session.Runtime.PanUnbound);
         Assert.True(snaps[^1].PanUnbound);
+        session.InsertText("show_collition_box true");
+        session.Submit();
+        Assert.True(session.Runtime.ShowCollisionBox);
+        Assert.True(snaps[^1].ShowCollisionBox);
     }
 
     [Fact]
@@ -491,6 +505,23 @@ public sealed class DebugTerminalTests {
         Assert.False(session.Runtime.ShowTileGrid);
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Error && line.Text.Contains("usage: activate_tile_grid", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ShowCollitionBox_TogglesFlag() {
+        var session = CreateSession();
+        Assert.False(session.Runtime.ShowCollisionBox);
+        session.InsertText("show_collition_box true");
+        session.Submit();
+        Assert.True(session.Runtime.ShowCollisionBox);
+        session.InsertText("show_collision_box false");
+        session.Submit();
+        Assert.False(session.Runtime.ShowCollisionBox);
+        session.InsertText("show_collition_box maybe");
+        session.Submit();
+        Assert.False(session.Runtime.ShowCollisionBox);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: show_collition_box", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

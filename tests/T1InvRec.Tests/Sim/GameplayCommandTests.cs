@@ -75,6 +75,49 @@ public sealed class GameplayCommandTests {
     }
 
     [Fact]
+    public void PlaceCursor_MovesIdleUnitOffFootprint() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var hq = sim.Buildings.FindHq(0);
+        Assert.NotNull(hq);
+        var spot = PlacementRules.FindSpot(sim.PathGrid, sim.Buildings, sim.Units, sim.Economy, 0, hq!.TileX, hq.TileY, 2, 2);
+        Assert.True(spot.HasValue);
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var blocker = sim.Units.Create(0, infantry.DefId, FixedVector2.FromTile(spot!.Value.X, spot.Value.Y), infantry.Hp);
+        blocker.Order = UnitOrder.Idle;
+        Assert.False(sim.CanPlaceBuilding(0, spot.Value.X, spot.Value.Y, 2, 2));
+        sim.Enqueue(new GameCommand {
+            Type = CommandType.PlaceCursor,
+            PlayerId = 0,
+            DefId = "naaf_power_plant",
+            Destination = FixedVector2.FromTile(spot.Value.X, spot.Value.Y)
+        });
+        var walked = false;
+        for (var i = 0; i < 50; i++) {
+            sim.Step();
+            var now = sim.Units.Get(blocker.Id)!;
+            walked |= now.Moving;
+            if (!BuildingFootprint.Contains(spot.Value.X, spot.Value.Y, 2, 2, now.Position.TileX, now.Position.TileY)) {
+                break;
+            }
+        }
+
+        var after = sim.Units.Get(blocker.Id)!;
+        Assert.False(
+            BuildingFootprint.Contains(spot.Value.X, spot.Value.Y, 2, 2, after.Position.TileX, after.Position.TileY),
+            "idle unit should leave the building footprint while the place cursor is over it");
+        Assert.True(walked, "vacating unit should play a walk");
+        Assert.True(sim.CanPlaceBuilding(0, spot.Value.X, spot.Value.Y, 2, 2));
+    }
+
+    [Fact]
     public void Placement_AllowsThreeTilesFromAnyOwnedBuilding_NotFour() {
         var pack = new DataLoader().Load(TestPaths.ContentRoot);
         var map = pack.Registry.Map("hilo_bay");
@@ -255,7 +298,7 @@ public sealed class GameplayCommandTests {
     }
 
     [Fact]
-    public void Mover_GoesAroundIdleBlocker_InsteadOfJittering() {
+    public void Mover_PassesIdleUnit_WithoutJittering() {
         var pack = new DataLoader().Load(TestPaths.ContentRoot);
         var map = pack.Registry.Map("hilo_bay");
         var sim = new Simulation(pack.Registry, map, new SimulationSettings {
@@ -296,10 +339,224 @@ public sealed class GameplayCommandTests {
         var blocker = sim.Units.Get(idle.Id)!;
         Assert.True(
             TileDist(after.Position.TileX, after.Position.TileY, dx, dy) < startDist,
-            "mover should close on the destination around the idle unit");
-        Assert.False(
-            after.Position.TileX == blocker.Position.TileX && after.Position.TileY == blocker.Position.TileY);
+            "mover should close on the destination past the idle unit");
+        Assert.True(
+            TileDist(blocker.Position.TileX, blocker.Position.TileY, bx, by) <= 3,
+            "idle unit should stay nearby after opening a lane");
         Assert.True(oscillated < 12, $"mover reversed too often ({oscillated}) — still jittering");
+    }
+
+    [Fact]
+    public void IdleYielder_PlaysWalkWhileSteppingAside() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var corridor = FindStraightCorridor(sim, 8);
+        Assert.True(corridor.HasValue);
+        var (sx, sy, bx, by, dx, dy) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var mover = sim.Units.Create(0, infantry.DefId, FixedVector2.FromTile(sx, sy), infantry.Hp);
+        var idle = sim.Units.Create(0, infantry.DefId, FixedVector2.FromTile(bx, by), infantry.Hp);
+        idle.Order = UnitOrder.Idle;
+        sim.Enqueue(new GameCommand {
+            Type = CommandType.Move,
+            PlayerId = 0,
+            Source = mover.Id,
+            Destination = FixedVector2.FromTile(dx, dy)
+        });
+        var walked = false;
+        for (var i = 0; i < 40; i++) {
+            sim.Step();
+            walked |= sim.Units.Get(idle.Id)!.Moving;
+        }
+
+        Assert.True(walked, "idle unit should play a walk while stepping aside");
+    }
+
+    [Fact]
+    public void OverlappedIdle_SeparatesWithoutOrbiting() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var open = FindStraightCorridor(sim, 8);
+        Assert.True(open.HasValue);
+        var (sx, sy, _, _, _, _) = open!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var stacked = FixedVector2.FromTile(sx, sy);
+        var a = sim.Units.Create(0, infantry.DefId, stacked, infantry.Hp);
+        var b = sim.Units.Create(0, infantry.DefId, stacked, infantry.Hp);
+        a.Order = UnitOrder.Idle;
+        b.Order = UnitOrder.Idle;
+        for (var i = 0; i < 16; i++) {
+            sim.Step();
+        }
+
+        var settledA = sim.Units.Get(a.Id)!;
+        var settledB = sim.Units.Get(b.Id)!;
+        Assert.True((settledA.Position - settledB.Position).LengthSquared >= 200L * 200, "idle overlap should unstick");
+        var holdA = settledA.Position;
+        var holdB = settledB.Position;
+        for (var i = 0; i < 24; i++) {
+            sim.Step();
+        }
+
+        settledA = sim.Units.Get(a.Id)!;
+        settledB = sim.Units.Get(b.Id)!;
+        Assert.True(
+            (settledA.Position - holdA).LengthSquared < 96L * 96
+            && (settledB.Position - holdB).LengthSquared < 96L * 96,
+            "idle units should not keep orbiting after they have separated");
+    }
+
+    [Fact]
+    public void OverlappedMovers_UnstickAndFollowNewOrders() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var open = FindStraightCorridor(sim, 10);
+        Assert.True(open.HasValue);
+        var (sx, sy, _, _, dx, dy) = open!.Value;
+        var stacked = FixedVector2.FromTile(sx, sy);
+        var a = sim.Units.Create(0, infantry.DefId, stacked, infantry.Hp);
+        var b = sim.Units.Create(0, infantry.DefId, stacked, infantry.Hp);
+        sim.Enqueue(new GameCommand { Type = CommandType.Move, PlayerId = 0, Source = a.Id, Destination = FixedVector2.FromTile(dx, dy) });
+        sim.Enqueue(new GameCommand { Type = CommandType.Move, PlayerId = 0, Source = b.Id, Destination = FixedVector2.FromTile(dx, sy) });
+        for (var i = 0; i < 8; i++) {
+            sim.Step();
+        }
+
+        var afterA = sim.Units.Get(a.Id)!;
+        var afterB = sim.Units.Get(b.Id)!;
+        var apart = afterA.Position - afterB.Position;
+        Assert.True(apart.LengthSquared >= 200L * 200, "stacked movers should unstick");
+        var startA = TileDist(afterA.Position.TileX, afterA.Position.TileY, dx, dy);
+        sim.Enqueue(new GameCommand { Type = CommandType.Move, PlayerId = 0, Source = a.Id, Destination = FixedVector2.FromTile(dx, dy) });
+        for (var i = 0; i < 40; i++) {
+            sim.Step();
+        }
+
+        afterA = sim.Units.Get(a.Id)!;
+        Assert.True(
+            TileDist(afterA.Position.TileX, afterA.Position.TileY, dx, dy) < startA,
+            "unstuck mover should still follow a new move order");
+    }
+
+    [Fact]
+    public void IdleCrowd_OpensLaneForMover() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var corridor = FindStraightCorridor(sim, 14);
+        Assert.True(corridor.HasValue, "need open ground for the crowd give-way test");
+        var (sx, sy, _, _, dx, dy) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var origin = FixedVector2.FromTile(sx, sy);
+        const int spacing = 360;
+        const int half = 2;
+        UnitState? mover = null;
+        for (var gy = -half; gy <= half; gy++) {
+            for (var gx = -half; gx <= half; gx++) {
+                var unit = sim.Units.Create(
+                    0,
+                    infantry.DefId,
+                    new FixedVector2(origin.X + gx * spacing, origin.Y + gy * spacing),
+                    infantry.Hp);
+                if (gx == 0 && gy == 0) {
+                    mover = unit;
+                } else {
+                    unit.Order = UnitOrder.Idle;
+                }
+            }
+        }
+
+        Assert.NotNull(mover);
+        sim.Enqueue(new GameCommand {
+            Type = CommandType.Move,
+            PlayerId = 0,
+            Source = mover!.Id,
+            Destination = FixedVector2.FromTile(dx, dy)
+        });
+        var startDist = TileDist(sx, sy, dx, dy);
+        for (var i = 0; i < 90; i++) {
+            sim.Step();
+        }
+
+        var after = sim.Units.Get(mover.Id)!;
+        Assert.True(
+            TileDist(after.Position.TileX, after.Position.TileY, dx, dy) < startDist,
+            "a soldier in the middle of an idle crowd should still close on its destination");
+    }
+
+    [Fact]
+    public void IdleRing_GivesWayToHarvester() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var corridor = FindStraightCorridor(sim, 12);
+        Assert.True(corridor.HasValue, "need open ground for the harvester cage test");
+        var (sx, sy, _, _, dx, dy) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var harvDef = pack.Registry.UnitsFor(FactionId.NAAF).First(u => u.CanHarvest);
+        var origin = FixedVector2.FromTile(sx, sy);
+        var miner = sim.Units.Create(0, harvDef.Id, origin, harvDef.HitPoints);
+        foreach (var (ox, oy) in new (int X, int Y)[] {
+            (400, 0), (-400, 0), (0, 400), (0, -400),
+            (280, 280), (-280, 280), (280, -280), (-280, -280)
+        }) {
+            var blocker = sim.Units.Create(
+                0,
+                infantry.DefId,
+                new FixedVector2(origin.X + ox, origin.Y + oy),
+                infantry.Hp);
+            blocker.Order = UnitOrder.Idle;
+        }
+
+        sim.Enqueue(new GameCommand {
+            Type = CommandType.Move,
+            PlayerId = 0,
+            Source = miner.Id,
+            Destination = FixedVector2.FromTile(dx, dy)
+        });
+        var startDist = TileDist(sx, sy, dx, dy);
+        for (var i = 0; i < 90; i++) {
+            sim.Step();
+        }
+
+        var after = sim.Units.Get(miner.Id)!;
+        Assert.True(
+            TileDist(after.Position.TileX, after.Position.TileY, dx, dy) < startDist,
+            "harvester boxed by idle infantry should still close on its destination");
     }
 
     [Fact]

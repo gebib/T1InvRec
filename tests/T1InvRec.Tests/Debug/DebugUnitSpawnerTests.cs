@@ -57,4 +57,27 @@ public sealed class DebugUnitSpawnerTests {
         Assert.Contains("naaf_extractor", result, StringComparison.Ordinal);
         Assert.True(sim.Units.Alive.Count(u => u.PlayerId == 0 && u.DefId == "naaf_extractor") >= 3);
     }
+
+    [Fact]
+    public void SpawnSidebar_AcceptsZeroThroughMaxAndPlacesTheFullCount() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            Players = [
+                new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 },
+                new SimPlayerSlot { PlayerId = 1, Faction = FactionId.ACF, IsHuman = false, SpawnSlot = 1 }
+            ]
+        });
+
+        Assert.Equal("spawn: 0", DebugUnitSpawner.SpawnSidebar(sim, pack.Registry, 0, "infantry", 0));
+        Assert.Contains("0..", DebugUnitSpawner.SpawnSidebar(sim, pack.Registry, 0, "infantry", DebugUnitSpawner.MaxCount + 1), StringComparison.Ordinal);
+
+        var before = sim.Units.Alive.Count(u => u.PlayerId == 0 && u.DefId == "naaf_ranger_squad");
+        var result = DebugUnitSpawner.SpawnSidebar(sim, pack.Registry, 0, "infantry", 80);
+        Assert.Contains("80×", result, StringComparison.Ordinal);
+        Assert.Equal(before + 80, sim.Units.Alive.Count(u => u.PlayerId == 0 && u.DefId == "naaf_ranger_squad"));
+    }
 }

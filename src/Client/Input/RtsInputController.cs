@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Client.Core;
 using T1InvRec.Data.Gameplay;
@@ -7,6 +8,7 @@ using T1InvRec.Data.World;
 using T1InvRec.Data.Loading;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
+using T1InvRec.Render.Sprites;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
 using T1InvRec.Sim.Snapshots;
@@ -38,11 +40,16 @@ public sealed class RtsInputController {
     private bool _rmbWasDown;
     private Point? _rmbOrigin;
     private bool _rmbDragged;
+    private readonly SpriteHitCache _spriteHit = new();
+    private IReadOnlyDictionary<string, Texture2D> _worldSprites = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
 
     public bool RepairMode { get; set; }
     public bool SellMode { get; set; }
     public bool DiplomacyOpen { get; set; }
     public string? PlaceDefId { get; set; }
+    private string? _placeCursorDef;
+    private int _placeCursorX;
+    private int _placeCursorY;
 
     public HashSet<int> Selected { get; } = [];
     public List<FixedVector2> Beacons { get; } = [];
@@ -62,6 +69,32 @@ public sealed class RtsInputController {
 
     public void BeginPlace(string buildingDefId) => PlaceDefId = buildingDefId;
 
+    private void SyncPlaceCursor(CommandBus bus, DefinitionRegistry data, int localPlayer, int tx, int ty) {
+        if (PlaceDefId is not null && data.HasBuilding(PlaceDefId)) {
+            if (_placeCursorDef == PlaceDefId && _placeCursorX == tx && _placeCursorY == ty) {
+                return;
+            }
+
+            bus.Submit(new GameCommand {
+                Type = CommandType.PlaceCursor,
+                PlayerId = localPlayer,
+                DefId = PlaceDefId,
+                Destination = FixedVector2.FromTile(tx, ty)
+            });
+            _placeCursorDef = PlaceDefId;
+            _placeCursorX = tx;
+            _placeCursorY = ty;
+            return;
+        }
+
+        if (_placeCursorDef is null) {
+            return;
+        }
+
+        bus.Submit(new GameCommand { Type = CommandType.PlaceCursor, PlayerId = localPlayer });
+        _placeCursorDef = null;
+    }
+
     public void NoteAction(FixedVector2 position) => _lastAction = position;
 
     public void Update(
@@ -80,7 +113,9 @@ public sealed class RtsInputController {
         int mapHeight,
         IReadOnlyList<InputEvent> events,
         float dt = 1f / 60f,
-        bool panUnbound = false) {
+        bool panUnbound = false,
+        IReadOnlyDictionary<string, Texture2D>? textures = null) {
+        _worldSprites = textures ?? _worldSprites;
         if (!InputListen.WindowActive) {
             ResetPointer();
             HoveredId = -1;
@@ -123,15 +158,16 @@ public sealed class RtsInputController {
         }
 
         HoverTile = (tx, ty);
+        SyncPlaceCursor(bus, data, localPlayer, tx, ty);
         var dest = FixedVector2.FromTile(tx, ty);
         bool Friendly(int id) => id == localPlayer || sim.Allied(localPlayer, id);
         var hoverEnemy = overMinimap
             ? EntityAtTile(snapshot, tx, ty, own: false, Friendly)
-            : HoverEnemy(snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, Friendly);
+            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: false, Friendly);
         var hoverOre = snapshot.Ore.Any(o => o.TileX == tx && o.TileY == ty);
         var hoverOwn = overMinimap
             ? EntityAtTile(snapshot, tx, ty, own: true, Friendly)
-            : HoverOwn(snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, Friendly);
+            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: true, Friendly);
         HoveredId = overHud || overMinimap
             ? -1
             : hoverOwn >= 0 ? hoverOwn : hoverEnemy;
@@ -227,6 +263,7 @@ public sealed class RtsInputController {
             _panOrigin ??= new Point(mouse.X, mouse.Y);
             var offset = new Vector2(mouse.X - _panOrigin.Value.X, mouse.Y - _panOrigin.Value.Y);
             camera.PanBy(offset * 0.2f);
+            Cursor = RtsCursorKind.Pan;
         } else {
             _panOrigin = null;
         }
@@ -594,7 +631,7 @@ public sealed class RtsInputController {
         if (_boxDrag && _boxStart is { } start) {
             Selected.Clear();
             var rect = Normalize(start, new Point(mouse.X, mouse.Y));
-            CollectBox(snapshot, camera, rect, worldVw, vh, friendly);
+            CollectBox(data, snapshot, camera, rect, worldVw, vh, friendly);
             if (Selected.Count > 0) {
                 BarkIfUnit(snapshot, UnitSelectedBark);
             }
@@ -625,19 +662,25 @@ public sealed class RtsInputController {
     }
 
     private void CollectBox(
+        DefinitionRegistry data,
         SimSnapshot snapshot,
         IsometricCamera camera,
         Rectangle rect,
         int worldVw,
         int vh,
         Func<int, bool> friendly) {
+        var lod = UnitSpriteSheets.LodDirs(camera.Zoom, snapshot.Units.Count);
         foreach (var unit in snapshot.Units) {
             if (!friendly(unit.PlayerId)) {
                 continue;
             }
 
+            if (!WorldSprite.TryUnit(data, _worldSprites, unit, snapshot.Tick, lod, out var tex, out var source, out var origin, out _)) {
+                continue;
+            }
+
             var p = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
-            if (rect.Contains(p.ToPoint())) {
+            if (rect.Intersects(SpriteHitCache.DestRect(p, origin, source.Width, source.Height, camera.ViewScale))) {
                 Selected.Add(unit.Id.Value);
             }
         }
@@ -647,48 +690,18 @@ public sealed class RtsInputController {
                 continue;
             }
 
-            if (BuildingHitsBox(camera, building, rect, worldVw, vh)) {
+            if (!WorldSprite.TryBuilding(data, _worldSprites, building.DefId, out var tex, out var source, out var origin)) {
+                continue;
+            }
+
+            var pos = camera.WorldToView(
+                BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+                BuildingFootprint.WorldY(building.TileY, building.FootprintH),
+                worldVw, vh);
+            if (rect.Intersects(SpriteHitCache.DestRect(pos, origin, source.Width, source.Height, camera.ViewScale))) {
                 Selected.Add(building.Id.Value);
             }
         }
-    }
-
-    private static bool BuildingHitsBox(
-        IsometricCamera camera,
-        SnapshotBuilding building,
-        Rectangle rect,
-        int vw,
-        int vh) {
-        var x0 = float.MaxValue;
-        var y0 = float.MaxValue;
-        var x1 = float.MinValue;
-        var y1 = float.MinValue;
-        for (var dy = 0; dy < Math.Max(1, building.FootprintH); dy++) {
-            for (var dx = 0; dx < Math.Max(1, building.FootprintW); dx++) {
-                var p = camera.WorldToView(
-                    BuildingFootprint.WorldX(building.TileX + dx, 1),
-                    BuildingFootprint.WorldY(building.TileY + dy, 1),
-                    vw, vh);
-                x0 = MathF.Min(x0, p.X);
-                y0 = MathF.Min(y0, p.Y);
-                x1 = MathF.Max(x1, p.X);
-                y1 = MathF.Max(y1, p.Y);
-                if (rect.Contains(p.ToPoint())) {
-                    return true;
-                }
-            }
-        }
-
-        if (x1 < x0) {
-            return false;
-        }
-
-        var aabb = new Rectangle(
-            (int)MathF.Floor(x0),
-            (int)MathF.Floor(y0),
-            Math.Max(1, (int)MathF.Ceiling(x1 - x0)),
-            Math.Max(1, (int)MathF.Ceiling(y1 - y0)));
-        return rect.Intersects(aabb);
     }
 
     private bool SelectedHasUnit(SimSnapshot snapshot) {
@@ -837,62 +850,59 @@ public sealed class RtsInputController {
         return p.X >= 0 && p.Y >= 0 && p.X <= vw && p.Y <= vh;
     }
 
-    private static int HoverOwn(SimSnapshot snapshot, IsometricCamera camera, int mx, int my, int vw, int vh, Func<int, bool> friendly) {
+    private int PickSprite(
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        int mx,
+        int my,
+        int vw,
+        int vh,
+        bool own,
+        Func<int, bool> friendly) {
         var best = -1;
-        var bestD = 48f * 48f;
+        var bestY = float.MinValue;
+        var lod = UnitSpriteSheets.LodDirs(camera.Zoom, snapshot.Units.Count);
         foreach (var unit in snapshot.Units) {
-            if (!friendly(unit.PlayerId)) {
+            if (friendly(unit.PlayerId) != own) {
                 continue;
             }
 
-            var p = camera.WorldToView(unit.X, unit.Y, vw, vh);
-            var d = Vector2.DistanceSquared(p, new Vector2(mx, my));
-            if (d < bestD) {
-                bestD = d;
+            if (!WorldSprite.TryUnit(data, _worldSprites, unit, snapshot.Tick, lod, out var tex, out var source, out var origin, out var flip)) {
+                continue;
+            }
+
+            var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
+            if (!_spriteHit.Hit(tex, source, pos, origin, camera.ViewScale, mx, my, flip)) {
+                continue;
+            }
+
+            if (pos.Y >= bestY) {
+                bestY = pos.Y;
                 best = unit.Id.Value;
             }
         }
 
-        if (best >= 0) {
-            return best;
-        }
-
-        return PickBuilding(snapshot, camera, mx, my, vw, vh, friendly);
-    }
-
-    private static int HoverEnemy(SimSnapshot snapshot, IsometricCamera camera, int mx, int my, int vw, int vh, Func<int, bool> friendly) {
-        var best = -1;
-        var bestD = 40f * 40f;
-        foreach (var unit in snapshot.Units) {
-            if (friendly(unit.PlayerId)) {
+        foreach (var building in snapshot.Buildings) {
+            if (friendly(building.PlayerId) != own) {
                 continue;
             }
 
-            var p = camera.WorldToView(unit.X, unit.Y, vw, vh);
-            var d = Vector2.DistanceSquared(p, new Vector2(mx, my));
-            if (d < bestD) {
-                bestD = d;
-                best = unit.Id.Value;
-            }
-        }
-
-        if (best >= 0) {
-            return best;
-        }
-
-        bestD = float.MaxValue;
-        foreach (var b in snapshot.Buildings) {
-            if (friendly(b.PlayerId)) {
+            if (!WorldSprite.TryBuilding(data, _worldSprites, building.DefId, out var tex, out var source, out var origin)) {
                 continue;
             }
 
-            if (!HitsBuilding(camera, b, mx, my, vw, vh, out var d)) {
+            var pos = camera.WorldToView(
+                BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+                BuildingFootprint.WorldY(building.TileY, building.FootprintH),
+                vw, vh);
+            if (!_spriteHit.Hit(tex, source, pos, origin, camera.ViewScale, mx, my)) {
                 continue;
             }
 
-            if (d < bestD) {
-                bestD = d;
-                best = b.Id.Value;
+            if (pos.Y >= bestY) {
+                bestY = pos.Y;
+                best = building.Id.Value;
             }
         }
 
@@ -956,51 +966,6 @@ public sealed class RtsInputController {
         }
 
         return -1;
-    }
-
-    private static int PickBuilding(SimSnapshot snapshot, IsometricCamera camera, int mx, int my, int vw, int vh, Func<int, bool> friendly) {
-        var best = -1;
-        var bestD = float.MaxValue;
-        foreach (var b in snapshot.Buildings) {
-            if (!friendly(b.PlayerId)) {
-                continue;
-            }
-
-            if (!HitsBuilding(camera, b, mx, my, vw, vh, out var d)) {
-                continue;
-            }
-
-            if (d < bestD) {
-                bestD = d;
-                best = b.Id.Value;
-            }
-        }
-
-        return best;
-    }
-
-    private static bool HitsBuilding(
-        IsometricCamera camera,
-        SnapshotBuilding building,
-        int mx,
-        int my,
-        int vw,
-        int vh,
-        out float distanceSquared) {
-        var pos = camera.WorldToView(
-            BuildingFootprint.WorldX(building.TileX, building.FootprintW),
-            BuildingFootprint.WorldY(building.TileY, building.FootprintH),
-            vw, vh);
-        distanceSquared = Vector2.DistanceSquared(pos, new Vector2(mx, my));
-        var tile = camera.ScreenToTile(mx, my, vw, vh);
-        if (BuildingFootprint.Contains(building.TileX, building.TileY, building.FootprintW, building.FootprintH, tile.tileX, tile.tileY)) {
-            distanceSquared = Math.Min(distanceSquared, 1f);
-            return true;
-        }
-
-        var radius = IsometricCamera.TileWidth * camera.ViewScale * Math.Max(building.FootprintW, building.FootprintH) * 0.55f;
-        radius = Math.Max(radius, 48f * camera.ViewScale);
-        return distanceSquared < radius * radius;
     }
 
     private bool IssueOrder(

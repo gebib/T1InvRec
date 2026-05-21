@@ -16,6 +16,10 @@ public sealed class CommandValidator {
             return false;
         }
 
+        if (command.Type == CommandType.PlaceCursor) {
+            return true;
+        }
+
         if (command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.Repair or CommandType.Sell or CommandType.HoldCancel) {
             if ((command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.HoldCancel) && command.Source.IsNone) {
                 return true;

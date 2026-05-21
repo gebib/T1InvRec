@@ -77,7 +77,9 @@ float4 MainPS(VertexShaderOutput input) : COLOR
 #else
     float4 texel = UnitTextures.Sample(UnitSampler, float3(input.TexCoord, input.Slice));
 #endif
-    float3 rgb = lerp(texel.rgb, texel.rgb * input.Tint.rgb, texel.a);
+    float key = step(0.28, texel.r) * step(0.28, texel.b) * step(texel.g, 0.155) * step(abs(texel.r - texel.b), 0.16);
+    float shade = max(texel.r, texel.b);
+    float3 rgb = lerp(texel.rgb, input.Tint.rgb * shade, key);
     return float4(rgb, texel.a * input.Tint.a);
 }
 

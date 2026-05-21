@@ -18,5 +18,6 @@ public enum CommandType {
     Repair = 7,
     Sell = 8,
     Deploy = 9,
-    HoldCancel = 10
+    HoldCancel = 10,
+    PlaceCursor = 11
 }

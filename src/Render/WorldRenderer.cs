@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Data.Definitions;
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
+using T1InvRec.Data.World;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
 using T1InvRec.Render.FogOfWar;
@@ -26,6 +28,7 @@ public sealed class WorldRenderer {
     private readonly FogOfWarRenderer _fog = new();
     public MinimapRenderer Minimap { get; } = new();
     public DayNightCycle DayNight { get; } = new();
+    public TeamColorPass TeamColor { get; } = new();
 
     public void Draw(
         GraphicsDevice device,
@@ -45,18 +48,25 @@ public sealed class WorldRenderer {
         int localPlayer = 0,
         bool tileGrid = false,
         int hoveredId = -1,
-        bool showMapBounds = false) {
+        bool showMapBounds = false,
+        bool collisionBoxes = false) {
         device.Clear(Color.Lerp(new Color(10, 14, 22), DayNight.Ambient, 0.15f));
         DrawBatch.Begin(spriteBatch);
         _terrain.Draw(spriteBatch, map, snapshot, camera, textures, pixel, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         _fog.Draw(spriteBatch, pixel, map, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
         _terrain.DrawProps(spriteBatch, map, snapshot, camera, textures, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
-        _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId);
+        spriteBatch.End();
+        _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId, TeamColor);
+        DrawBatch.Begin(spriteBatch);
         if (showMapBounds) {
             DrawMapRectBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
         }
         if (tileGrid) {
             _terrain.DrawTileGrid(spriteBatch, pixel, map, camera, worldVw, worldVh);
+        }
+
+        if (collisionBoxes) {
+            DrawCollisionBoxes(spriteBatch, pixel, data, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
         }
 
         spriteBatch.End();
@@ -75,6 +85,89 @@ public sealed class WorldRenderer {
         var blue = new Color(40, 120, 255);
         DrawClosedPoly(spriteBatch, pixel, outer, red, thickness: 3f);
         DrawClosedPoly(spriteBatch, pixel, inner, blue, thickness: 2f);
+    }
+
+    private static void DrawCollisionBoxes(
+        SpriteBatch spriteBatch,
+        Texture2D pixel,
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        int vw,
+        int vh,
+        bool fogEnabled,
+        int localPlayer) {
+        var unitColor = new Color(255, 214, 64);
+        var buildingColor = new Color(48, 210, 255);
+        foreach (var unit in snapshot.Units) {
+            var ux = WorldCoords.FixedToTile(unit.X);
+            var uy = WorldCoords.FixedToTile(unit.Y);
+            if (fogEnabled && unit.PlayerId != localPlayer
+                && !snapshot.IsFogVisible(localPlayer, ux, uy, snapshot.MapWidth)) {
+                continue;
+            }
+
+            var radius = data.TryGetUnit(unit.DefId, out var def)
+                ? def.CollisionRadiusUnits
+                : CollisionBody.InfantryRadius;
+            DrawWorldCircle(spriteBatch, pixel, camera, unit.X, unit.Y, radius, vw, vh, unitColor, 1.5f);
+        }
+
+        foreach (var building in snapshot.Buildings) {
+            if (fogEnabled && building.PlayerId != localPlayer
+                && !BuildingFootprint.AnyTile(
+                    building.TileX, building.TileY, building.FootprintW, building.FootprintH,
+                    (x, y) => snapshot.IsFogVisible(localPlayer, x, y, snapshot.MapWidth))) {
+                continue;
+            }
+
+            DrawWorldRect(spriteBatch, pixel, camera, building.TileX, building.TileY, building.FootprintW, building.FootprintH, vw, vh, buildingColor, 2f);
+        }
+    }
+
+    private static void DrawWorldRect(
+        SpriteBatch spriteBatch,
+        Texture2D pixel,
+        IsometricCamera camera,
+        int tileX,
+        int tileY,
+        int tilesW,
+        int tilesH,
+        int vw,
+        int vh,
+        Color color,
+        float thickness) {
+        var corners = BuildingFootprint.WorldCorners(tileX, tileY, tilesW, tilesH);
+        var pts = new Vector2[corners.Length];
+        for (var i = 0; i < corners.Length; i++) {
+            pts[i] = camera.WorldToView(corners[i].X, corners[i].Y, vw, vh);
+        }
+
+        DrawClosedPoly(spriteBatch, pixel, pts, color, thickness);
+    }
+
+    private static void DrawWorldCircle(
+        SpriteBatch spriteBatch,
+        Texture2D pixel,
+        IsometricCamera camera,
+        int worldX,
+        int worldY,
+        int radius,
+        int vw,
+        int vh,
+        Color color,
+        float thickness) {
+        const int segments = 12;
+        var r = Math.Max(8, radius);
+        var pts = new Vector2[segments];
+        for (var i = 0; i < segments; i++) {
+            var a = i * (MathF.PI * 2f / segments);
+            var wx = worldX + (int)MathF.Round(MathF.Cos(a) * r);
+            var wy = worldY + (int)MathF.Round(MathF.Sin(a) * r);
+            pts[i] = camera.WorldToView(wx, wy, vw, vh);
+        }
+
+        DrawClosedPoly(spriteBatch, pixel, pts, color, thickness);
     }
 
     private static void DrawClosedPoly(SpriteBatch spriteBatch, Texture2D pixel, Vector2[] pts, Color color, float thickness) {

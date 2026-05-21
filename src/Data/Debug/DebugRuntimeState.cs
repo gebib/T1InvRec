@@ -23,6 +23,8 @@ public sealed class DebugRuntimeState {
     public int? FrozenHour { get; set; }
     /// <summary>When true, draw the iso tile grid overlay. Off by default.</summary>
     public bool ShowTileGrid { get; set; }
+    /// <summary>When true, draw unit collision circles and building footprint rectangles.</summary>
+    public bool ShowCollisionBox { get; set; }
     /// <summary>When true, draw the live gameplay debug overlay (top-left). Off by default.</summary>
     public bool ShowDebugInfo { get; set; }
     /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
@@ -41,6 +43,8 @@ public sealed class DebugRuntimeState {
     public string AutoSkirmishMapId { get; set; } = "";
     /// <summary>Index into the alphabetical map list for the next cycle launch.</summary>
     public int AutoSkirmishCycleIndex { get; set; }
+    /// <summary>Next slot-palette index for auto/quicky skirmish team colors (0–7).</summary>
+    public int AutoSkirmishCycleColorIndex { get; set; }
     /// <summary>Optional live map list (pack + catalog). Falls back to the skirmish catalog.</summary>
     public Func<IReadOnlyList<ListedMapInfo>>? ListMaps { get; set; }
     public Action<bool>? PersistUnlockCampaigns { get; set; }

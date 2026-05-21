@@ -11,14 +11,14 @@ namespace T1InvRec.Render;
 public static class DrawBatch {
     public static readonly SamplerState Sampler = SamplerState.LinearClamp;
 
-    public static void Begin(SpriteBatch spriteBatch, BlendState? blend = null, Matrix? transform = null) {
+    public static void Begin(SpriteBatch spriteBatch, BlendState? blend = null, Matrix? transform = null, Effect? effect = null) {
         spriteBatch.Begin(
             SpriteSortMode.Deferred,
             blend ?? BlendState.NonPremultiplied,
             Sampler,
             DepthStencilState.None,
             RasterizerState.CullNone,
-            null,
+            effect,
             transform ?? Matrix.Identity);
     }
 }

@@ -40,6 +40,7 @@ public static class DebugPlayCommands {
         ctx.Runtime.CloseOverlayRequested = true;
         var maps = AutoSkirmishMaps.ForRuntime(ctx.Runtime);
         ctx.Print("quicky_skirmish: " + AutoSkirmishMaps.Status(ctx.Runtime, maps)
+                  + "  " + AutoSkirmishColors.Status(ctx.Runtime)
                   + " · NAAF vs ACF ("
                   + AiDifficultyCatalog.DebugLabel(ctx.Runtime.AutoSkirmishDifficulty) + ")");
     }
@@ -102,7 +103,7 @@ public static class DebugPlayCommands {
         if (toggle is { } on) {
             ctx.Runtime.AutoSkirmish = on;
             var label = AiDifficultyCatalog.DebugLabel(ctx.Runtime.AutoSkirmishDifficulty);
-            var mapStatus = AutoSkirmishMaps.Status(ctx.Runtime, maps);
+            var mapStatus = AutoSkirmishMaps.Status(ctx.Runtime, maps) + "  " + AutoSkirmishColors.Status(ctx.Runtime);
             if (on && !ctx.Runtime.InMatch) {
                 ctx.Runtime.QuickySkirmishRequested = true;
                 ctx.Runtime.CloseOverlayRequested = true;
@@ -122,7 +123,8 @@ public static class DebugPlayCommands {
     private static void PrintStatus(DebugCommandContext ctx, IReadOnlyList<ListedMapInfo> maps) {
         ctx.Print("auto_skirmis: " + CoreDebugCommands.Flag(ctx.Runtime.AutoSkirmish)
                   + "  AI " + AiDifficultyCatalog.DebugLabel(ctx.Runtime.AutoSkirmishDifficulty)
-                  + "  " + AutoSkirmishMaps.Status(ctx.Runtime, maps));
+                  + "  " + AutoSkirmishMaps.Status(ctx.Runtime, maps)
+                  + "  " + AutoSkirmishColors.Status(ctx.Runtime));
     }
 
     private static void ListMaps(DebugCommandContext ctx) {

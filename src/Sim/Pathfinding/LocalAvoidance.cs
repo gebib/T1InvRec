@@ -1,11 +1,16 @@
+using T1InvRec.Data.World;
 using T1InvRec.Sim.Core;
+using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Sim.Pathfinding;
 
 /*
  * File: src/Sim/Pathfinding/LocalAvoidance.cs
  *
- * Neighbor detours and idle give-way when A* hits another unit.
+ * Standard RTS crowding: terrain is PathGrid; friendlies are not nav walls.
+ * Idle allies step off a mover's heading (make-way). Ordered units keep their
+ * paths and only sidestep equals / enemies. Idle-idle resolution is radial so
+ * packed troops do not form a vortex. No unit-type special cases.
  */
 
 internal static class LocalAvoidance {
@@ -13,6 +18,14 @@ internal static class LocalAvoidance {
         (1, 0), (-1, 0), (0, 1), (0, -1),
         (1, 1), (1, -1), (-1, 1), (-1, -1),
     ];
+
+    internal static int PassagePriority(UnitOrder order) {
+        return order == UnitOrder.Idle ? 0 : 1;
+    }
+
+    internal static bool ShouldYield(int blockerPriority, int moverPriority, bool friendly) {
+        return friendly && blockerPriority < moverPriority;
+    }
 
     internal static FixedVector2 Detour(
         PathGrid grid,
@@ -53,14 +66,75 @@ internal static class LocalAvoidance {
         return bestScore == long.MaxValue ? position : position.MoveTowards(best, speed);
     }
 
-    internal static (int Dx, int Dy)[] GiveWayOrder(int fromX, int fromY, int moverX, int moverY) {
-        var ordered = Neighbors.ToArray();
-        Array.Sort(ordered, (a, b) => {
-            var da = Dist2(fromX + a.Dx, fromY + a.Dy, moverX, moverY);
-            var db = Dist2(fromX + b.Dx, fromY + b.Dy, moverX, moverY);
-            return db.CompareTo(da);
-        });
-        return ordered;
+    internal static (int X, int Y) PerpSlip(int dx, int dy, int dist, int amount, int sign) {
+        if (dist <= 0 || amount <= 0) {
+            return (0, 0);
+        }
+
+        return (-dy * sign * amount / dist, dx * sign * amount / dist);
+    }
+
+    internal static int YieldSign(int cross, int deadband, int fallbackSign) {
+        if (cross > deadband) {
+            return 1;
+        }
+
+        if (cross < -deadband) {
+            return -1;
+        }
+
+        return fallbackSign == 0 ? 1 : fallbackSign;
+    }
+
+    internal static (int X, int Y) YieldOffset(
+        int headingX,
+        int headingY,
+        int headingLen,
+        int fromX,
+        int fromY,
+        int fromDist,
+        int amount,
+        int sign,
+        bool inLane) {
+        var rx = 0;
+        var ry = 0;
+        if (fromDist > 0) {
+            var away = Math.Max(32, amount / 2);
+            rx = fromX * away / fromDist;
+            ry = fromY * away / fromDist;
+            if (headingLen > 0) {
+                var along = (rx * (long)headingX + ry * (long)headingY) / headingLen;
+                if (along > 0) {
+                    rx -= (int)(headingX * along / headingLen);
+                    ry -= (int)(headingY * along / headingLen);
+                }
+            }
+        }
+
+        if (!inLane) {
+            return (rx, ry);
+        }
+
+        var (px, py) = PerpSlip(headingX, headingY, headingLen, amount, sign);
+        return (px + rx, py + ry);
+    }
+
+    internal static int LookAhead(int minDist) {
+        return minDist + WorldMetrics.UnitsPerTile;
+    }
+
+    internal static (int X, int Y) UnstickOffset(int idA, int idB, int radius) {
+        var len = Math.Max(64, radius);
+        return ((idA * 3 + idB * 7) & 7) switch {
+            0 => (len, 0),
+            1 => (len, len),
+            2 => (0, len),
+            3 => (-len, len),
+            4 => (-len, 0),
+            5 => (-len, -len),
+            6 => (0, -len),
+            _ => (len, -len)
+        };
     }
 
     private static long Dist2(int ax, int ay, int bx, int by) {

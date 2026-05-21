@@ -17,6 +17,8 @@ public sealed class AudioManager {
     public UnitBarkPlayer UnitBarks { get; } = new();
     private SoundEffectInstance? _music;
     private string? _musicId;
+    private readonly Dictionary<string, List<string>> _worldPools = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Random _sfxRng = new();
 
     public void LoadFrom(string contentRoot) {
         void Add(string id, params string[] rels) {
@@ -28,6 +30,7 @@ public sealed class AudioManager {
 
                 using var stream = new MemoryStream(File.ReadAllBytes(path));
                 Sfx.Load(id, SoundEffect.FromStream(stream));
+                RegisterWorldClip(id);
                 return;
             }
         }
@@ -35,12 +38,24 @@ public sealed class AudioManager {
         Add("click", Path.Combine("_disposable", "audio", "ui_click_disposable.wav"));
         Add("ui_hover", Path.Combine("_disposable", "audio", "ui_hover_disposable.wav"));
         Add("confirm", Path.Combine("_disposable", "audio", "ui_confirm_disposable.wav"));
-        Add("shot", Path.Combine("_disposable", "audio", "shot_disposable.wav"));
         Add("explode", Path.Combine("_disposable", "audio", "explode_disposable.wav"));
         Add("harvest", Path.Combine("_disposable", "audio", "harvest_disposable.wav"));
         Add("deposit", Path.Combine("_disposable", "audio", "deposit_disposable.wav"));
         Add("menu", Path.Combine("_disposable", "audio", "menu_disposable.wav"));
         Add("skirmish", Path.Combine("_disposable", "audio", "match_disposable.wav"));
+
+        var audioDir = Path.Combine(contentRoot, "_disposable", "audio");
+        if (Directory.Exists(audioDir)) {
+            foreach (var file in Directory.GetFiles(audioDir, "shot*_disposable.wav")) {
+                var stem = Path.GetFileNameWithoutExtension(file);
+                var id = stem.EndsWith("_disposable", StringComparison.OrdinalIgnoreCase)
+                    ? stem[..^"_disposable".Length]
+                    : stem;
+                using var stream = new MemoryStream(File.ReadAllBytes(file));
+                Sfx.Load(id, SoundEffect.FromStream(stream));
+                RegisterWorldClip(id);
+            }
+        }
         var voice = Path.Combine(contentRoot, "Audio", "Voice");
         if (Directory.Exists(voice)) {
             foreach (var file in Directory.GetFiles(voice, "*.wav", SearchOption.AllDirectories)) {
@@ -71,7 +86,7 @@ public sealed class AudioManager {
 
         _music?.Stop();
         _music?.Dispose();
-        _music = Sfx.CreateLoop(id, 0.36f);
+        _music = Sfx.CreateLoop(id, id == "menu" ? 0.24f : 0.36f);
         _musicId = id;
         _music?.Play();
     }
@@ -95,8 +110,71 @@ public sealed class AudioManager {
     }
 
     public void PlayWorld(string kind, int worldX, int worldY, Vector2 screenPos, int viewportWidth, int viewportHeight, float zoom) {
-        var id = kind switch {
-            "shot" => "shot",
+        var id = ResolveWorldId(kind);
+        if (id is "unit_ready" or "construction_complete" or "not_enough_resources" or "training" or "sir" or "yes_sir" or "acknowledged"
+            or "battle_control_online" or "you_are_victorious" or "you_have_lost") {
+            Sfx.PlayUi(id);
+            return;
+        }
+
+        if (id == "harvest") {
+            if (_harvestCooldown > 0f) {
+                return;
+            }
+
+            _harvestCooldown = 0.38f;
+        }
+
+        if (screenPos.X < -64 || screenPos.Y < -64 || screenPos.X > viewportWidth + 64 || screenPos.Y > viewportHeight + 64) {
+            return;
+        }
+
+        var worldTiles = new Vector3(worldX / 1024f, 0f, worldY / 1024f);
+        var isShot = kind.StartsWith("shot", StringComparison.OrdinalIgnoreCase);
+        var isHarvest = string.Equals(kind, "harvest", StringComparison.OrdinalIgnoreCase);
+        var pitch = isShot && !kind.StartsWith("shot_cannon", StringComparison.OrdinalIgnoreCase)
+            ? (float)(_sfxRng.NextDouble() * 0.16 - 0.08)
+            : isShot
+                ? (float)(_sfxRng.NextDouble() * 0.08 - 0.10)
+                : isHarvest
+                    ? (float)(_sfxRng.NextDouble() * 0.12 - 0.06)
+                    : 0f;
+        var volume = kind.StartsWith("shot_cannon", StringComparison.OrdinalIgnoreCase) ? 0.92f : 0.75f;
+        Sfx.PlayPositional(id, worldTiles, screenPos, viewportWidth, viewportHeight, zoom, volume, pitch);
+    }
+
+    private void RegisterWorldClip(string id) {
+        if (!id.StartsWith("shot", StringComparison.OrdinalIgnoreCase)) {
+            return;
+        }
+
+        var pool = id;
+        var cut = id.LastIndexOf('_');
+        if (cut > 4 && int.TryParse(id[(cut + 1)..], out _)) {
+            pool = id[..cut];
+        }
+
+        if (!_worldPools.TryGetValue(pool, out var list)) {
+            list = [];
+            _worldPools[pool] = list;
+        }
+
+        if (!list.Contains(id, StringComparer.OrdinalIgnoreCase)) {
+            list.Add(id);
+        }
+
+        if (!_worldPools.TryGetValue("shot", out var fallback)) {
+            fallback = [];
+            _worldPools["shot"] = fallback;
+        }
+
+        if (!fallback.Contains(id, StringComparer.OrdinalIgnoreCase) && pool.StartsWith("shot_smallarms", StringComparison.OrdinalIgnoreCase)) {
+            fallback.Add(id);
+        }
+    }
+
+    private string ResolveWorldId(string kind) {
+        var mapped = kind switch {
             "explode" => "explode",
             "harvest" => "harvest",
             "deposit" => "deposit",
@@ -109,26 +187,17 @@ public sealed class AudioManager {
             "training" => "training",
             _ => kind
         };
-        if (id is "unit_ready" or "construction_complete" or "not_enough_resources" or "training" or "sir" or "yes_sir" or "acknowledged"
-            or "battle_control_online" or "you_are_victorious" or "you_have_lost") {
-            Sfx.PlayUi(id);
-            return;
+        if (_worldPools.TryGetValue(mapped, out var list) && list.Count > 0) {
+            return list[_sfxRng.Next(list.Count)];
         }
 
-        if (id == "harvest") {
-            if (_harvestCooldown > 0f) {
-                return;
-            }
-
-            _harvestCooldown = 0.28f;
+        if (mapped.StartsWith("shot_", StringComparison.OrdinalIgnoreCase)
+            && _worldPools.TryGetValue("shot", out var fallback)
+            && fallback.Count > 0) {
+            return fallback[_sfxRng.Next(fallback.Count)];
         }
 
-        if (screenPos.X < -64 || screenPos.Y < -64 || screenPos.X > viewportWidth + 64 || screenPos.Y > viewportHeight + 64) {
-            return;
-        }
-
-        var worldTiles = new Vector3(worldX / 1024f, 0f, worldY / 1024f);
-        Sfx.PlayPositional(id, worldTiles, screenPos, viewportWidth, viewportHeight, zoom);
+        return mapped;
     }
 
     public void PlayBark(string id) => Sfx.PlayUi(id);

@@ -13,6 +13,17 @@ public sealed class HudOverlayTests {
     }
 
     [Fact]
+    public void Tabs_AreSquareEnoughForEmblems() {
+        var hud = new HudOverlay { Slots = Slots(4) };
+        hud.Layout(1920, 1080, 1f);
+        Assert.Equal(4, hud.TabRects.Count);
+        foreach (var tab in hud.TabRects) {
+            Assert.True(tab.Height >= 52);
+            Assert.True(tab.Width >= 70);
+        }
+    }
+
+    [Fact]
     public void Grid_StaysShortWhenFewOptions() {
         var hud = new HudOverlay { Slots = Slots(4) };
         hud.Layout(1920, 1080, 1f);

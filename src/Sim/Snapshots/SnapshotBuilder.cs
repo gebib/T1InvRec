@@ -26,7 +26,7 @@ public sealed class SnapshotBuilder {
             var def = data.Unit(unit.DefId);
             unitSnaps.Add(new SnapshotUnit(
                 unit.Id, unit.PlayerId, unit.DefId, unit.Position.X, unit.Position.Y, unit.Hp, def.MaxHp,
-                unit.Cargo, unit.Facing, unit.Moving, VeterancySystem.Rank(unit.Xp)));
+                unit.Cargo, unit.Facing, unit.Moving, VeterancySystem.Rank(unit.Xp), unit.FireFlash > 0));
         }
 
         var buildingSnaps = new List<SnapshotBuilding>(buildings.Alive.Count);

@@ -185,6 +185,13 @@ public static class RenderDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
         registry.Register("render", "render lod|bounds|facings ...", "Toggles lod/bounds/facings debug. Not implemented yet.", "Render", ctx => ctx.NotImplementedYet("render"));
         registry.Register("activate_tile_grid", "activate_tile_grid [true|false]", "Shows or hides the isometric tile grid.", "Render", ActivateTileGrid);
+        registry.Register(
+            "show_collition_box",
+            "show_collition_box [true|false]",
+            "Shows or hides physics collision: unit circles and building ground footprints.",
+            "Render",
+            ShowCollisionBox,
+            "show_collision_box");
         registry.Register("show_debug_info", "show_debug_info [true|false]", "Shows or hides the live gameplay debug overlay.", "Render", ShowDebugInfo);
         registry.Register("pan_unbound", "pan_unbound [true|false]", "Debug: pan to the outer red map edge and show red/blue bounds. Off = minimap and scroll stay inside the blue limit.", "Render", PanUnbound);
     }
@@ -203,6 +210,22 @@ public static class RenderDebugCommands {
 
         ctx.Runtime.ShowTileGrid = parsed.Value;
         ctx.Print("activate_tile_grid: " + CoreDebugCommands.Flag(parsed.Value));
+    }
+
+    private static void ShowCollisionBox(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print("show_collition_box: " + CoreDebugCommands.Flag(ctx.Runtime.ShowCollisionBox));
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: show_collition_box [true|false]");
+            return;
+        }
+
+        ctx.Runtime.ShowCollisionBox = parsed.Value;
+        ctx.Print("show_collition_box: " + CoreDebugCommands.Flag(parsed.Value));
     }
 
     private static void ShowDebugInfo(DebugCommandContext ctx) {

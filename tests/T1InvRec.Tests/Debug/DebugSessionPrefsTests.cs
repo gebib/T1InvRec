@@ -7,6 +7,7 @@ public sealed class DebugSessionPrefsTests {
     public void FromRuntime_ApplyTo_RoundTripsSessionFlags() {
         var source = new DebugRuntimeState {
             ShowTileGrid = true,
+            ShowCollisionBox = true,
             ShowDebugInfo = true,
             PanUnbound = true,
             FogOfWar = false,
@@ -20,6 +21,7 @@ public sealed class DebugSessionPrefsTests {
         source.AutoSkirmishCycleMaps = false;
         source.AutoSkirmishMapId = "Sk_1v1_hilo";
         source.AutoSkirmishCycleIndex = 3;
+        source.AutoSkirmishCycleColorIndex = 5;
         source.Style.TransparencyPercent = 40;
         source.Style.Background = new DebugRgb(1, 2, 3);
         source.Style.WindowWidth = 800;
@@ -29,6 +31,7 @@ public sealed class DebugSessionPrefsTests {
         DebugSessionPrefs.FromRuntime(source).ApplyTo(dest);
 
         Assert.True(dest.ShowTileGrid);
+        Assert.True(dest.ShowCollisionBox);
         Assert.True(dest.ShowDebugInfo);
         Assert.True(dest.PanUnbound);
         Assert.False(dest.FogOfWar);
@@ -42,6 +45,7 @@ public sealed class DebugSessionPrefsTests {
         Assert.False(dest.AutoSkirmishCycleMaps);
         Assert.Equal("Sk_1v1_hilo", dest.AutoSkirmishMapId);
         Assert.Equal(3, dest.AutoSkirmishCycleIndex);
+        Assert.Equal(5, dest.AutoSkirmishCycleColorIndex);
         Assert.Equal(40, dest.Style.TransparencyPercent);
         Assert.Equal(new DebugRgb(1, 2, 3), dest.Style.Background);
         Assert.Equal(800, dest.Style.WindowWidth);
@@ -55,6 +59,7 @@ public sealed class DebugSessionPrefsTests {
             var store = DebugSessionPrefsStore.LoadOrCreate(temp);
             Assert.True(store.CreatedNew);
             store.Prefs.ShowTileGrid = true;
+            store.Prefs.ShowCollisionBox = true;
             store.Prefs.AutoSkirmish = true;
             store.Prefs.AutoSkirmishDifficulty = 0;
             store.Prefs.FogOfWar = false;
@@ -64,6 +69,7 @@ public sealed class DebugSessionPrefsTests {
             var loaded = DebugSessionPrefsStore.LoadOrCreate(temp);
             Assert.False(loaded.CreatedNew);
             Assert.True(loaded.Prefs.ShowTileGrid);
+            Assert.True(loaded.Prefs.ShowCollisionBox);
             Assert.True(loaded.Prefs.AutoSkirmish);
             Assert.Equal(0, loaded.Prefs.AutoSkirmishDifficulty);
             Assert.False(loaded.Prefs.FogOfWar);

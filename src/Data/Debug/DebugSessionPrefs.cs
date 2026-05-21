@@ -8,6 +8,7 @@ namespace T1InvRec.Data.Debug;
 /// </summary>
 public sealed class DebugSessionPrefs {
     public bool ShowTileGrid { get; set; }
+    public bool ShowCollisionBox { get; set; }
     public bool ShowDebugInfo { get; set; }
     public bool PanUnbound { get; set; }
     public bool FogOfWar { get; set; } = true;
@@ -20,6 +21,7 @@ public sealed class DebugSessionPrefs {
     public bool AutoSkirmishCycleMaps { get; set; } = true;
     public string AutoSkirmishMapId { get; set; } = "";
     public int AutoSkirmishCycleIndex { get; set; }
+    public int AutoSkirmishCycleColorIndex { get; set; }
     public int TransparencyPercent { get; set; }
     public string Background { get; set; } = DebugTerminalStyle.DefaultBackground.ToHex();
     public string Frame { get; set; } = DebugTerminalStyle.DefaultFrame.ToHex();
@@ -34,6 +36,7 @@ public sealed class DebugSessionPrefs {
         var style = runtime.Style;
         return new DebugSessionPrefs {
             ShowTileGrid = runtime.ShowTileGrid,
+            ShowCollisionBox = runtime.ShowCollisionBox,
             ShowDebugInfo = runtime.ShowDebugInfo,
             PanUnbound = runtime.PanUnbound,
             FogOfWar = runtime.FogOfWar,
@@ -46,6 +49,7 @@ public sealed class DebugSessionPrefs {
             AutoSkirmishCycleMaps = runtime.AutoSkirmishCycleMaps,
             AutoSkirmishMapId = runtime.AutoSkirmishMapId ?? "",
             AutoSkirmishCycleIndex = runtime.AutoSkirmishCycleIndex,
+            AutoSkirmishCycleColorIndex = runtime.AutoSkirmishCycleColorIndex,
             TransparencyPercent = style.TransparencyPercent,
             Background = style.Background.ToHex(),
             Frame = style.Frame.ToHex(),
@@ -60,6 +64,7 @@ public sealed class DebugSessionPrefs {
 
     public void ApplyTo(DebugRuntimeState runtime) {
         runtime.ShowTileGrid = ShowTileGrid;
+        runtime.ShowCollisionBox = ShowCollisionBox;
         runtime.ShowDebugInfo = ShowDebugInfo;
         runtime.PanUnbound = PanUnbound;
         runtime.FogOfWar = FogOfWar;
@@ -72,6 +77,7 @@ public sealed class DebugSessionPrefs {
         runtime.AutoSkirmishCycleMaps = AutoSkirmishCycleMaps;
         runtime.AutoSkirmishMapId = AutoSkirmishMapId ?? "";
         runtime.AutoSkirmishCycleIndex = Math.Max(0, AutoSkirmishCycleIndex);
+        runtime.AutoSkirmishCycleColorIndex = AutoSkirmishColors.Wrap(AutoSkirmishCycleColorIndex);
         runtime.SimSpeed = DebugTimeScale.Multiplier(runtime.GameSpeedSetting);
 
         var style = runtime.Style;

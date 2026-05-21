@@ -15,6 +15,10 @@ public sealed class BuildingDef {
     public int HitPoints { get; set; }
     public int PowerProvided { get; set; }
     public int PowerRequired { get; set; }
+    /// <summary>
+    ///     Occupied tiles for PathGrid / placement / flow fields. Must match the building's
+    ///     ground coverage (placeholder 128px sprites are 2×2). Not a sprite AABB.
+    /// </summary>
     public int WidthTiles { get; set; } = 2;
     public int HeightTiles { get; set; } = 2;
     public string[] Prerequisites { get; set; } = [];

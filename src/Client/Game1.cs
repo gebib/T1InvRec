@@ -21,6 +21,7 @@ using T1InvRec.Data.Replays;
 using T1InvRec.Platform.Interfaces;
 using T1InvRec.Platform.Online;
 using T1InvRec.Render;
+using T1InvRec.Render.Shaders;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.HUD;
 using T1InvRec.UI.ImGui;
@@ -118,6 +119,7 @@ public class Game1 : Game {
         _ui.Initialize(GraphicsDevice, _spriteBatch, _uiFont, _pixel, sdf, typeface);
         if (_pack is not null) {
             _match.Load(GraphicsDevice, _spriteBatch, _pixel, _uiFont, typeface, _pack);
+            _match.TeamColor.Effect = TryLoadEffect(TeamColorPass.ContentName);
             _match.ReturnedToMenu += ExitBattleToMenu;
         }
 
@@ -250,6 +252,7 @@ public class Game1 : Game {
             _match.GameSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.GameSpeedSetting);
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
             _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
+            _match.ShowCollisionBox = _terminal.Session.Runtime.ShowCollisionBox;
             _match.ShowDebugInfo = _terminal.Session.Runtime.ShowDebugInfo;
             _match.PanUnbound = _terminal.Session.Runtime.PanUnbound;
             _match.FogOfWar = _terminal.Session.Runtime.FogOfWar;
@@ -257,7 +260,8 @@ public class Game1 : Game {
             _match.AutoSkirmish = _terminal.Session.Runtime.AutoSkirmish;
             _match.AutoSkirmishDifficulty = _terminal.Session.Runtime.AutoSkirmishDifficulty;
             _match.AutoSkirmishMapLabel = AutoSkirmishMaps.Status(
-                _terminal.Session.Runtime, AutoSkirmishMaps.ForRuntime(_terminal.Session.Runtime));
+                _terminal.Session.Runtime, AutoSkirmishMaps.ForRuntime(_terminal.Session.Runtime))
+                + "  " + AutoSkirmishColors.Status(_terminal.Session.Runtime);
             _match.UiScale = DisplayResolutions.UiScale(_prefs.Prefs.Resolution);
             if (_input.Stack.TerminalOpen) {
                 _match.ApplyClock(_match.FrozenHour, 0f, _match.DayNightSpeed);
@@ -519,6 +523,7 @@ public class Game1 : Game {
             setup.Slots[1].Difficulty = difficulty;
         }
 
+        AutoSkirmishColors.ApplyForLaunch(setup, runtime);
         runtime.PersistSession?.Invoke();
         if (_ui.Host is { } host) {
             host.Launch(setup);
@@ -649,7 +654,7 @@ public class Game1 : Game {
 
         _cursorTextures.Clear();
         var root = _pack?.ContentRoot ?? Path.Combine("content", "T1InvRec");
-        foreach (var name in new[] { "default", "select", "move", "attack", "harvest", "no", "place", "repair", "sell" }) {
+        foreach (var name in RtsCursor.TextureStems) {
             var path = Path.Combine(root, "_disposable", "cursors", name + "_disposable.png");
             if (!File.Exists(path)) {
                 continue;

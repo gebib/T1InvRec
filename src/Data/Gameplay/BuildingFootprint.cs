@@ -16,6 +16,15 @@ public static class BuildingFootprint {
         return WorldCoords.TileToFixed(tileY) + Math.Max(1, heightTiles) * WorldMetrics.HalfTileUnits;
     }
 
+    /// <summary>World-space AABB of the occupied tiles (the PathGrid blocker, not a scaled iso diamond).</summary>
+    public static (int X, int Y)[] WorldCorners(int tileX, int tileY, int widthTiles, int heightTiles) {
+        var x0 = WorldCoords.TileToFixed(tileX);
+        var y0 = WorldCoords.TileToFixed(tileY);
+        var x1 = WorldCoords.TileToFixed(tileX + Math.Max(1, widthTiles));
+        var y1 = WorldCoords.TileToFixed(tileY + Math.Max(1, heightTiles));
+        return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+    }
+
     public static bool Contains(int originX, int originY, int widthTiles, int heightTiles, int tileX, int tileY) {
         var w = Math.Max(1, widthTiles);
         var h = Math.Max(1, heightTiles);

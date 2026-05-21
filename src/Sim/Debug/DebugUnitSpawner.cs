@@ -1,3 +1,4 @@
+using T1InvRec.Data.Debug.Commands;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
@@ -11,11 +12,15 @@ namespace T1InvRec.Sim.Debug;
 ///     <c>Data/Debug</c> and <c>Client/Debug</c>.
 /// </summary>
 public static class DebugUnitSpawner {
-    public const int MaxCount = 64;
+    public const int MaxCount = DebugSpawnCommands.MaxCount;
 
     public static string SpawnSidebar(Simulation sim, DefinitionRegistry data, int playerId, string tab, int count) {
-        if (count < 1 || count > MaxCount) {
-            return "spawn: count must be 1.." + MaxCount;
+        if (count < 0 || count > MaxCount) {
+            return "spawn: count must be 0.." + MaxCount;
+        }
+
+        if (count == 0) {
+            return "spawn: 0";
         }
 
         var faction = FactionOf(sim, playerId);
@@ -30,16 +35,19 @@ public static class DebugUnitSpawner {
         }
 
         var enemy = EnemyHq(sim, playerId) ?? hq;
-        var spots = FrontSpots(sim, hq, enemy, count);
-        var spawned = 0;
-        foreach (var (x, y) in spots) {
-            sim.Units.Create(playerId, def.Id, FixedVector2.FromTile(x, y), def.MaxHp);
-            spawned++;
+        var spots = FrontPositions(sim, hq, enemy, count);
+        if (spots.Count == 0) {
+            return "spawn: no walkable tiles toward the enemy";
         }
 
-        return spawned == 0
-            ? "spawn: no walkable tiles toward the enemy"
-            : "spawn: " + spawned + "× " + def.Id + " (" + tab + " slot 1)";
+        sim.Units.EnsureCapacity(count);
+        var enemyPos = FixedVector2.FromTile(enemy.TileX, enemy.TileY);
+        foreach (var pos in spots) {
+            var unit = sim.Units.Create(playerId, def.Id, pos, def.MaxHp);
+            unit.Facing = UnitFacing.FromDelta(enemyPos.X - pos.X, enemyPos.Y - pos.Y);
+        }
+
+        return "spawn: " + spots.Count + "× " + def.Id + " (" + tab + " slot 1)";
     }
 
     private static FactionId FactionOf(Simulation sim, int playerId) {
@@ -73,7 +81,31 @@ public static class DebugUnitSpawner {
         return best;
     }
 
-    private static List<(int X, int Y)> FrontSpots(Simulation sim, BuildingState hq, BuildingState enemy, int count) {
+    private static List<FixedVector2> FrontPositions(Simulation sim, BuildingState hq, BuildingState enemy, int count) {
+        var tiles = FrontTiles(sim, hq, enemy, count);
+        if (tiles.Count == 0) {
+            return [];
+        }
+
+        var spots = new List<FixedVector2>(count);
+        var step = Math.Max(CollisionBody.InfantryRadius * 2, FixedVector2.UnitsPerTile / 4);
+        for (var i = 0; i < count; i++) {
+            var tile = tiles[i % tiles.Count];
+            var stack = i / tiles.Count;
+            var pos = FixedVector2.FromTile(tile.X, tile.Y);
+            if (stack > 0) {
+                var col = stack % 8;
+                var row = (stack / 8) % 8;
+                pos += new FixedVector2((col - 4) * step, (row - 4) * step);
+            }
+
+            spots.Add(pos);
+        }
+
+        return spots;
+    }
+
+    private static List<(int X, int Y)> FrontTiles(Simulation sim, BuildingState hq, BuildingState enemy, int count) {
         var taken = new HashSet<long>();
         foreach (var unit in sim.Units.Alive) {
             taken.Add(Pack(unit.Position.TileX, unit.Position.TileY));
@@ -82,7 +114,8 @@ public static class DebugUnitSpawner {
         var enemyX = enemy.TileX + Math.Max(1, enemy.FootprintW) / 2;
         var enemyY = enemy.TileY + Math.Max(1, enemy.FootprintH) / 2;
         var ranked = new List<(int X, int Y, int Ring, int ToEnemy)>();
-        for (var r = 1; r <= 16; r++) {
+        var maxRing = Math.Max(sim.PathGrid.Width, sim.PathGrid.Height);
+        for (var r = 1; r <= maxRing && ranked.Count < count; r++) {
             foreach (var (x, y) in RingAroundFootprint(hq, r)) {
                 if (!sim.PathGrid.IsWalkable(x, y) || taken.Contains(Pack(x, y))) {
                     continue;
@@ -97,7 +130,7 @@ public static class DebugUnitSpawner {
             return ring != 0 ? ring : a.ToEnemy.CompareTo(b.ToEnemy);
         });
 
-        var spots = new List<(int X, int Y)>(count);
+        var spots = new List<(int X, int Y)>(Math.Min(count, ranked.Count));
         foreach (var tile in ranked) {
             if (spots.Count >= count) {
                 break;
@@ -110,6 +143,15 @@ public static class DebugUnitSpawner {
 
             spots.Add((tile.X, tile.Y));
             taken.Add(key);
+        }
+
+        if (spots.Count == 0) {
+            foreach (var (x, y) in RingAroundFootprint(hq, 1)) {
+                if (sim.PathGrid.IsWalkable(x, y)) {
+                    spots.Add((x, y));
+                    break;
+                }
+            }
         }
 
         return spots;

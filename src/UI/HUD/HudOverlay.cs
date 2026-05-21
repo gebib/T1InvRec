@@ -37,9 +37,6 @@ public sealed class HudSlot {
 
 /// <summary>In-match RA2-style right sidebar.</summary>
 public sealed class HudOverlay {
-    private static readonly Color AlliedBlue = new(48, 80, 140);
-    private static readonly Color Silver = new(180, 188, 196);
-
     public int Credits { get; set; }
     public int Ore { get; set; }
     public int Oil { get; set; }
@@ -62,8 +59,12 @@ public sealed class HudOverlay {
     public IReadOnlyList<HudSlot> Slots { get; set; } = [];
     public int SlotCapacity { get; set; }
     public UiTypeface? Typeface { get; set; }
+    /// <summary>Local slot color. Cameo magenta patches remap through <see cref="RecolorCameo"/>.</summary>
+    public Color CameoTeam { get; set; } = Color.White;
+    public Func<Texture2D, Color, Texture2D>? RecolorCameo { get; set; }
     public Rectangle Sidebar { get; private set; }
     public Rectangle MinimapBounds { get; private set; }
+    public IReadOnlyList<Rectangle> TabRects => _tabRects;
     public int SidebarWidth { get; private set; }
     public float Time { get; set; }
     public string ClockText { get; set; } = "00:00";
@@ -135,6 +136,7 @@ public sealed class HudOverlay {
         _pad = Px(10);
         _creditsH = Px(62);
         var btnH = Px(34);
+        var tabH = Px(56);
         var slotH = Px(92);
         var gap = Px(4);
         var scrollW = Px(8);
@@ -150,7 +152,7 @@ public sealed class HudOverlay {
         y = _repairRect.Bottom + _pad;
         var tabW = inner / 4;
         for (var i = 0; i < 4; i++) {
-            _tabRects[i] = new Rectangle(x + _pad + i * tabW, y, tabW - 2, btnH);
+            _tabRects[i] = new Rectangle(x + _pad + i * tabW, y, tabW - 2, tabH);
         }
 
         y = _tabRects[0].Bottom + _pad;
@@ -315,12 +317,12 @@ public sealed class HudOverlay {
     public void Draw(SpriteBatch batch, Texture2D pixel, SpriteFont font, IReadOnlyDictionary<string, Texture2D> textures) {
         DrawClock(batch, pixel, font);
         DrawDiplomacy(batch, pixel, font);
-        Fill(batch, pixel, Sidebar, new Color(12, 22, 32, 235));
+        textures.TryGetValue("hud_metal", out var metal);
+        FillMetal(batch, pixel, metal, Sidebar, new Color(36, 42, 50));
+        Bevel(batch, pixel, Sidebar, raised: true);
         Fill(batch, pixel, new Rectangle(Sidebar.X, 0, 3, Sidebar.Height), UiTheme.Cyan);
-        UiPixel.Border(batch, pixel, Sidebar, new Color(28, 48, 62), 1);
         var bar = new Rectangle(Sidebar.X + _pad, _pad, Sidebar.Width - _pad * 2, _creditsH);
-        Fill(batch, pixel, bar, new Color(8, 14, 20, 230));
-        UiPixel.Border(batch, pixel, bar, new Color(42, 58, 72), 1);
+        RecessedWell(batch, pixel, bar);
         string line1;
         string line2;
         if (Faction == FactionId.UFO_Kethrani) {
@@ -337,14 +339,20 @@ public sealed class HudOverlay {
 
         DrawText(batch, font, line1, new Vector2(bar.X + 8, bar.Y + 6), new Color(232, 196, 110), Type(UiType.Small));
         DrawText(batch, font, line2, new Vector2(bar.X + 8, bar.Y + 6 + UiTypeface.LineBox(Type(UiType.Small), line1)), LowPower ? UiTheme.Orange : UiTheme.CyanSoft, Type(UiType.Small));
+        DrawPowerBar(batch, pixel, bar);
 
-        Fill(batch, pixel, new Rectangle(MinimapBounds.X - 4, MinimapBounds.Y - 4, MinimapBounds.Width + 8, MinimapBounds.Height + 8), new Color(160, 166, 176));
-        UiPixel.Border(batch, pixel, new Rectangle(MinimapBounds.X - 4, MinimapBounds.Y - 4, MinimapBounds.Width + 8, MinimapBounds.Height + 8), new Color(230, 232, 236), 2);
+        var radar = new Rectangle(MinimapBounds.X - 5, MinimapBounds.Y - 5, MinimapBounds.Width + 10, MinimapBounds.Height + 10);
+        Fill(batch, pixel, radar, new Color(52, 58, 66));
+        Bevel(batch, pixel, radar, raised: true);
         UiPixel.Border(batch, pixel, MinimapBounds, Color.Black, 2);
 
         DrawChromeButton(batch, pixel, font, textures, _repairRect, "REPAIR", "btn_repair", RepairMode, _hoverRepair);
         DrawChromeButton(batch, pixel, font, textures, _sellRect, "SELL", "btn_sell", SellMode, _hoverSell);
 
+        var tabStrip = Rectangle.Union(_tabRects[0], _tabRects[3]);
+        tabStrip.Inflate(2, 2);
+        Fill(batch, pixel, tabStrip, new Color(58, 64, 72));
+        Bevel(batch, pixel, tabStrip, raised: true);
         DrawTab(batch, pixel, textures, _tabRects[0], "tab_buildings", Tab == Ra2Tab.Buildings, BuildingsUnlocked, _hoverTab == 0);
         DrawTab(batch, pixel, textures, _tabRects[1], "tab_defense", Tab == Ra2Tab.Defense, DefenseUnlocked, _hoverTab == 1);
         DrawTab(batch, pixel, textures, _tabRects[2], "tab_infantry", Tab == Ra2Tab.Infantry, InfantryUnlocked, _hoverTab == 2);
@@ -357,7 +365,10 @@ public sealed class HudOverlay {
             }
 
             var hover = i == _hoverSlot;
-            Panel(batch, pixel, rect, new Color(8, 10, 14), hover ? UiTheme.Orange : new Color(70, 78, 88), hover ? 2 : 1);
+            RecessedWell(batch, pixel, rect);
+            if (hover) {
+                UiPixel.Border(batch, pixel, rect, UiTheme.Cyan, 2);
+            }
             if (i >= Slots.Count) {
                 continue;
             }
@@ -365,9 +376,10 @@ public sealed class HudOverlay {
             var slot = Slots[i];
             var iconTint = slot.Locked || slot.Dimmed ? new Color(70, 74, 80) : Color.White;
             if (textures.TryGetValue(slot.IconKey, out var icon)) {
+                var painted = RecolorCameo?.Invoke(icon, CameoTeam) ?? icon;
                 var box = SquareInside(new Rectangle(rect.X + 6, rect.Y + 4, rect.Width - 12, Math.Max(24, rect.Height - 24)));
-                var dest = Contain(icon.Width, icon.Height, box);
-                batch.Draw(icon, dest, iconTint);
+                var dest = Contain(painted.Width, painted.Height, box);
+                batch.Draw(painted, dest, iconTint);
             }
 
             if (slot.InProgress) {
@@ -460,8 +472,9 @@ public sealed class HudOverlay {
         var x = (Sidebar.X - size.X) / 2f;
         var box = new Rectangle((int)x - 14, 8, (int)size.X + 28, (int)size.Y + 12);
         Fill(batch, pixel, box, new Color(8, 14, 20, 220));
-        UiPixel.Border(batch, pixel, box, new Color(42, 58, 72), 1);
-        DrawText(batch, font, text, new Vector2(box.X + 14, box.Y + 5), new Color(232, 210, 140), Type(UiType.Title));
+        UiPixel.Border(batch, pixel, box, UiTheme.Cyan, 1);
+        Fill(batch, pixel, new Rectangle(box.X + 1, box.Y + 1, box.Width - 2, 1), new Color(94, 220, 255, 80));
+        DrawText(batch, font, text, new Vector2(box.X + 14, box.Y + 5), UiTheme.CyanSoft, Type(UiType.Title));
     }
 
     private void DrawCountBadge(
@@ -528,14 +541,20 @@ public sealed class HudOverlay {
         string iconKey,
         bool on,
         bool hover) {
-        var fill = on ? new Color(80, 140, 40) : hover ? new Color(48, 96, 176) : AlliedBlue;
-        Panel(batch, pixel, rect, fill, hover || on ? UiTheme.Orange : Silver, hover ? 2 : 1);
+        var fill = on ? new Color(10, 48, 64) : hover ? new Color(48, 58, 70) : new Color(38, 46, 56);
+        Fill(batch, pixel, rect, fill);
+        Bevel(batch, pixel, rect, raised: !on);
+        if (on || hover) {
+            UiPixel.Border(batch, pixel, rect, on ? UiTheme.Cyan : UiTheme.CyanSoft, on ? 2 : 1);
+        }
+
         if (iconKey.Length > 0 && textures.TryGetValue(iconKey, out var icon)) {
-            batch.Draw(icon, new Rectangle(rect.X + 4, rect.Y + 4, 22, rect.Height - 8), Color.White);
+            var iconBox = new Rectangle(rect.X + 4, rect.Y + 4, Math.Min(22, rect.Height - 8), rect.Height - 8);
+            batch.Draw(icon, Contain(icon.Width, icon.Height, iconBox), on ? Color.White : new Color(180, 210, 220));
         }
 
         var size = Measure(font, label, Type(UiType.Small));
-        DrawText(batch, font, label, new Vector2(rect.X + (rect.Width - size.X) / 2f, rect.Y + (rect.Height - size.Y) / 2f), Color.White, Type(UiType.Small));
+        DrawText(batch, font, label, new Vector2(rect.X + (rect.Width - size.X) / 2f, rect.Y + (rect.Height - size.Y) / 2f), on ? UiTheme.CyanSoft : Color.White, Type(UiType.Small));
     }
 
     private static void DrawTab(
@@ -547,11 +566,24 @@ public sealed class HudOverlay {
         bool on,
         bool unlocked,
         bool hover) {
-        var fill = !unlocked ? new Color(28, 32, 36) : on ? new Color(60, 120, 200) : hover ? new Color(48, 96, 176) : AlliedBlue;
-        Panel(batch, pixel, rect, fill, unlocked && (hover || on) ? UiTheme.Orange : Silver, 1);
+        var fill = !unlocked ? new Color(22, 24, 28) : on ? new Color(16, 42, 56) : hover ? new Color(52, 60, 70) : new Color(40, 46, 54);
+        Fill(batch, pixel, rect, fill);
+        Bevel(batch, pixel, rect, raised: unlocked && !on);
+        if (unlocked && (on || hover)) {
+            UiPixel.Border(batch, pixel, rect, on ? UiTheme.Cyan : UiTheme.CyanSoft, on ? 2 : 1);
+            if (on) {
+                Fill(batch, pixel, new Rectangle(rect.X + 2, rect.Y + 2, rect.Width - 4, 2), new Color(0, 163, 255, 90));
+            }
+        }
+
         if (textures.TryGetValue(iconKey, out var icon)) {
-            var dest = Contain(icon.Width, icon.Height, new Rectangle(rect.X + 2, rect.Y + 2, rect.Width - 4, rect.Height - 4));
-            batch.Draw(icon, dest, unlocked ? Color.White : new Color(80, 80, 80));
+            var dest = Contain(icon.Width, icon.Height, new Rectangle(rect.X + 3, rect.Y + 3, rect.Width - 6, rect.Height - 6));
+            var tint = !unlocked
+                ? new Color(118, 152, 162)
+                : on ? Color.White
+                : hover ? new Color(210, 245, 255)
+                : new Color(170, 220, 230);
+            batch.Draw(icon, dest, tint);
         }
     }
 
@@ -617,8 +649,43 @@ public sealed class HudOverlay {
         UiPixel.Fill(batch, pixel, bounds, color);
     }
 
-    private static void Panel(SpriteBatch batch, Texture2D pixel, Rectangle bounds, Color fill, Color border, int thickness) {
-        Fill(batch, pixel, bounds, fill);
-        UiPixel.Border(batch, pixel, bounds, border, thickness);
+    private void DrawPowerBar(SpriteBatch batch, Texture2D pixel, Rectangle bar) {
+        var track = new Rectangle(bar.X + 8, bar.Bottom - 9, bar.Width - 16, 5);
+        Fill(batch, pixel, track, new Color(8, 10, 14));
+        var need = Math.Max(1, PowerRequired);
+        var frac = PowerRequired <= 0 ? 1f : Math.Clamp(PowerProvided / (float)need, 0f, 1f);
+        var fillW = Math.Max(0, (int)((track.Width - 2) * frac));
+        if (fillW > 0) {
+            Fill(batch, pixel, new Rectangle(track.X + 1, track.Y + 1, fillW, track.Height - 2), LowPower ? UiTheme.Orange : UiTheme.Cyan);
+        }
+    }
+
+    private static void Bevel(SpriteBatch batch, Texture2D pixel, Rectangle bounds, bool raised) {
+        var hi = raised ? new Color(92, 102, 114, 220) : new Color(10, 12, 14, 220);
+        var lo = raised ? new Color(10, 12, 14, 220) : new Color(80, 90, 102, 180);
+        Fill(batch, pixel, new Rectangle(bounds.X, bounds.Y, bounds.Width, 1), hi);
+        Fill(batch, pixel, new Rectangle(bounds.X, bounds.Y, 1, bounds.Height), hi);
+        Fill(batch, pixel, new Rectangle(bounds.X, bounds.Bottom - 1, bounds.Width, 1), lo);
+        Fill(batch, pixel, new Rectangle(bounds.Right - 1, bounds.Y, 1, bounds.Height), lo);
+    }
+
+    private static void RecessedWell(SpriteBatch batch, Texture2D pixel, Rectangle bounds) {
+        Fill(batch, pixel, bounds, new Color(10, 12, 16, 230));
+        Bevel(batch, pixel, bounds, raised: false);
+    }
+
+    private static void FillMetal(SpriteBatch batch, Texture2D pixel, Texture2D? metal, Rectangle dest, Color fallback) {
+        if (metal is null || dest.Width <= 0 || dest.Height <= 0) {
+            Fill(batch, pixel, dest, fallback);
+            return;
+        }
+
+        for (var y = dest.Y; y < dest.Bottom; y += metal.Height) {
+            for (var x = dest.X; x < dest.Right; x += metal.Width) {
+                var w = Math.Min(metal.Width, dest.Right - x);
+                var h = Math.Min(metal.Height, dest.Bottom - y);
+                batch.Draw(metal, new Rectangle(x, y, w, h), new Rectangle(0, 0, w, h), Color.White);
+            }
+        }
     }
 }

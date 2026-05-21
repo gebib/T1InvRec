@@ -30,11 +30,15 @@ public sealed class CombatSystem {
     public List<CombatEvent> Events { get; } = [];
     public Func<int, int, bool>? IsAllied { get; set; }
 
-    public void Tick(DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
+    public void Tick(DefinitionRegistry data, UnitStore units, BuildingStore buildings, DeterministicRng rng) {
         Events.Clear();
         foreach (var unit in units.Alive.ToArray()) {
             if (!unit.Alive) {
                 continue;
+            }
+
+            if (unit.FireFlash > 0) {
+                unit.FireFlash--;
             }
 
             var def = data.Unit(unit.DefId);
@@ -57,6 +61,12 @@ public sealed class CombatSystem {
                 unit.Target = Acquire(units, buildings, unit, weapon.RangeTiles);
                 targetUnit = units.Get(unit.Target);
                 targetBuilding = buildings.Get(unit.Target);
+                if (!unit.Target.IsNone && unit.Cooldown <= 0) {
+                    var aim = targetUnit?.Position ?? BuildingCenter(targetBuilding!);
+                    Face(unit, aim);
+                    unit.Cooldown = RollFireCooldown(weapon.CooldownTicks, rng);
+                    continue;
+                }
             }
 
             if (unit.Target.IsNone) {
@@ -64,6 +74,7 @@ public sealed class CombatSystem {
             }
 
             var targetPos = targetUnit?.Position ?? BuildingCenter(targetBuilding!);
+            Face(unit, targetPos);
             var range = weapon.RangeTiles * FixedVector2.UnitsPerTile;
             var delta = targetPos - unit.Position;
             if (delta.LengthSquared > (long)range * range) {
@@ -78,8 +89,9 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            unit.Cooldown = weapon.CooldownTicks;
-            Events.Add(new CombatEvent("shot", unit.Position, unit.PlayerId));
+            unit.Cooldown = RollFireCooldown(weapon.CooldownTicks, rng);
+            unit.FireFlash = 3;
+            Events.Add(new CombatEvent(ShotKind(weapon.ProjectileFamily), unit.Position, unit.PlayerId));
 
             if (targetUnit is { Alive: true }) {
                 targetUnit.Hp -= weapon.Damage;
@@ -100,7 +112,7 @@ public sealed class CombatSystem {
             }
         }
 
-        TickTurrets(data, units, buildings);
+        TickTurrets(data, units, buildings, rng);
     }
 
     private EntityId Acquire(UnitStore units, BuildingStore buildings, UnitState self, int rangeTiles) {
@@ -141,9 +153,13 @@ public sealed class CombatSystem {
         return best;
     }
 
+    private static void Face(UnitState unit, FixedVector2 target) {
+        unit.Facing = UnitFacing.FromDelta(target.X - unit.Position.X, target.Y - unit.Position.Y);
+    }
+
     private bool Allied(int a, int b) => IsAllied?.Invoke(a, b) == true;
 
-    private void TickTurrets(DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
+    private void TickTurrets(DefinitionRegistry data, UnitStore units, BuildingStore buildings, DeterministicRng rng) {
         foreach (var building in buildings.Alive.ToArray()) {
             if (!building.Alive || !building.IsComplete) {
                 continue;
@@ -167,8 +183,8 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            building.Cooldown = weapon.CooldownTicks;
-            Events.Add(new CombatEvent("shot", origin, building.PlayerId));
+            building.Cooldown = RollFireCooldown(weapon.CooldownTicks, rng);
+            Events.Add(new CombatEvent(ShotKind(weapon.ProjectileFamily), origin, building.PlayerId));
             var targetUnit = units.Get(target);
             var targetBuilding = buildings.Get(target);
             if (targetUnit is { Alive: true }) {
@@ -185,6 +201,24 @@ public sealed class CombatSystem {
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Next shot wait in ticks: base cooldown plus a deterministic stagger so a squad does not fire in lockstep.
+    /// </summary>
+    public static int RollFireCooldown(int baseTicks, DeterministicRng rng) {
+        var baseWait = Math.Max(1, baseTicks);
+        var spread = Math.Max(1, (baseWait + 2) / 3);
+        return Math.Max(1, baseWait - spread + rng.Next(spread * 2 + 1));
+    }
+
+    private static string ShotKind(string projectileFamily) {
+        return projectileFamily switch {
+            "cannon" => "shot_cannon",
+            "beam" => "shot_beam",
+            "missile" => "shot_missile",
+            _ => "shot_smallarms"
+        };
     }
 
     private static FixedVector2 BuildingCenter(BuildingState building) {

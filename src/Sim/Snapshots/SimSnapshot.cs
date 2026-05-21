@@ -9,7 +9,7 @@ namespace T1InvRec.Sim.Snapshots;
  */
 
 public readonly struct SnapshotUnit {
-    public SnapshotUnit(EntityId id, int playerId, string defId, int x, int y, int hp, int maxHp, int cargo, int facing, bool moving, int rank = 0) {
+    public SnapshotUnit(EntityId id, int playerId, string defId, int x, int y, int hp, int maxHp, int cargo, int facing, bool moving, int rank = 0, bool firing = false) {
         Id = id;
         PlayerId = playerId;
         DefId = defId;
@@ -21,6 +21,7 @@ public readonly struct SnapshotUnit {
         Facing = facing;
         Moving = moving;
         Rank = rank;
+        Firing = firing;
     }
 
     public EntityId Id { get; }
@@ -35,6 +36,7 @@ public readonly struct SnapshotUnit {
     public bool Moving { get; }
     /// <summary>0 regular, 1 veteran, 2 elite, 3 heroic.</summary>
     public int Rank { get; }
+    public bool Firing { get; }
 }
 
 public readonly struct SnapshotBuilding {

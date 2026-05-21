@@ -29,7 +29,8 @@ public sealed class UnitDef {
     public bool CanHarvest => string.Equals(Category, "harvester", StringComparison.OrdinalIgnoreCase);
     public bool CanDeploy => string.Equals(Category, "mcv", StringComparison.OrdinalIgnoreCase);
     public int CargoCapacity => CanHarvest ? 200 : 0;
-    public int Radius => 1;
+    /// <summary>Circle radius in fixed-point world units. Pathfinding still uses tiles; this is local avoidance.</summary>
+    public int CollisionRadiusUnits => CollisionBody.UnitRadius(Category);
     public int MoveSpeed => Math.Max(48, Speed) * 4;
     public string SidebarTab => Category is "infantry" or "hero" ? "infantry" : "vehicles";
     public string Sprite => SkirmishKit.Sprite(Id);

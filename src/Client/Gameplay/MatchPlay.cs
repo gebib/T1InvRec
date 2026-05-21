@@ -14,6 +14,7 @@ using T1InvRec.Data.World;
 using T1InvRec.Render;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
+using T1InvRec.Render.Shaders;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
 using T1InvRec.UI.HUD;
@@ -51,10 +52,14 @@ public sealed partial class MatchPlay : IDisposable {
     private float _speed = 1f;
     private bool _hudWired;
     private int _debugSimSteps;
+    private int _hoverNameId = -1;
+    private double _hoverNameSince;
+    private double _matchTime;
     private readonly List<(int Id, string Name, Color Color)> _seatInfo = [];
 
     public bool Running => _loop.Sim is not null;
     public HudOverlay Hud => _hud;
+    public TeamColorPass TeamColor => _world.TeamColor;
 
     public void Load(GraphicsDevice device, SpriteBatch batch, Texture2D pixel, SpriteFont font, UiTypeface? typeface, DataPack pack) {
         _device = device;
@@ -94,6 +99,7 @@ public sealed partial class MatchPlay : IDisposable {
         var players = new List<SimPlayerSlot>();
         _playerColors.Clear();
         _seatInfo.Clear();
+        _world.TeamColor.ClearCameos();
         var humanIndex = occupied.FindIndex(s => s.Kind == MatchSlotKind.Human);
         _localPlayer = humanIndex < 0 ? 0 : humanIndex;
         _localFaction = occupied[_localPlayer].Faction == FactionId.None ? FactionId.NAAF : occupied[_localPlayer].Faction;
@@ -155,6 +161,7 @@ public sealed partial class MatchPlay : IDisposable {
         _hud.Time = (float)gameTime.TotalGameTime.TotalSeconds;
         var worldVw = Math.Max(64, vw);
         ApplyClock(FrozenHour, (float)gameTime.ElapsedGameTime.TotalSeconds, DayNightSpeed);
+        _matchTime = gameTime.TotalGameTime.TotalSeconds;
 
         var mouse = DeviceInput.Mouse();
         var tick0 = _loop.Sim.Tick;
@@ -166,7 +173,7 @@ public sealed partial class MatchPlay : IDisposable {
 
                 var screen = _camera.WorldToView(x, y, worldVw, vh);
                 _audio.PlayWorld(kind, x, y, screen, worldVw, vh, _camera.ViewScale);
-                if (kind is "shot" or "explode" or "place") {
+                if (kind.StartsWith("shot", StringComparison.Ordinal) || kind is "explode" or "place") {
                     _input.NoteAction(FixedVector2.FromTile(WorldCoords.FixedToTile(x), WorldCoords.FixedToTile(y)));
                 }
             });
@@ -190,7 +197,7 @@ public sealed partial class MatchPlay : IDisposable {
                     _input.Update(
                         _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
                         _hud.Sidebar, _hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
-                        (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound);
+                        (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures);
                     _hud.RepairMode = _input.RepairMode;
                     _hud.SellMode = _input.SellMode;
                     _hud.DiplomacyOpen = _input.DiplomacyOpen;
@@ -201,6 +208,11 @@ public sealed partial class MatchPlay : IDisposable {
                     _cursor.Kind = _input.Cursor;
                     _cursor.PlaceSpriteKey = PlaceSpriteKey;
                     _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed, mouse.RightButton == ButtonState.Pressed);
+                }
+
+                if (_input.HoveredId != _hoverNameId) {
+                    _hoverNameId = _input.HoveredId;
+                    _hoverNameSince = _matchTime;
                 }
 
                 _camera.ClampToMap(_loop.Sim.Map, worldVw, vh, PanUnbound);
@@ -229,7 +241,7 @@ public sealed partial class MatchPlay : IDisposable {
         var worldVw = Math.Max(64, vw);
         _world.Draw(
             _device, _batch, _loop.Sim.Map, _data, snapshot, _camera,
-            _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId, PanUnbound);
+            _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId, PanUnbound, ShowCollisionBox);
         DrawBatch.Begin(_batch);
         var box = _input.CurrentBox(DeviceInput.Mouse().X, DeviceInput.Mouse().Y);
         if (box is { } r) {
@@ -239,11 +251,16 @@ public sealed partial class MatchPlay : IDisposable {
             _batch.Draw(_pixel, new Rectangle(r.Right, r.Y, 1, r.Height), Color.Lime);
         }
 
-        DrawPlacementTiles(worldVw, vh);
+        var placeOk = DrawPlacementTiles(worldVw, vh);
         _batch.End();
+        DrawPlacementGhost(worldVw, vh, placeOk);
         _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UiBatch.Sampler);
         DrawHoverNames(snapshot, worldVw, vh);
         _hud.ClockText = _world.DayNight.ClockText;
+        _hud.CameoTeam = _playerColors.GetValueOrDefault(_localPlayer, Color.White);
+        _hud.RecolorCameo = _device is { } device
+            ? (tex, team) => _world.TeamColor.Recolor(device, tex, team)
+            : null;
         _hud.Draw(_batch, _pixel, _font, _textures);
         _batch.End();
         DrawBatch.Begin(_batch);
@@ -260,6 +277,7 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     public bool ShowTileGrid { get; set; }
+    public bool ShowCollisionBox { get; set; }
     public bool ShowDebugInfo { get; set; }
     /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
     public bool PanUnbound { get; set; }
@@ -608,13 +626,14 @@ public sealed partial class MatchPlay : IDisposable {
             AddPrefer("icon_" + icon, $"_disposable/hud/icon_{icon}_disposable.png");
         }
 
-        Add("tab_buildings", "UI/HUD/tab_buildings.png");
-        Add("tab_defense", "UI/HUD/tab_defense.png");
-        Add("tab_infantry", "UI/HUD/tab_infantry.png");
-        Add("tab_vehicles", "UI/HUD/tab_vehicles.png");
-        Add("btn_repair", "UI/HUD/btn_repair.png");
-        Add("btn_sell", "UI/HUD/btn_sell.png");
-        foreach (var cursor in new[] { "default", "select", "move", "attack", "harvest", "no", "place", "repair", "sell" }) {
+        AddPrefer("hud_metal", "_disposable/hud/metal_strip_disposable.png");
+        AddPreferMip("tab_buildings", false, "UI/HUD/tab_buildings.png", "_disposable/hud/tab_buildings_disposable.png");
+        AddPreferMip("tab_defense", false, "UI/HUD/tab_defense.png", "_disposable/hud/tab_defense_disposable.png");
+        AddPreferMip("tab_infantry", false, "UI/HUD/tab_infantry.png", "_disposable/hud/tab_infantry_disposable.png");
+        AddPreferMip("tab_vehicles", false, "UI/HUD/tab_vehicles.png", "_disposable/hud/tab_vehicles_disposable.png");
+        AddPrefer("btn_repair", "UI/HUD/btn_repair.png", "_disposable/hud/btn_repair_disposable.png");
+        AddPrefer("btn_sell", "UI/HUD/btn_sell.png", "_disposable/hud/btn_sell_disposable.png");
+        foreach (var cursor in RtsCursor.TextureStems) {
             AddPrefer("cursor_" + cursor, $"_disposable/cursors/{cursor}_disposable.png");
         }
 
@@ -628,6 +647,14 @@ public sealed partial class MatchPlay : IDisposable {
             for (var i = 0; i < 4; i++) {
                 Add(stem + "_" + i, stem + "_" + i + ".png");
             }
+
+            foreach (var anim in new[] { "idle", "walk", "attack" }) {
+                Add(stem + "_" + anim + "_32", stem + "_" + anim + "_32.png");
+            }
+        }
+
+        foreach (var fx in new[] { "smallarms", "cannon", "beam", "missile" }) {
+            AddPrefer("fx_muzzle_" + fx, "_disposable/sprites/fx_muzzle_" + fx + "_disposable.png");
         }
 
         foreach (var building in data.Buildings.Values) {
@@ -637,8 +664,14 @@ public sealed partial class MatchPlay : IDisposable {
         return loaded;
     }
 
+    private const double HoverNameDelaySeconds = 2;
+
     private void DrawHoverNames(Sim.Snapshots.SimSnapshot snapshot, int worldVw, int vh) {
         if (_font is null || _batch is null || _data is null || _pixel is null || _input.HoveredId < 0) {
+            return;
+        }
+
+        if (_input.HoveredId != _hoverNameId || _matchTime - _hoverNameSince < HoverNameDelaySeconds) {
             return;
         }
 
@@ -744,13 +777,13 @@ public sealed partial class MatchPlay : IDisposable {
         }
     }
 
-    private void DrawPlacementTiles(int worldVw, int vh) {
+    private bool DrawPlacementTiles(int worldVw, int vh) {
         if (_batch is null || _pixel is null || _data is null || _loop.Sim is null || _input.PlaceDefId is null) {
-            return;
+            return false;
         }
 
         if (!_data.TryGetBuilding(_input.PlaceDefId, out var def)) {
-            return;
+            return false;
         }
 
         var (ox, oy) = _input.HoverTile;
@@ -765,21 +798,33 @@ public sealed partial class MatchPlay : IDisposable {
             DrawIsoDiamond(tile.TileX, tile.TileY, worldVw, vh, color);
         }
 
-        DrawPlacementGhost(def.Sprite, ox, oy, def.WidthTiles, def.HeightTiles, worldVw, vh, allOk);
+        return allOk;
     }
 
-    private void DrawPlacementGhost(string sprite, int originX, int originY, int width, int height, int worldVw, int vh, bool ok) {
-        if (_batch is null || !_textures.TryGetValue(sprite, out var tex)) {
+    private void DrawPlacementGhost(int worldVw, int vh, bool ok) {
+        if (_batch is null || _data is null || _input.PlaceDefId is null) {
             return;
         }
 
+        if (!_data.TryGetBuilding(_input.PlaceDefId, out var def)) {
+            return;
+        }
+
+        if (!_textures.TryGetValue(def.Sprite, out var tex)) {
+            return;
+        }
+
+        var (ox, oy) = _input.HoverTile;
         var pos = _camera.WorldToView(
-            BuildingFootprint.WorldX(originX, width),
-            BuildingFootprint.WorldY(originY, height),
+            BuildingFootprint.WorldX(ox, def.WidthTiles),
+            BuildingFootprint.WorldY(oy, def.HeightTiles),
             worldVw, vh);
         var origin = new Vector2(tex.Width * 0.5f, tex.Height - 8f);
-        var color = ok ? new Color(180, 255, 180, 200) : new Color(255, 80, 80, 180);
-        _batch.Draw(tex, pos, null, color, 0f, origin, _camera.ViewScale, SpriteEffects.None, 0f);
+        var team = _playerColors.GetValueOrDefault(_localPlayer, Color.White);
+        var lightScale = ok ? new Vector3(0.75f, 1.05f, 0.75f) : new Vector3(1.1f, 0.4f, 0.4f);
+        _world.TeamColor.BeginOwned(_batch, _world.DayNight.Ambient, lightScale);
+        _batch.Draw(tex, pos, null, _world.TeamColor.Paint(team, ok ? (byte)210 : (byte)190), 0f, origin, _camera.ViewScale, SpriteEffects.None, 0f);
+        _batch.End();
     }
 
     private void DrawIsoDiamond(int tileX, int tileY, int worldVw, int vh, Color color) {
@@ -845,6 +890,7 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     private void DisposeTextures() {
+        _world.TeamColor.ClearCameos();
         foreach (var tex in _textures.Values) {
             tex.Dispose();
         }

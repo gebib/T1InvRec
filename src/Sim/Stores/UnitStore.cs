@@ -33,6 +33,7 @@ public sealed class UnitState {
     public List<FixedVector2> Path = [];
     public int PathIndex;
     public int Facing;
+    public int FireFlash;
     public bool Moving;
     public bool Alive = true;
     public int Xp;
@@ -46,6 +47,13 @@ public sealed class UnitStore {
     private int _nextId = 1;
 
     public IReadOnlyList<UnitState> Alive => _alive;
+
+    public void EnsureCapacity(int additional) {
+        var need = _alive.Count + Math.Max(0, additional);
+        if (_alive.Capacity < need) {
+            _alive.Capacity = need;
+        }
+    }
 
     public UnitState Create(int playerId, string defId, FixedVector2 position, int hp) {
         var unit = new UnitState {

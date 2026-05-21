@@ -35,7 +35,8 @@ public sealed class SfxPlayer {
         int viewportWidth,
         int viewportHeight,
         float zoom,
-        float baseVolume = 0.75f) {
+        float baseVolume = 0.75f,
+        float pitch = 0f) {
         if (!_effects.TryGetValue(id, out var effect)) {
             return;
         }
@@ -54,6 +55,7 @@ public sealed class SfxPlayer {
         var instance = effect.CreateInstance();
         instance.Volume = volume;
         instance.Pan = pan;
+        instance.Pitch = Math.Clamp(pitch, -1f, 1f);
 
         var height = Math.Clamp(6f / zoomFactor, 2.5f, 18f);
         var emitter = new AudioEmitter {

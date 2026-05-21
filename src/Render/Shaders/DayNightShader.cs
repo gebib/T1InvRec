@@ -76,17 +76,6 @@ public sealed class DayNightCycle {
         return Color.Lerp(Color.White, ambient, 0.38f);
     }
 
-    /// <summary>Mild team hint on top of lighting. Raw faction multiply crushed placeholder art to black.</summary>
-    public static Color EntityTint(Color faction, Color ambient) {
-        var team = Color.Lerp(Color.White, faction, 0.16f);
-        var light = Albedo(ambient);
-        return new Color(
-            (byte)(team.R * light.R / 255),
-            (byte)(team.G * light.G / 255),
-            (byte)(team.B * light.B / 255),
-            (byte)255);
-    }
-
     public Vector2 ShadowOffset {
         get {
             var angle = TimeOfDay * MathF.PI * 2f;
