@@ -164,7 +164,7 @@ public sealed class UiModal {
             }
         }
 
-        _focus.Update(input, previous);
+        _focus.Update(input, previous, context);
         if (!Visible) {
             return;
         }

@@ -61,7 +61,7 @@ public sealed class SpeedrunWallScreen : UiScreen {
         }
 
         _focus.Set(_host, _tabs[0], _tabs[1], _tabs[2], _back);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         if (cycled) {
             _focus.Focus(_tabs[_filter]);
         }

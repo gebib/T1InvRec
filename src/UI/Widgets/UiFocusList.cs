@@ -122,7 +122,7 @@ public sealed class UiFocusList {
         }
     }
 
-    public void Update(UiInputSnapshot input, UiInputSnapshot previous) {
+    public void Update(UiInputSnapshot input, UiInputSnapshot previous, UiContext? ui = null) {
         Active = this;
         ScopeArmedThisFrame = false;
         ActivatedThisFrame = false;
@@ -211,10 +211,10 @@ public sealed class UiFocusList {
         }
 
         Apply();
-        TracePointer(input, previous);
+        TracePointer(input, previous, ui);
     }
 
-    private void TracePointer(UiInputSnapshot input, UiInputSnapshot previous) {
+    private void TracePointer(UiInputSnapshot input, UiInputSnapshot previous, UiContext? ui) {
         var screen = _host?.Screens.ActiveScreen?.GetType().Name;
         var hoverIndex = input.PointerLive ? UiSpatialNav.AtPoint(_items, input.DesignPosition) : null;
         var hovered = hoverIndex is int at ? _items[at] : null;
@@ -223,6 +223,10 @@ public sealed class UiFocusList {
             if (hovered is not null) {
                 UiNavTrace.Hover(screen, hovered, Entered(hovered.WheelScope), hoverIndex ?? Index);
             }
+        }
+
+        if (ui is not null && hovered is not null) {
+            ui.PlayHoverSfx(hovered);
         }
 
         if (hovered is null) {

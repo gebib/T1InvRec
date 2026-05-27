@@ -149,7 +149,7 @@ public sealed class SkirmishSetupScreen : UiScreen {
         _start.Disabled = !report.CanStart;
         _start.Hint = string.IsNullOrEmpty(report.HintKey) ? "" : _host.T(report.HintKey);
         _focus.Set(_host, FocusTargets(visible));
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         SyncFocusRow();
 
         for (var i = 0; i < visible; i++) {

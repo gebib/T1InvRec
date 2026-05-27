@@ -10,6 +10,7 @@ using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.Prefs;
 using T1InvRec.Data.World;
 using T1InvRec.Render;
 using T1InvRec.Render.Camera;
@@ -75,8 +76,10 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     public void BindMenuAudio(T1InvRec.UI.Menus.MenuAudioHook hook) {
-        hook.PlaySfx = id => _audio.PlayBark(id);
+        hook.PlaySfx = id => _audio.PlayUiSfx(id);
     }
+
+    public void ApplyAudioPrefs(UserPrefs prefs) => _audio.ApplyPrefs(prefs);
 
     public void PlayMenuMusic() => _audio.PlayMusic("menu");
 
@@ -119,7 +122,7 @@ public sealed partial class MatchPlay : IDisposable {
         }
 
         _fog = setup.FogOfWar;
-        _speed = 1f;
+        _speed = Math.Clamp(setup.GameSpeed > 0f ? setup.GameSpeed : 1f, 0.05f, 20f);
         _announcedWinner = -1;
         _input.Selected.Clear();
         _input.PlaceDefId = null;

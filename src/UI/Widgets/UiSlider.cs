@@ -8,7 +8,7 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
 
     public Rectangle Bounds { get; set; }
     public string Label { get; set; } = "";
-    public int Value { get; set; } = 100;
+    public int Value { get; set; } = 50;
     public int Min { get; set; }
     public int Max { get; set; } = 100;
     public int Step { get; set; } = 5;
@@ -27,6 +27,9 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         var bar = BarRect();
         Hovered = input.PointerOver(bar) || _dragging;
+        if (Hovered) {
+            context?.PlayHoverSfx(this);
+        }
         if (Focused) {
             var steps = UiNav.HorizontalSteps(input, previousInput);
             if (steps != 0) {

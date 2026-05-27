@@ -34,7 +34,7 @@ public sealed class QuitConfirmScreen : UiScreen {
         _no.Text = _host.T("ui.quit.no");
         UiFit.Apply(context, _yes, _no);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         _yes.Update(context, input, previousInput);
         _no.Update(context, input, previousInput);
     }

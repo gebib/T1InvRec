@@ -38,7 +38,7 @@ public sealed class BriefingScreen : UiScreen {
         _back.Text = _host.T("ui.common.back");
         UiFit.Apply(context, _start, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         _start.Update(context, input, previousInput);
         _back.Update(context, input, previousInput);
     }

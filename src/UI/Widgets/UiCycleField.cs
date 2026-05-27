@@ -70,12 +70,15 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         Layout(context);
 
+        Hovered = input.PointerOver(ValueRect());
+        if (Hovered && !Disabled && Visible) {
+            context?.PlayHoverSfx(this);
+        }
+
         if (ReferenceEquals(Open, this)) {
-            Hovered = input.PointerOver(ValueRect());
             return;
         }
 
-        Hovered = input.PointerOver(ValueRect());
         if (Disabled || Options.Count == 0 || !Visible) {
             return;
         }
@@ -184,6 +187,10 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
 
         _pressed = OptionOk(_highlight)
                    && (input.ConfirmDown || (input.PrimaryDown && ItemRect(_highlight).Contains(input.DesignPosition)));
+        if (overList && OptionOk(_highlight)) {
+            context?.PlayHoverSfx((this, _highlight));
+        }
+
         return true;
     }
 

@@ -126,6 +126,7 @@ public class Game1 : Game {
         WireMenuHost();
         if (_ui.Host is not null) {
             _match.BindMenuAudio(_ui.Host.Audio);
+            _match.ApplyAudioPrefs(_prefs.Prefs);
             _match.PlayMenuMusic();
         }
 
@@ -249,7 +250,7 @@ public class Game1 : Game {
 
         if (_shell.InMatch) {
             _match.FrozenHour = _terminal.Session.Runtime.FrozenHour;
-            _match.GameSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.GameSpeedSetting);
+            _match.GameSpeed = MatchGameSpeed();
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
             _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
             _match.ShowCollisionBox = _terminal.Session.Runtime.ShowCollisionBox;
@@ -480,6 +481,7 @@ public class Game1 : Game {
         };
         host.PersistMenuLayout += () => MenuLayoutStore.Save(host.MenuKeys);
         host.ApplyDisplay += ApplyVideoPrefs;
+        host.ApplyAudio += ApplyAudioPrefs;
         host.ResumeFromPause += () => {
             _ui.ExitPause();
             _shell.ResumeGameplay();
@@ -497,16 +499,31 @@ public class Game1 : Game {
         host.EditorRequested -= OnEditorRequested;
         host.QuitRequested -= Exit;
         host.MatchRequested -= OnMatchRequested;
+        host.ApplyDisplay -= ApplyVideoPrefs;
+        host.ApplyAudio -= ApplyAudioPrefs;
     }
 
     private void OnMatchRequested(MatchLaunch launch) {
         BeginLoading();
         if (_pack is not null) {
+            launch.Setup.GameSpeed = GameplayOptions.SpeedMultiplier(_prefs.Prefs.DefaultGameSpeed);
+            _match.ApplyAudioPrefs(_prefs.Prefs);
             _match.Start(launch, _prefs.Prefs.StartingCredits);
         }
 
         EndLoadingToGameplay();
     }
+
+    private float MatchGameSpeed() {
+        var debug = _terminal.Session.Runtime.GameSpeedSetting;
+        if (debug != DebugTimeScale.Default) {
+            return DebugTimeScale.Multiplier(debug);
+        }
+
+        return GameplayOptions.SpeedMultiplier(_prefs.Prefs.DefaultGameSpeed);
+    }
+
+    private void ApplyAudioPrefs(UserPrefs prefs) => _match.ApplyAudioPrefs(prefs);
 
     private void StartQuickySkirmish() {
         _ui.ExitPause();

@@ -182,7 +182,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
 
         _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         _filter.Update(context, input, previousInput);
         _log.Update(context, input, previousInput);
         _host.Social.UpdateNicks(context, input, previousInput);

@@ -33,6 +33,10 @@ public sealed class UiHotspot : IUiFocusTarget {
             return;
         }
 
+        if (input.PointerOver(FocusBounds)) {
+            context?.PlayHoverSfx(this);
+        }
+
         if (!UiFocusList.ActivatedThisFrame && input.PrimaryPressed(previous) && input.PointerOver(FocusBounds)) {
             Confirm();
         }

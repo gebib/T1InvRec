@@ -61,7 +61,7 @@ public sealed class MultiplayerHubScreen : UiScreen {
         _back.Text = _host.T("ui.common.back");
         UiFit.Apply(context, [.. Buttons()]);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         foreach (var button in Buttons()) {
             button.Update(context, input, previousInput);
         }

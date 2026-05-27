@@ -86,7 +86,7 @@ public sealed class SkirmishScreen : UiScreen {
         }
 
         _focus.Set(_host, _emblems[0], _emblems[1], _emblems[2], _map, _victory, _speed, _difficulty, _start, _back, _load);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         for (var i = 0; i < 3; i++) {
             if (_emblems[i].Activated(input, previousInput)) {
                 _emblem = i;

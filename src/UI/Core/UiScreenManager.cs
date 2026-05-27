@@ -68,9 +68,16 @@ public sealed class UiScreenManager {
         return true;
     }
 
+    private UiScreen? _hoverSfxScreen;
+
     public void Update(UiContext context) {
         if (ActiveScreen is null) {
             return;
+        }
+
+        if (!ReferenceEquals(ActiveScreen, _hoverSfxScreen)) {
+            _hoverSfxScreen = ActiveScreen;
+            context.ResetHoverSfx();
         }
 
         var input = context.CaptureInput();

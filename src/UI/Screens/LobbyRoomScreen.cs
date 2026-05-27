@@ -102,7 +102,7 @@ public sealed class LobbyRoomScreen : UiScreen {
         var targets = new List<IUiFocusTarget> { _map, _ready, _start, _back, _chat };
         _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
 
         _map.Update(context, input, previousInput);
         _log.Update(context, input, previousInput);

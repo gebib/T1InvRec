@@ -86,7 +86,7 @@ public sealed class CustomGamesScreen : UiScreen {
 
         _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         _map.Update(context, input, previousInput);
         _privacy.Update(context, input, previousInput);
         _create.Update(context, input, previousInput);

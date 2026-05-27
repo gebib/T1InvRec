@@ -69,7 +69,7 @@ public sealed class FindMatchScreen : UiScreen {
         var targets = new List<IUiFocusTarget> { _one, _two, _cancel, _back, _chat };
         _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
 
         if (_searching) {
             _dotTimer += 1f / 60f;

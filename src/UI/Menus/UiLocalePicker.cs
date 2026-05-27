@@ -116,6 +116,10 @@ public sealed class UiLocalePicker {
 
         _pressed = input.ConfirmDown
                    || (input.PrimaryDown && RowBounds(list, _highlight).Contains(input.DesignPosition));
+        if (list.Contains(input.DesignPosition)) {
+            context?.PlayHoverSfx((this, _highlight));
+        }
+
         return true;
     }
 

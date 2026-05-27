@@ -58,13 +58,15 @@ public sealed class SocialNick : IUiFocusTarget {
     }
 
     public void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previous) {
-        _ = context;
         if (!Visible) {
             Hovered = false;
             return;
         }
 
         Hovered = input.PointerOver(Bounds);
+        if (Hovered) {
+            context?.PlayHoverSfx(this);
+        }
         if (Hovered && (input.PrimaryPressed(previous) || input.SecondaryPressed(previous))) {
             Confirm();
         }

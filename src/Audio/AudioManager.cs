@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using T1InvRec.Audio.SFX;
 using T1InvRec.Audio.Voice;
+using T1InvRec.Data.Prefs;
 
 namespace T1InvRec.Audio;
 
@@ -17,8 +18,14 @@ public sealed class AudioManager {
     public UnitBarkPlayer UnitBarks { get; } = new();
     private SoundEffectInstance? _music;
     private string? _musicId;
+    private UserPrefs _mix = new();
     private readonly Dictionary<string, List<string>> _worldPools = new(StringComparer.OrdinalIgnoreCase);
     private readonly Random _sfxRng = new();
+
+    public void ApplyPrefs(UserPrefs prefs) {
+        _mix.CopyFrom(prefs);
+        ApplyMusicVolume();
+    }
 
     public void LoadFrom(string contentRoot) {
         void Add(string id, params string[] rels) {
@@ -81,14 +88,25 @@ public sealed class AudioManager {
 
     public void PlayMusic(string id) {
         if (_musicId == id) {
+            ApplyMusicVolume();
             return;
         }
 
         _music?.Stop();
         _music?.Dispose();
-        _music = Sfx.CreateLoop(id, id == "menu" ? 0.24f : 0.36f);
+        _music = Sfx.CreateLoop(id, AudioMixer.Music(_mix, id == "menu"));
         _musicId = id;
         _music?.Play();
+    }
+
+    private bool MenuBed => string.Equals(_musicId, "menu", StringComparison.OrdinalIgnoreCase);
+
+    private void ApplyMusicVolume() {
+        if (_music is null) {
+            return;
+        }
+
+        _music.Volume = AudioMixer.Music(_mix, MenuBed);
     }
 
     private float _harvestCooldown;
@@ -113,7 +131,7 @@ public sealed class AudioManager {
         var id = ResolveWorldId(kind);
         if (id is "unit_ready" or "construction_complete" or "not_enough_resources" or "training" or "sir" or "yes_sir" or "acknowledged"
             or "battle_control_online" or "you_are_victorious" or "you_have_lost") {
-            Sfx.PlayUi(id);
+            Sfx.PlayUi(id, AudioMixer.Voice(_mix, AudioMixer.UiSfxBase));
             return;
         }
 
@@ -139,7 +157,9 @@ public sealed class AudioManager {
                 : isHarvest
                     ? (float)(_sfxRng.NextDouble() * 0.12 - 0.06)
                     : 0f;
-        var volume = kind.StartsWith("shot_cannon", StringComparison.OrdinalIgnoreCase) ? 0.92f : 0.75f;
+        var volume = AudioMixer.WorldSfx(
+            _mix,
+            kind.StartsWith("shot_cannon", StringComparison.OrdinalIgnoreCase) ? 0.92f : AudioMixer.WorldSfxBase);
         Sfx.PlayPositional(id, worldTiles, screenPos, viewportWidth, viewportHeight, zoom, volume, pitch);
     }
 
@@ -200,12 +220,18 @@ public sealed class AudioManager {
         return mapped;
     }
 
-    public void PlayBark(string id) => Sfx.PlayUi(id);
+    public void PlayUiSfx(string id) => Sfx.PlayUi(id, AudioMixer.UiSfx(_mix));
+
+    public void PlayBark(string id) => Sfx.PlayUi(id, AudioMixer.Voice(_mix, AudioMixer.UiSfxBase));
 
     public void PlayUnitBark(string defId, string action) {
+        if (!AudioMixer.ShouldPlayBark(_mix.UnitBarkFrequency, _sfxRng)) {
+            return;
+        }
+
         var id = UnitBarks.Next(defId, action);
         if (id is not null) {
-            Sfx.PlayUi(id, 0.78f);
+            Sfx.PlayUi(id, AudioMixer.Voice(_mix));
         }
     }
 }

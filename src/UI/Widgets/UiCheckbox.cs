@@ -29,6 +29,9 @@ public sealed class UiCheckbox : UiElement, IUiFocusTarget {
 
         SyncHit(context);
         Hovered = input.PointerOver(FocusBounds);
+        if (Hovered) {
+            context?.PlayHoverSfx(this);
+        }
         if ((Hovered && input.PrimaryPressed(previousInput))
             || (Focused && input.ActivatePressed(previousInput) && !input.PrimaryDown)) {
             Checked = !Checked;

@@ -102,7 +102,7 @@ public sealed class ProfileScreen : UiScreen {
         };
         _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         if (!_nick.Focused && !_nick.Editing) {
             var nameHit = new Rectangle(80, 160, 520, 44);
             if (nameHit.Contains(input.DesignPosition) && input.PrimaryPressed(previousInput)) {

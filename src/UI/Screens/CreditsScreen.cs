@@ -23,7 +23,7 @@ public sealed class CreditsScreen : UiScreen {
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         var span = CreditsSpan(context);
         var travel = Math.Max(1, (int)MathF.Ceiling(900f + span));
         var count = travel + 840;

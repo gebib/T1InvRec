@@ -30,6 +30,9 @@ public sealed class UserPreferencesStore {
                 var loaded = JsonSerializer.Deserialize<UserPrefs>(File.ReadAllText(path), JsonOptions);
                 if (loaded is not null) {
                     store.Prefs = loaded;
+                    if (store.Prefs.MigrateLegacyMaxAudioSliders()) {
+                        store.Save();
+                    }
                 }
             } catch (JsonException) {
             }

@@ -124,34 +124,34 @@ public static class QualityPresets {
     private static void FillAudio(UserPrefs prefs, string preset) {
         switch (preset) {
             case Low:
-                SetVolumes(prefs, 60, 50, 50, 40, 40);
+                SetVolumes(prefs, 30, 25, 25, 20, 20);
                 prefs.MaxAudioChannels = 8;
-                prefs.DynamicRangeCompression = 70;
-                prefs.UnitBarkFrequency = 40;
+                prefs.DynamicRangeCompression = 35;
+                prefs.UnitBarkFrequency = 20;
                 break;
             case Medium:
-                SetVolumes(prefs, 80, 70, 70, 60, 60);
+                SetVolumes(prefs, 40, 35, 35, 30, 30);
                 prefs.MaxAudioChannels = 16;
-                prefs.DynamicRangeCompression = 80;
-                prefs.UnitBarkFrequency = 70;
+                prefs.DynamicRangeCompression = 40;
+                prefs.UnitBarkFrequency = 35;
                 break;
             case High:
-                SetVolumes(prefs, 100, 90, 90, 80, 80);
+                SetVolumes(prefs, 50, 45, 45, 40, 40);
                 prefs.MaxAudioChannels = 16;
-                prefs.DynamicRangeCompression = 90;
-                prefs.UnitBarkFrequency = 90;
+                prefs.DynamicRangeCompression = 45;
+                prefs.UnitBarkFrequency = 45;
                 break;
             case Ultra:
-                SetVolumes(prefs, 100, 100, 100, 90, 90);
+                SetVolumes(prefs, 50, 50, 50, 45, 45);
                 prefs.MaxAudioChannels = 32;
-                prefs.DynamicRangeCompression = 100;
-                prefs.UnitBarkFrequency = 100;
+                prefs.DynamicRangeCompression = 50;
+                prefs.UnitBarkFrequency = 50;
                 break;
             default:
-                SetVolumes(prefs, 100, 100, 100, 100, 100);
+                SetVolumes(prefs, 50, 50, 50, 50, 50);
                 prefs.MaxAudioChannels = 10;
-                prefs.DynamicRangeCompression = 100;
-                prefs.UnitBarkFrequency = 100;
+                prefs.DynamicRangeCompression = 50;
+                prefs.UnitBarkFrequency = 50;
                 break;
         }
     }

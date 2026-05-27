@@ -58,7 +58,7 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         LayoutNick();
         _focus.Set(_host, _nick, _hideRank, _area, _profile, _continue, _back);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         _hideRank.Update(context, input, previousInput);
         _area.Update(context, input, previousInput);
         _nick.Update(context, input, previousInput);

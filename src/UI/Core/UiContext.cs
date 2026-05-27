@@ -45,6 +45,7 @@ public sealed class UiContext {
     public bool InvertScrollHorizontal { get; set; }
     public float MenuTime { get; set; }
     public Action<string>? PlayMenuSfx { get; set; }
+    public UiHoverSfx HoverSfx { get; } = new();
     public Point Pointer { get; private set; }
     public bool PointerLive { get; private set; } = true;
     private UiInputSnapshot _lastInput;
@@ -254,6 +255,22 @@ public sealed class UiContext {
         snapshot = snapshot with { PointerLive = _pointerLive };
         _lastInput = snapshot;
         return snapshot;
+    }
+
+    public void PlayHoverSfx(object identity) {
+        if (HoverSfx.ShouldPlay(identity, _lastInput.DesignPosition)) {
+            PlayMenuSfx?.Invoke("ui_hover");
+        }
+    }
+
+    public void PlayClickSfx() {
+        PlayMenuSfx?.Invoke("click");
+        HoverSfx.SuppressUntilPointerMoves(_lastInput.DesignPosition);
+    }
+
+    public void ResetHoverSfx() {
+        HoverSfx.Reset();
+        HoverSfx.SuppressUntilPointerMoves(_lastInput.DesignPosition);
     }
 
     private UiInputSnapshot CaptureIdle() {

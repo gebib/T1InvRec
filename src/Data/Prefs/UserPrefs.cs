@@ -7,14 +7,14 @@ namespace T1InvRec.Data.Prefs;
 /// </summary>
 public sealed class UserPrefs {
     public string Locale { get; set; } = "en";
-    public int MasterVolume { get; set; } = 100;
-    public int MusicVolume { get; set; } = 100;
-    public int SfxVolume { get; set; } = 100;
-    public int VoiceVolume { get; set; } = 100;
-    public int AmbientVolume { get; set; } = 100;
+    public int MasterVolume { get; set; } = AudioMixer.Center;
+    public int MusicVolume { get; set; } = AudioMixer.Center;
+    public int SfxVolume { get; set; } = AudioMixer.Center;
+    public int VoiceVolume { get; set; } = AudioMixer.Center;
+    public int AmbientVolume { get; set; } = AudioMixer.Center;
     public int MaxAudioChannels { get; set; } = 10;
-    public int DynamicRangeCompression { get; set; } = 100;
-    public int UnitBarkFrequency { get; set; } = 100;
+    public int DynamicRangeCompression { get; set; } = AudioMixer.Center;
+    public int UnitBarkFrequency { get; set; } = AudioMixer.Center;
     public string AudioQuality { get; set; } = QualityPresets.UltraHighest;
     public string Resolution { get; set; } = "1920x1080";
     public string DisplayMode { get; set; } = "Windowed";
@@ -65,6 +65,35 @@ public sealed class UserPrefs {
 
     public bool IsFullscreen =>
         string.Equals(DisplayMode, "Fullscreen", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Older saves stored every audio slider at 100 (max). Snap that bundle to center so
+    ///     new defaults take effect without a manual reset.
+    /// </summary>
+    public bool MigrateLegacyMaxAudioSliders() {
+        if (MasterVolume != 100
+            || MusicVolume != 100
+            || SfxVolume != 100
+            || VoiceVolume != 100
+            || AmbientVolume != 100) {
+            return false;
+        }
+
+        MasterVolume = AudioMixer.Center;
+        MusicVolume = AudioMixer.Center;
+        SfxVolume = AudioMixer.Center;
+        VoiceVolume = AudioMixer.Center;
+        AmbientVolume = AudioMixer.Center;
+        if (DynamicRangeCompression == 100) {
+            DynamicRangeCompression = AudioMixer.Center;
+        }
+
+        if (UnitBarkFrequency == 100) {
+            UnitBarkFrequency = AudioMixer.Center;
+        }
+
+        return true;
+    }
 
     public UserPrefs Clone() {
         return new UserPrefs {

@@ -138,7 +138,7 @@ public sealed class MissionListScreen : UiScreen {
             }
         }
 
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         for (var i = 0; i < _missionSpots.Length; i++) {
             if (_missionSpots[i].Focused) {
                 _index = i + _scroll;

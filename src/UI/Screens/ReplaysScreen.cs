@@ -378,7 +378,7 @@ public sealed class ReplaysScreen : UiScreen {
             }
         }
 
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         if (UiFocusList.ScopeArmedThisFrame && !expanded && _view.Count > 0) {
             _scroll = 0;
             _hoverId = _view[0].Id;

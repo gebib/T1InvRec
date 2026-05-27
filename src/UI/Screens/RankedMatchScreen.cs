@@ -51,7 +51,7 @@ public sealed class RankedMatchScreen : UiScreen {
         UiFit.Apply(context, _online, _ai, _back, _cancel);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         _focus.Set(_host, _online, _ai, _cancel, _back);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         if (_searching) {
             _dotTimer += 1f / 60f;
             if (_dotTimer > 0.4f) {

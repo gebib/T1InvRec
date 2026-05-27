@@ -45,7 +45,7 @@ public sealed class QuickMatchScreen : UiScreen {
         _cancel.Disabled = !_queued;
         UiFit.Apply(context, _queue, _cancel, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         _queue.Update(context, input, previousInput);
         _cancel.Update(context, input, previousInput);
         _back.Update(context, input, previousInput);

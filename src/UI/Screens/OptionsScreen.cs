@@ -209,7 +209,7 @@ public sealed class OptionsScreen : UiScreen {
 
         if (_confirmReset) {
             _focus.Set(_confirmYes, _confirmNo);
-            _focus.Update(input, previousInput);
+            _focus.Update(input, previousInput, context);
             _confirmYes.Update(context, input, previousInput);
             _confirmNo.Update(context, input, previousInput);
             return;
@@ -377,7 +377,7 @@ public sealed class OptionsScreen : UiScreen {
             _focus.Set(_host, [.. targets]);
         }
 
-        _focus.Update(input, previousInput);
+        _focus.Update(input, previousInput, context);
         if (_tab == 2) {
             TryFocusLegendFromMouseArt(input, previousInput);
             SyncMouseLegendFromFocus();
@@ -1014,6 +1014,7 @@ public sealed class OptionsScreen : UiScreen {
 
             QualityPresets.ApplyAudio(_host.Prefs, QualityPresets.Overall[_audioPreset.Index]);
             SyncGeneralFromPrefs();
+            _host.PushAudio();
         };
         void KnobsChanged() {
             if (_syncing) {
@@ -1032,6 +1033,7 @@ public sealed class OptionsScreen : UiScreen {
 
             WriteGeneralToPrefs();
             SyncGeneralFromPrefs();
+            _host.PushAudio();
         }
 
         _resolution.Changed += _ => KnobsChanged();
