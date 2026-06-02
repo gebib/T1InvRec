@@ -1,3 +1,4 @@
+using FontStashSharp;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -5,6 +6,7 @@ namespace T1InvRec.UI.Core;
 
 /// <summary>
 ///     Primitive chrome matching the screenshot command-center look. Atlas frames are blitted on top where they exist.
+///     Theme recipes (selection wash, field ring, hover plate) live here so widgets pass state, not colors.
 /// </summary>
 public static class UiDraw {
     public static Rectangle Inflate(Rectangle bounds, int dx, int dy) {
@@ -142,6 +144,119 @@ public static class UiDraw {
         } else {
             Border(context, bounds, UiTheme.Border);
         }
+    }
+
+    /// <summary>
+    ///     Idle / hover / focus ring for text fields. Color comes from <see cref="UiTheme"/>, not the widget.
+    /// </summary>
+    public static void FieldChrome(UiContext context, Rectangle bounds, bool focused, bool hovered) {
+        if (focused) {
+            OrangeEdge(context, bounds);
+        } else if (hovered) {
+            Border(context, bounds, UiTheme.Cyan);
+        } else {
+            Border(context, bounds, UiTheme.Border);
+        }
+    }
+
+    /// <summary>
+    ///     Hover/focus plate for clickable chrome (nicks, checkboxes). Change <see cref="UiTheme.HoverWash"/>
+    ///     / <see cref="UiTheme.FocusWash"/> once; callers only pass state.
+    /// </summary>
+    public static void InteractiveWash(UiContext context, Rectangle bounds, bool focused, bool hovered) {
+        if (focused) {
+            Fill(context, bounds, UiTheme.FocusWash);
+            OrangeEdge(context, bounds);
+            return;
+        }
+
+        if (hovered) {
+            Fill(context, bounds, UiTheme.HoverWash);
+            Border(context, bounds, UiTheme.Cyan);
+        }
+    }
+
+    /// <summary>
+    ///     Latin probe with a cap (H) and a descender (g). Selection uses this ink, not the
+    ///     selected slice, so "aaa" and "gag" share one line band like a CSS line box.
+    /// </summary>
+    public const string TextSelectProbe = "Hg";
+
+    /// <summary>
+    ///     Selected-glyph rectangle. Always at least 2×2 so a caret-width selection still shows.
+    /// </summary>
+    public static Rectangle GlyphSpan(float x0, float x1, float y, float height) {
+        return new Rectangle(
+            (int)MathF.Round(Math.Min(x0, x1)),
+            (int)MathF.Round(y),
+            Math.Max(2, (int)MathF.Round(Math.Abs(x1 - x0))),
+            Math.Max(2, (int)MathF.Round(height)));
+    }
+
+    /// <summary>
+    ///     CSS-style selection band: <paramref name="lineHeight"/> tall, centered on the font
+    ///     ink so pad above caps equals pad below descenders. Ink is relative to the draw origin.
+    /// </summary>
+    public static void HighlightBand(float drawY, float lineHeight, float inkTop, float inkBottom, out float y, out float height) {
+        height = Math.Max(2f, lineHeight);
+        if (inkBottom <= inkTop) {
+            y = drawY;
+            return;
+        }
+
+        var inkMid = (inkTop + inkBottom) * 0.5f;
+        y = drawY + inkMid - height * 0.5f;
+    }
+
+    /// <summary>Draw origin so glyph ink sits in the middle of a line slot of <paramref name="lineHeight"/>.</summary>
+    public static float AlignInk(float slotY, float lineHeight, float inkTop, float inkBottom) {
+        var inkMid = (inkTop + inkBottom) * 0.5f;
+        return slotY + Math.Max(2f, lineHeight) * 0.5f - inkMid;
+    }
+
+    /// <summary>Selection rectangle using <see cref="HighlightBand"/>.</summary>
+    public static Rectangle TextSelectSpan(float x0, float x1, float drawY, float lineHeight, float inkTop, float inkBottom) {
+        HighlightBand(drawY, lineHeight, inkTop, inkBottom, out var y, out var height);
+        return GlyphSpan(x0, x1, y, height);
+    }
+
+    /// <summary>Caret rectangle sharing <see cref="HighlightBand"/> with the selection wash.</summary>
+    public static Rectangle CaretSpan(float x, int width, float drawY, float lineHeight, float inkTop, float inkBottom) {
+        HighlightBand(drawY, lineHeight, inkTop, inkBottom, out var y, out var height);
+        return new Rectangle(
+            (int)MathF.Round(x),
+            (int)MathF.Round(y),
+            Math.Max(1, width),
+            Math.Max(2, (int)MathF.Round(height)));
+    }
+
+    /// <summary>Ink top/bottom of <see cref="TextSelectProbe"/> relative to a draw origin of zero.</summary>
+    public static void InkVertical(
+        SpriteFontBase font,
+        out float top,
+        out float bottom,
+        float characterSpacing = 0f,
+        float lineSpacing = 0f,
+        string? probe = null) {
+        var sample = string.IsNullOrEmpty(probe) ? TextSelectProbe : probe;
+        var bounds = font.TextBounds(sample, Vector2.Zero, scale: null, characterSpacing, lineSpacing);
+        top = bounds.Y;
+        bottom = bounds.Y2;
+        if (bottom <= top) {
+            top = 0f;
+            bottom = font.LineHeight;
+        }
+    }
+
+    /// <summary>Text-selection plate plus cyan rim. Fill/edge live on <see cref="UiTheme"/>.</summary>
+    public static void TextSelection(UiContext context, Rectangle bounds) {
+        Fill(context, bounds, UiTheme.TextSelect);
+        Border(context, bounds, UiTheme.TextSelectEdge);
+    }
+
+    /// <summary>Blinking caret. The color lives on <see cref="UiTheme.Caret"/>.</summary>
+    public static void Caret(UiContext context, Rectangle bounds) {
+        Fill(context, bounds, UiTheme.Caret);
     }
 
     /// <summary>

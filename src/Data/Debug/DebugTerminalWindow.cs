@@ -10,6 +10,8 @@ public static class DebugTerminalWindow {
     public const float WidthOfPanel = 0.9f;
     public const int PlateMargin = 16;
     public const int CaptionHeight = 32;
+    /// <summary>Equal pad above and below the command line inside the bottom well.</summary>
+    public const int InputWellPad = 4;
     public const int CloseSize = 32;
     public const int MinWidth = 400;
     public const int MinHeight = 280;
@@ -68,6 +70,15 @@ public static class DebugTerminalWindow {
         x = maxX < workX ? workX : Math.Clamp(x, workX, maxX);
         y = maxY < workY ? workY : Math.Clamp(y, workY, maxY);
         return (x, y);
+    }
+
+    /// <summary>
+    ///     Bottom command well. One line, or two when a progress row is showing.
+    ///     Callers vertically center the typed line in this strip.
+    /// </summary>
+    public static int InputWellHeight(float lineHeight, bool progress) {
+        var lines = progress ? 2 : 1;
+        return InputWellPad * 2 + (int)MathF.Round(lineHeight * lines);
     }
 
     public static (int X, int Y, int Width, int Height) CaptionBounds(int panelX, int panelY, int panelWidth) {

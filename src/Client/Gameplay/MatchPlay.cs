@@ -16,6 +16,7 @@ using T1InvRec.Render;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
 using T1InvRec.Render.Shaders;
+using T1InvRec.Render.Sprites;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
 using T1InvRec.UI.HUD;
@@ -61,6 +62,7 @@ public sealed partial class MatchPlay : IDisposable {
     public bool Running => _loop.Sim is not null;
     public HudOverlay Hud => _hud;
     public TeamColorPass TeamColor => _world.TeamColor;
+    public FactionId LocalFaction => _localFaction;
 
     public void Load(GraphicsDevice device, SpriteBatch batch, Texture2D pixel, SpriteFont font, UiTypeface? typeface, DataPack pack) {
         _device = device;
@@ -667,7 +669,8 @@ public sealed partial class MatchPlay : IDisposable {
         return loaded;
     }
 
-    private const double HoverNameDelaySeconds = 2;
+    private const double HoverNameDelaySeconds = 1;
+    private const int NameTagGap = 4;
 
     private void DrawHoverNames(Sim.Snapshots.SimSnapshot snapshot, int worldVw, int vh) {
         if (_font is null || _batch is null || _data is null || _pixel is null || _input.HoveredId < 0) {
@@ -697,7 +700,12 @@ public sealed partial class MatchPlay : IDisposable {
             var pos = _camera.WorldToView(
                 BuildingFootprint.WorldX(building.TileX, building.FootprintW),
                 BuildingFootprint.WorldY(building.TileY, building.FootprintH), worldVw, vh);
-            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, 58f);
+            var below = pos.Y + NameTagGap;
+            if (WorldSprite.TryBuilding(_data, _textures, building.DefId, out _, out var source, out var origin)) {
+                below = SpriteHitCache.DestRect(pos, origin, source.Width, source.Height, _camera.ViewScale).Bottom + NameTagGap;
+            }
+
+            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, below, worldVw, vh);
             return;
         }
 
@@ -715,12 +723,18 @@ public sealed partial class MatchPlay : IDisposable {
             }
 
             var pos = _camera.WorldToView(unit.X, unit.Y, worldVw, vh);
-            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, 70f);
+            var below = pos.Y + NameTagGap;
+            var lod = UnitSpriteSheets.LodDirs(_camera.Zoom, snapshot.Units.Count);
+            if (WorldSprite.TryUnit(_data, _textures, unit, snapshot.Tick, lod, out _, out var source, out var origin, out _)) {
+                below = SpriteHitCache.DestRect(pos, origin, source.Width, source.Height, _camera.ViewScale).Bottom + NameTagGap;
+            }
+
+            DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, below, worldVw, vh);
             return;
         }
     }
 
-    private void DrawNameTag(string name, Vector2 pos, float lift) {
+    private void DrawNameTag(string name, Vector2 pos, float belowY, int viewW, int viewH) {
         if (_font is null || _batch is null || _pixel is null) {
             return;
         }
@@ -728,11 +742,13 @@ public sealed partial class MatchPlay : IDisposable {
         var size = _hud.Typeface is not null
             ? _hud.Typeface.Measure(name, UiType.Caption)
             : SpriteFontText.Measure(_font, name, UiType.Caption, UiTypeface.TrackingPixels(UiType.Caption));
-        var box = new Rectangle(
-            (int)MathF.Round(pos.X - size.X / 2f - 5),
-            (int)MathF.Round(pos.Y - lift * _camera.ViewScale),
-            (int)MathF.Round(size.X) + 10,
-            (int)MathF.Round(size.Y) + 6);
+        var w = (int)MathF.Round(size.X) + 10;
+        var h = (int)MathF.Round(size.Y) + 6;
+        var x = (int)MathF.Round(pos.X - w / 2f);
+        var y = (int)MathF.Round(belowY);
+        x = Math.Clamp(x, 0, Math.Max(0, viewW - w));
+        y = Math.Clamp(y, 0, Math.Max(0, viewH - h));
+        var box = new Rectangle(x, y, w, h);
         _batch.Draw(_pixel, box, new Color(0, 0, 0, 210));
         if (_hud.Typeface is not null) {
             _hud.Typeface.Draw(_batch, name, new Vector2(box.X + 5, box.Y + 2), Color.White, UiType.Caption);

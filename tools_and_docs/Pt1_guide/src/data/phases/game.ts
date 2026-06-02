@@ -61,7 +61,7 @@ export const PHASE_PT07: Phase = {
         "pt07-s6",
         "Fog of war: start fully fogged; revealed tiles stay revealed (no re-fog).",
         C,
-        "Debug: set_fog [true|false]. Enemies in unrevealed cells are not selectable or attackable from the player's command set.",
+        "Debug: fog [isEnabled]. Enemies in unrevealed cells are not selectable or attackable from the player's command set.",
       ),
       todo(
         "pt07-s7",
@@ -255,7 +255,7 @@ export const PHASE_PT11: Phase = {
     sub("pt11-flow", "🏁", "Win routing", [
       todo(
         "pt11-f1",
-        "GDD story locks; debug unlock-campaigns bypass. M1 win unlocks M2. M2 marks campaign complete.",
+        "GDD story locks; debug unlock_campaigns bypass. M1 win unlocks M2. M2 marks campaign complete.",
         C,
       ),
       todo("pt11-f2", "Defeat → retry / menu. Does not unlock next.", C),

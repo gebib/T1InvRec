@@ -864,7 +864,7 @@ public sealed class SocialChrome {
             UiDraw.Text(context, "×", new Vector2(tab.Right - 14, tab.Y + 6), UiTheme.TextMuted, UiType.Caption);
         }
 
-        _log.DrawLines(context, UiTheme.CyanSoft);
+        _log.DrawLines(context, i => ChatLinePaint.Menu(_log.Doc.Line(i)));
         _chat.Draw(context);
     }
 
@@ -928,7 +928,7 @@ public sealed class SocialChrome {
 
     private static Rectangle WhisperField() {
         var box = WhisperBounds;
-        return new Rectangle(box.X + 12, box.Bottom - 48, box.Width - 24, 36);
+        return new Rectangle(box.X + 12, box.Bottom - 12 - UiTheme.TextFieldHeight, box.Width - 24, UiTheme.TextFieldHeight);
     }
 
     private static int DrawWrapped(UiContext context, string text, int x, int y, int width, Color color) {

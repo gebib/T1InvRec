@@ -29,6 +29,7 @@ public sealed class UiTypeface : IDisposable {
 
     private readonly FontSystem _fonts;
     private readonly Dictionary<int, SpriteFontBase> _cache = [];
+    private readonly Dictionary<(int Px, UiScript Script), (float Top, float Bottom)> _ink = [];
 
     private UiTypeface(FontSystem fonts) {
         _fonts = fonts;
@@ -162,6 +163,43 @@ public sealed class UiTypeface : IDisposable {
         return new UiTypeface(fonts);
     }
 
+    /// <summary>
+    ///     Ink top/bottom relative to a Draw origin, for selection/caret. Probe matches the
+    ///     line's script so CJK/Cyrillic use the same face as the glyphs on screen.
+    /// </summary>
+    public void InkVertical(float scale, string text, out float top, out float bottom) {
+        var sample = string.IsNullOrEmpty(text) ? UiDraw.TextSelectProbe : text;
+        var script = ScriptOf(sample);
+        var px = PixelSize(scale, Tune(script).SizeEm);
+        if (_ink.TryGetValue((px, script), out var cached)) {
+            top = cached.Top;
+            bottom = cached.Bottom;
+            return;
+        }
+
+        var font = Font(scale, sample);
+        UiDraw.InkVertical(
+            font,
+            out top,
+            out bottom,
+            TrackingPixels(scale, sample),
+            ExtraLineSpacing(font, scale, sample),
+            InkProbe(script));
+        _ink[(px, script)] = (top, bottom);
+    }
+
+    private static string InkProbe(UiScript script) {
+        return script switch {
+            UiScript.Cyrillic => "Ну",
+            UiScript.Cjk => "字",
+            UiScript.Japanese => "あ",
+            UiScript.Hangul => "한",
+            UiScript.Arabic => "غ",
+            UiScript.Ethiopic => "ሀ",
+            _ => UiDraw.TextSelectProbe
+        };
+    }
+
     public Vector2 Measure(string text, float scale = 1f) {
         if (string.IsNullOrEmpty(text)) {
             return Vector2.Zero;
@@ -259,6 +297,7 @@ public sealed class UiTypeface : IDisposable {
 
     public void Dispose() {
         _cache.Clear();
+        _ink.Clear();
         _fonts.Dispose();
     }
 }

@@ -13,11 +13,13 @@ namespace T1InvRec.Client.Debug;
 ///     Opens centered on the 1920×1080 plate; drag can leave that plate when the client is larger.
 /// </summary>
 public sealed class DebugTerminalOverlay {
-    private static readonly Color EdgeCyan = new(80, 140, 220);
-    private static readonly Color Banner = new(186, 214, 242);
-    private static readonly Color Group = new(198, 132, 255);
-    private static readonly Color HelpMuted = new(140, 165, 190);
+    private static readonly Color TitleInk = new(0x9E, 0x9E, 0x8A);
+    private static readonly Color Banner = new(148, 168, 184);
+    private static readonly Color Group = new(168, 152, 188);
+    private static readonly Color HelpMuted = new(102, 120, 133);
+    private static readonly Color GhostInk = new(78, 92, 104);
 
+    private double _progressClock;
     private KeyboardState _previousKeyboard;
     private readonly TextEditPoller _edit = new();
     private readonly UiTextPick _log = new();
@@ -91,6 +93,7 @@ public sealed class DebugTerminalOverlay {
         ApplyRequestedSize();
         ClampToWork();
         _caretSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+        _progressClock += gameTime.ElapsedGameTime.TotalSeconds;
         var keyboard = DeviceInput.Keyboard();
         var mouse = DeviceInput.Mouse();
         var primary = mouse.LeftButton == ButtonState.Pressed;
@@ -187,7 +190,7 @@ public sealed class DebugTerminalOverlay {
         const float pad = 16f;
         var logTop = DrawHeader(context, font, panel, pad);
 
-        var inputReserve = pad + CodeFont.LineHeight + 10f;
+        var inputReserve = InputReserve();
         var logBottom = panel.Bottom - inputReserve;
         _visibleLines = Math.Max(4, (int)((logBottom - logTop) / CodeFont.LineHeight));
         ClampScroll(Session.Scrollback.Count);
@@ -195,6 +198,7 @@ public sealed class DebugTerminalOverlay {
         var lines = Session.Scrollback;
         var start = Math.Max(0, lines.Count - _visibleLines - _scrollFromBottom);
         var end = Math.Min(lines.Count, start + _visibleLines);
+        _log.DrawHighlights(context);
         var y = (float)logTop;
         for (var i = start; i < end; i++) {
             var entry = lines[i];
@@ -202,44 +206,91 @@ public sealed class DebugTerminalOverlay {
             y += CodeFont.LineHeight;
         }
 
+        _log.DrawSelectedInk(context);
+
         DrawScrollbar(context, panel, (int)logTop, (int)logBottom, lines.Count);
 
-        _log.DrawHighlights(context);
+        DrawInputWell(context, panel, inputReserve);
+        if (Session.Progress.Active) {
+            DrawLine(
+                context,
+                font,
+                Session.Progress.Render(_progressClock),
+                panel.X + pad,
+                UiDraw.AlignInk(InputProgressSlotY(), CodeFont.LineHeight, font.InkTop, font.InkBottom),
+                ColorFor(DebugLogKind.Output));
+        }
 
-        var origin = UiSnap.Point(new Vector2(panel.X + pad, panel.Bottom - inputReserve));
+        var origin = UiSnap.Point(new Vector2(panel.X + pad, UiDraw.AlignInk(InputCommandSlotY(), CodeFont.LineHeight, font.InkTop, font.InkBottom)));
         var prompt = "> ";
         var line = Session.InputLine;
         var suffix = Session.SuggestionSuffix;
         var hint = Session.SuggestionHint;
-        var ghost = suffix.Length > 0
-            ? prompt + line + suffix
-            : hint.Length > 0
-                ? prompt + line + "  → " + hint
-                : "";
-        if (ghost.Length > 0) {
-            DrawLine(context, font, ghost, origin.X, origin.Y, new Color(90, 102, 118));
-        }
-
-        DrawLine(context, font, prompt + line, origin.X, origin.Y, ColorFor(DebugLogKind.Input));
-
+        var rest = Session.RemainingPlaceholders;
+        var promptWidth = font.Measure(prompt).X;
+        float selX0 = 0f, selX1 = 0f;
         if (Session.HasSelection) {
             var sel0 = Session.SelectionStart;
             var sel1 = sel0 + Session.SelectionLength;
-            var x0 = origin.X + MathF.Round(font.Measure(prompt + line[..sel0]).X);
-            var x1 = origin.X + MathF.Round(font.Measure(prompt + line[..sel1]).X);
-            var highlight = UiSnap.Rect(new Rectangle(
-                (int)MathF.Min(x0, x1),
-                (int)origin.Y + 1,
-                Math.Max(2, (int)MathF.Abs(x1 - x0)),
-                (int)CodeFont.LineHeight - 3));
-            context.SpriteBatch.Draw(context.Pixel, highlight, new Color(255, 138, 0, 90));
+            selX0 = origin.X + font.Measure(prompt + line[..sel0]).X;
+            selX1 = origin.X + font.Measure(prompt + line[..sel1]).X;
+            UiDraw.TextSelection(context, UiSnap.Rect(UiDraw.TextSelectSpan(selX0, selX1, origin.Y, CodeFont.LineHeight, font.InkTop, font.InkBottom)));
+        }
+
+        DrawLine(context, font, prompt, origin.X, origin.Y, HintInk());
+        var x = origin.X + promptWidth;
+        foreach (var (text, required, placeholder) in Session.InputPaint) {
+            var color = placeholder
+                ? required ? RequiredInk() : GhostInk
+                : ColorFor(DebugLogKind.Input);
+            DrawLine(context, font, text, x, origin.Y, color);
+            x += font.Measure(text).X;
+        }
+
+        if (suffix.Length > 0) {
+            DrawLine(context, font, suffix, x, origin.Y, GhostInk);
+            x += font.Measure(suffix).X;
+        }
+
+        if (rest.Count > 0) {
+            var first = true;
+            foreach (var param in rest) {
+                if (!first || line.Length == 0 || !char.IsWhiteSpace(line[^1])) {
+                    DrawLine(context, font, " ", x, origin.Y, GhostInk);
+                    x += font.Measure(" ").X;
+                }
+
+                first = false;
+                DrawLine(
+                    context,
+                    font,
+                    param.Name,
+                    x,
+                    origin.Y,
+                    param.Required ? RequiredInk() : GhostInk);
+                x += font.Measure(param.Name).X;
+            }
+        } else if (suffix.Length > 0) {
+            DrawLine(context, font, " ", x, origin.Y, GhostInk);
+        } else if (hint.Length > 0) {
+            DrawLine(context, font, "  → " + hint, x, origin.Y, GhostInk);
+        }
+
+        if (Session.HasSelection) {
+            DrawLine(
+                context,
+                font,
+                line[Session.SelectionStart..(Session.SelectionStart + Session.SelectionLength)],
+                selX0,
+                origin.Y,
+                UiTheme.TextSelectInk);
         }
 
         var caretOn = ((int)(_caretSeconds * 2.4) % 2) == 0;
         if (caretOn) {
             var before = prompt + line[..Session.Caret];
             var caretX = origin.X + MathF.Round(font.Measure(before).X) + 1f;
-            var caret = UiSnap.Rect(new Rectangle((int)caretX, (int)origin.Y + 1, 1, (int)CodeFont.LineHeight - 3));
+            var caret = UiSnap.Rect(UiDraw.CaretSpan(caretX, 1, origin.Y, CodeFont.LineHeight, font.InkTop, font.InkBottom));
             context.SpriteBatch.Draw(context.Pixel, caret, ColorFor(DebugLogKind.Input));
         }
     }
@@ -333,12 +384,16 @@ public sealed class DebugTerminalOverlay {
     private void DrawFrame(UiContext context, CodeFont font, Rectangle panel) {
         var style = Session.Runtime.Style;
         var fill = new Color(style.Background.R, style.Background.G, style.Background.B, style.FillAlpha);
-        var captionFill = new Color(style.Background.R, style.Background.G, style.Background.B, style.CaptionAlpha);
-        var frame = new Color(style.Frame.R, style.Frame.G, style.Frame.B);
+        var captionFill = new Color(
+            (byte)Math.Max(0, style.Background.R - 4),
+            (byte)Math.Max(0, style.Background.G - 4),
+            (byte)Math.Max(0, style.Background.B - 2),
+            style.CaptionAlpha);
+        var frame = Rgb(style.Frame, 200);
         var caption = CaptionRect();
         UiDraw.Fill(context, panel, fill);
         UiDraw.Fill(context, caption, captionFill);
-        UiDraw.Fill(context, new Rectangle(panel.X, caption.Bottom - 1, panel.Width, 1), EdgeCyan);
+        Hairline(context, panel.X + 12, caption.Bottom - 1, panel.Width - 24);
         UiDraw.Border(context, panel, frame);
         if (_windowDragging) {
             UiDraw.OrangeEdge(context, panel);
@@ -367,21 +422,16 @@ public sealed class DebugTerminalOverlay {
         var pos = UiSnap.Point(new Vector2(
             bounds.X + (bounds.Width - inkW) / 2f - ink.X,
             bounds.Y + (bounds.Height - inkH) / 2f - ink.Y));
-        var color = hot ? UiTheme.CyanSoft : UiTheme.Text;
+        var color = hot ? UiTheme.CyanSoft : HintInk();
         context.SpriteBatch.DrawString(face, mark, pos, color);
         context.SpriteBatch.DrawString(face, mark, pos + new Vector2(1f, 0f), color);
-        context.SpriteBatch.DrawString(face, mark, pos + new Vector2(0f, 1f), color);
-        context.SpriteBatch.DrawString(face, mark, pos + new Vector2(1f, 1f), color);
     }
 
     private int DrawHeader(UiContext context, CodeFont font, Rectangle panel, float pad) {
         var y = panel.Y + DebugTerminalWindow.CaptionHeight + pad;
         DrawControls(context, font, panel, pad, y);
         y += DebugTerminalChrome.ControlRowCount * CodeFont.LineHeight + 6f;
-        context.SpriteBatch.Draw(
-            context.Pixel,
-            new Rectangle(panel.X, (int)y, panel.Width, 1),
-            EdgeCyan);
+        Hairline(context, panel.X + 12, (int)y, panel.Width - 24);
         return HeaderBottom(panel, pad);
     }
 
@@ -396,18 +446,9 @@ public sealed class DebugTerminalOverlay {
 
     private static void DrawTitle(UiContext context, CodeFont font, float x, float y) {
         var title = DebugTerminalChrome.Title;
-
-        var gold = new Color(255, 196, 72);
-        var cyan = new Color(72, 220, 255);
-        var span = Math.Max(1, title.Length - 1);
-        for (var i = 0; i < title.Length; i++) {
-            var ch = title[i].ToString();
-            var color = Color.Lerp(gold, cyan, i / (float)span);
-            var gx = x + font.Title.MeasureString(title[..i]).X;
-            var pos = UiSnap.Point(new Vector2(gx, y));
-            context.SpriteBatch.DrawString(font.Title, ch, pos, color);
-            context.SpriteBatch.DrawString(font.Title, ch, pos + new Vector2(1f, 0f), color);
-        }
+        var pos = UiSnap.Point(new Vector2(x, y));
+        context.SpriteBatch.DrawString(font.Title, title, pos, TitleInk);
+        context.SpriteBatch.DrawString(font.Title, title, pos + new Vector2(1f, 0f), TitleInk);
     }
 
     private void DrawControls(UiContext context, CodeFont font, Rectangle panel, float pad, float y) {
@@ -430,15 +471,49 @@ public sealed class DebugTerminalOverlay {
             var (keys, hint) = items[i];
             var label = DebugTerminalChrome.IsTypedCommand(keys) ? command : shortcut;
             DrawLine(context, font, keys, left, top, label);
-            DrawLine(context, font, " : " + hint, left + keyCol, top, EdgeCyan);
+            DrawLine(context, font, " : " + hint, left + keyCol, top, HintInk());
         }
+    }
+
+    private void DrawInputWell(UiContext context, Rectangle panel, float inputReserve) {
+        var y = panel.Bottom - (int)inputReserve;
+        var style = Session.Runtime.Style;
+        var well = new Rectangle(panel.X + 1, y, panel.Width - 2, (int)inputReserve - 1);
+        var fill = new Color(
+            (byte)Math.Max(0, style.Background.R - 6),
+            (byte)Math.Max(0, style.Background.G - 4),
+            (byte)Math.Max(0, style.Background.B - 2),
+            (byte)Math.Clamp(style.FillAlpha + 20, 0, 255));
+        UiDraw.Fill(context, well, fill);
+        Hairline(context, panel.X + 12, y, panel.Width - 24);
+    }
+
+    private float InputReserve() {
+        return DebugTerminalWindow.InputWellHeight(CodeFont.LineHeight, Session.Progress.Active);
+    }
+
+    private float InputWellTop() {
+        return PanelRect().Bottom - InputReserve();
+    }
+
+    private float InputProgressSlotY() {
+        return InputWellTop() + DebugTerminalWindow.InputWellPad;
+    }
+
+    private float InputCommandSlotY() {
+        var y = InputProgressSlotY();
+        if (Session.Progress.Active) {
+            y += CodeFont.LineHeight;
+        }
+
+        return y;
     }
 
     private void LayoutLog(out int logTop, out float pad) {
         var panel = PanelRect();
         pad = 16f;
         logTop = HeaderBottom(panel, pad);
-        var inputReserve = pad + CodeFont.LineHeight + 10f;
+        var inputReserve = InputReserve();
         var logBottom = panel.Bottom - (int)inputReserve;
         _visibleLines = Math.Max(4, (int)((logBottom - logTop) / CodeFont.LineHeight));
         ClampScroll(Session.Scrollback.Count);
@@ -452,7 +527,7 @@ public sealed class DebugTerminalOverlay {
         bool primary,
         bool pressed) {
         var panel = PanelRect();
-        var inputReserve = pad + CodeFont.LineHeight + 10f;
+        var inputReserve = InputReserve();
         var logBottom = panel.Bottom - (int)inputReserve;
         var start = Math.Max(0, Session.Scrollback.Count - _visibleLines - _scrollFromBottom);
         _log.LineHeight = CodeFont.LineHeight;
@@ -461,6 +536,10 @@ public sealed class DebugTerminalOverlay {
         _log.ViewStart = start;
         _log.MaxVisible = _visibleLines;
         _log.MeasureOverride = Font is null ? null : (text => Font.Measure(text).X);
+        _log.InkOverride = Font is null ? null : () => (Font.InkTop, Font.InkBottom);
+        _log.DrawOverride = Font is null
+            ? null
+            : (ctx, text, pos, color) => Font.Draw(ctx.SpriteBatch, text, pos, color);
         _log.SetLines(Session.Scrollback.Select(entry => entry.Text.Replace("\t", "  ", StringComparison.Ordinal)));
         var measure = _log.MeasureOverride ?? (_ => 0f);
         _log.Update((float)gameTime.TotalGameTime.TotalSeconds, designPointer, primary, pressed, false, measure);
@@ -473,8 +552,8 @@ public sealed class DebugTerminalOverlay {
     private Rectangle InputLineBounds() {
         var panel = PanelRect();
         const float pad = 16f;
-        var inputReserve = pad + CodeFont.LineHeight + 10f;
-        var origin = UiSnap.Point(new Vector2(panel.X + pad, panel.Bottom - inputReserve));
+        var y = InputCommandSlotY();
+        var origin = UiSnap.Point(new Vector2(panel.X + pad, y));
         return new Rectangle((int)origin.X, (int)origin.Y, panel.Width - (int)(pad * 2), (int)CodeFont.LineHeight);
     }
 
@@ -564,7 +643,7 @@ public sealed class DebugTerminalOverlay {
 
     private void ApplyLogBar(Point designPointer, int logTop, float pad) {
         var panel = PanelRect();
-        var inputReserve = pad + CodeFont.LineHeight + 10f;
+        var inputReserve = InputReserve();
         var logBottom = panel.Bottom - (int)inputReserve;
         var track = LogBarTrack(panel, logTop, logBottom);
         var lineCount = Session.Scrollback.Count;
@@ -591,7 +670,18 @@ public sealed class DebugTerminalOverlay {
         var track = LogBarTrack(panel, logTop, logBottom);
         var max = Math.Max(0, lineCount - _visibleLines);
         var offset = max - _scrollFromBottom;
-        UiDraw.VScroll(context, track, offset, _visibleLines, lineCount, _logBarDragging);
+        if (!UiDraw.TryScrollThumb(track, offset, _visibleLines, lineCount, out var thumb)) {
+            return;
+        }
+
+        var style = Session.Runtime.Style;
+        UiDraw.Fill(context, track, Rgb(style.Background, style.FillAlpha));
+        var inner = new Rectangle(
+            thumb.X + 3,
+            thumb.Y + 2,
+            Math.Max(1, thumb.Width - 6),
+            Math.Max(1, thumb.Height - 4));
+        UiDraw.Fill(context, inner, Rgb(style.Frame, _logBarDragging ? (byte)220 : (byte)140));
     }
 
     private static Rectangle LogBarTrack(Rectangle panel, int logTop, int logBottom) {
@@ -607,8 +697,28 @@ public sealed class DebugTerminalOverlay {
             DebugLogKind.Banner => Banner,
             DebugLogKind.Group => Group,
             DebugLogKind.Command => Rgb(style.Command),
-            _ => Color.White
+            _ => HelpMuted
         };
+    }
+
+    private Color RequiredInk() {
+        return ColorFor(DebugLogKind.Error);
+    }
+
+    private Color HintInk() {
+        var frame = Session.Runtime.Style.Frame;
+        return new Color(
+            (byte)Math.Min(255, frame.R + 68),
+            (byte)Math.Min(255, frame.G + 68),
+            (byte)Math.Min(255, frame.B + 68));
+    }
+
+    private Color RuleInk() {
+        return Rgb(Session.Runtime.Style.Frame, 90);
+    }
+
+    private void Hairline(UiContext context, int x, int y, int width) {
+        UiDraw.Fill(context, new Rectangle(x, y, Math.Max(0, width), 1), RuleInk());
     }
 
     private static Color Rgb(DebugRgb rgb, byte alpha = 255) {

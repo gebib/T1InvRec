@@ -40,6 +40,7 @@ public class Game1 : Game {
     private BackendApiClient? _backend;
     private CampaignProgressStore _campaign = null!;
     private DebugSessionPrefsStore _debugPrefs = null!;
+    private DebugCommandHistoryStore _debugHistory = null!;
     private CodeFont? _codeFont;
     private DisplayPolicy _display = null!;
     private InputMap _input = null!;
@@ -86,6 +87,7 @@ public class Game1 : Game {
         _campaign = CampaignProgressStore.LoadOrCreate();
         _prefs = UserPreferencesStore.LoadOrCreate();
         _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
+        _debugHistory = DebugCommandHistoryStore.LoadOrCreate();
         var native = DisplayPolicy.NativeDesktopSize();
         var recommended = DisplayResolutions.Recommend(native.Width, native.Height);
         if (_prefs.CreatedNew) {
@@ -170,6 +172,7 @@ public class Game1 : Game {
         _debugHud.BeginUpdate();
         InputListen.WindowActive = IsActive;
         UiCursor.BeginFrame();
+        _terminal.Session.TickWork();
         _terminal.Session.Runtime.InMatch = _shell.InMatch;
         _terminal.Session.Runtime.UnlockCampaigns = _campaign.UnlockCampaigns;
         if (_ui.Host is { } host) {
@@ -277,7 +280,7 @@ public class Game1 : Game {
             } else if (_shell.ShowsWorld) {
                 var playable = !_shell.ShowsPauseChrome && !_chat.Open;
                 _match.Update(gameTime, playable, playable && IsActive ? inputEvents : []);
-                _ui.UpdateInGameChat(_chat, gameTime);
+                _ui.UpdateInGameChat(_chat, gameTime, _match.LocalFaction);
                 if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
                     _input.Stack.TryPop(InputContext.Text);
                 }
@@ -630,7 +633,9 @@ public class Game1 : Game {
                 }
             },
             SpawnSidebarUnits = (tab, count) => DebugMatchHooks.SpawnSidebar(_match, tab, count),
-            ListMaps = () => AutoSkirmishMaps.All(_pack)
+            BeginSpawnWork = (tab, count) => DebugMatchHooks.BeginSpawnWork(_match, tab, count),
+            ListMaps = () => AutoSkirmishMaps.All(_pack),
+            Assets = () => _pack is null ? DebugAssetIndex.FromMaps(AutoSkirmishMaps.All()) : DebugAssetIndex.FromPack(_pack)
         };
 
         if (_debugPrefs.CreatedNew) {
@@ -660,6 +665,12 @@ public class Game1 : Game {
         }
 
         var session = new DebugTerminalSession(DebugCommandCatalog.CreateDefault(), runtime);
+        session.PumpWorkExternally = true;
+        session.History.Load(_debugHistory.State.Lines, _debugHistory.State.FamilyUses);
+        session.PersistHistory = () => {
+            _debugHistory.CopyFrom(session.History);
+            _debugHistory.Save();
+        };
         UiNavTrace.Sink = line => session.WriteLine(line, DebugLogKind.Group);
         return new DebugTerminalOverlay(session);
     }

@@ -8,12 +8,24 @@ namespace T1InvRec.Data.Debug;
 public sealed class DebugTerminalStyle {
     public const int OpaqueFillAlpha = 230;
     public const int GhostFillAlpha = 36;
-    public static readonly DebugRgb DefaultBackground = new(8, 12, 22);
+    /// <summary>Navy plate, same family as menu <c>UiTheme.Bg</c>.</summary>
+    public static readonly DebugRgb DefaultBackground = new(10, 16, 22);
+    /// <summary>Steel border, same as menu chrome.</summary>
     public static readonly DebugRgb DefaultFrame = new(42, 58, 72);
-    public static readonly DebugRgb DefaultInput = new(255, 158, 48);
-    public static readonly DebugRgb DefaultOutput = new(110, 214, 132);
-    public static readonly DebugRgb DefaultError = new(255, 86, 74);
-    public static readonly DebugRgb DefaultCommand = new(255, 210, 90);
+    /// <summary>Amber prompt, same family as menu section headers.</summary>
+    public static readonly DebugRgb DefaultInput = new(212, 136, 71);
+    /// <summary>Cool telemetry, not neon green.</summary>
+    public static readonly DebugRgb DefaultOutput = new(154, 176, 186);
+    public static readonly DebugRgb DefaultError = new(232, 118, 108);
+    /// <summary>Desert gold for command names.</summary>
+    public static readonly DebugRgb DefaultCommand = new(196, 165, 116);
+
+    public static readonly DebugRgb LegacyBackground = new(8, 12, 22);
+    public static readonly DebugRgb LegacyFrame = new(42, 58, 72);
+    public static readonly DebugRgb LegacyInput = new(255, 158, 48);
+    public static readonly DebugRgb LegacyOutput = new(110, 214, 132);
+    public static readonly DebugRgb LegacyError = new(255, 86, 74);
+    public static readonly DebugRgb LegacyCommand = new(255, 210, 90);
 
     public int TransparencyPercent { get; set; }
     public DebugRgb Background { get; set; } = DefaultBackground;
@@ -63,5 +75,10 @@ public sealed class DebugTerminalStyle {
 
         percent = Math.Clamp(value, 0, 100);
         return true;
+    }
+
+    /// <summary>Maps a previous factory default to the current theme. Custom colors are left alone.</summary>
+    public static DebugRgb UpgradeLegacy(DebugRgb value, DebugRgb legacy, DebugRgb current) {
+        return value.Equals(legacy) ? current : value;
     }
 }

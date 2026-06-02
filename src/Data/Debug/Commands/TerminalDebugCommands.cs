@@ -6,44 +6,44 @@ namespace T1InvRec.Data.Debug.Commands;
 public static class TerminalDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
         registry.Register(
-            "set_terminal_transparancy",
-            "set_terminal_transparancy <0-100%>",
+            "term_alpha",
+            "term_alpha <intPercent>",
             "Sets window fill transparency (0-100%).",
             "Terminal",
             SetTransparency,
-            "set_terminal_transparency",
-            "term_alpha");
-        registry.Register("set_terminal_bg", "set_terminal_bg <#rrggbb>", "Sets the terminal background color.", "Terminal", SetColor, "term_bg");
-        registry.Register("set_terminal_frame", "set_terminal_frame <#rrggbb>", "Sets the terminal frame color.", "Terminal", SetColor, "term_frame");
-        registry.Register("set_terminal_input", "set_terminal_input <#rrggbb>", "Sets the input-line color.", "Terminal", SetColor, "term_input");
-        registry.Register("set_terminal_output", "set_terminal_output <#rrggbb>", "Sets output text color.", "Terminal", SetColor, "term_output");
-        registry.Register("set_terminal_error", "set_terminal_error <#rrggbb>", "Sets error text color.", "Terminal", SetColor, "term_error");
-        registry.Register("set_terminal_command", "set_terminal_command <#rrggbb>", "Sets help command-name color.", "Terminal", SetColor, "term_command");
-        registry.Register("set_terminal_reset", "set_terminal_reset", "Restores default colors, alpha, and size.", "Terminal", Reset, "term_reset");
+            "set_terminal_transparancy",
+            "set_terminal_transparency");
+        registry.Register("term_bg", "term_bg <hexColor>", "Sets the terminal background color.", "Terminal", SetColor, "set_terminal_bg");
+        registry.Register("term_frame", "term_frame <hexColor>", "Sets the terminal frame color.", "Terminal", SetColor, "set_terminal_frame");
+        registry.Register("term_input", "term_input <hexColor>", "Sets the input-line color.", "Terminal", SetColor, "set_terminal_input");
+        registry.Register("term_output", "term_output <hexColor>", "Sets output text color.", "Terminal", SetColor, "set_terminal_output");
+        registry.Register("term_error", "term_error <hexColor>", "Sets error text color.", "Terminal", SetColor, "set_terminal_error");
+        registry.Register("term_command", "term_command <hexColor>", "Sets help command-name color.", "Terminal", SetColor, "set_terminal_command");
+        registry.Register("term_reset", "term_reset", "Restores default colors, alpha, and size.", "Terminal", Reset, "set_terminal_reset");
         registry.Register(
-            "set_terminal_window_sizexy",
-            "set_terminal_window_sizexy " + DebugTerminalWindow.DefaultSizeUsage,
+            "term_size",
+            "term_size " + DebugTerminalWindow.DefaultSizeUsage,
             "Sets the terminal window size in pixels.",
             "Terminal",
             SetWindowSize,
-            "set_terminal_size",
-            "term_size");
+            "set_terminal_window_sizexy",
+            "set_terminal_size");
     }
 
     private static void SetTransparency(DebugCommandContext ctx) {
         var style = ctx.Runtime.Style;
         if (ctx.Args.Count == 0) {
-            ctx.Print($"set_terminal_transparancy: {style.TransparencyPercent}% (fill alpha {style.FillAlpha})");
+            ctx.Print($"term_alpha: {style.TransparencyPercent}% (fill alpha {style.FillAlpha})");
             return;
         }
 
         if (!DebugTerminalStyle.TryParsePercent(ctx.Args[0], out var percent)) {
-            ctx.PrintError("usage: set_terminal_transparancy <0-100%>");
+            ctx.PrintError("usage: term_alpha <intPercent>");
             return;
         }
 
         style.TransparencyPercent = percent;
-        ctx.Print($"set_terminal_transparancy: {style.TransparencyPercent}% (fill alpha {style.FillAlpha})");
+        ctx.Print($"term_alpha: {style.TransparencyPercent}% (fill alpha {style.FillAlpha})");
     }
 
     private static void SetColor(DebugCommandContext ctx) {
@@ -59,7 +59,7 @@ public static class TerminalDebugCommands {
         }
 
         if (!DebugRgb.TryParseArgs(ctx.Args, out var rgb)) {
-            ctx.PrintError($"usage: {Canonical(slot)} <#rrggbb>");
+            ctx.PrintError($"usage: {Canonical(slot)} <hexColor>");
             return;
         }
 
@@ -69,25 +69,25 @@ public static class TerminalDebugCommands {
 
     private static void Reset(DebugCommandContext ctx) {
         ctx.Runtime.Style.Reset();
-        ctx.Print("set_terminal_reset: defaults restored");
+        ctx.Print("term_reset: defaults restored");
     }
 
     private static void SetWindowSize(DebugCommandContext ctx) {
         var style = ctx.Runtime.Style;
         if (ctx.Args.Count == 0) {
-            ctx.Print($"set_terminal_window_sizexy: {style.WindowWidth}x{style.WindowHeight}");
+            ctx.Print($"term_size: {style.WindowWidth}x{style.WindowHeight}");
             return;
         }
 
         var token = ctx.Args.Count >= 2 ? ctx.Args[0] + "x" + ctx.Args[1] : ctx.Args[0];
         if (!DebugTerminalWindow.TryParseSize(token, out var width, out var height)) {
-            ctx.PrintError("usage: set_terminal_window_sizexy " + DebugTerminalWindow.DefaultSizeUsage);
+            ctx.PrintError("usage: term_size " + DebugTerminalWindow.DefaultSizeUsage);
             return;
         }
 
         style.WindowWidth = width;
         style.WindowHeight = height;
-        ctx.Print($"set_terminal_window_sizexy: {style.WindowWidth}x{style.WindowHeight}");
+        ctx.Print($"term_size: {style.WindowWidth}x{style.WindowHeight}");
     }
 
     private static string? SlotOf(string name) {
@@ -120,13 +120,13 @@ public static class TerminalDebugCommands {
 
     private static string Canonical(string slot) {
         return slot switch {
-            "bg" => "set_terminal_bg",
-            "frame" => "set_terminal_frame",
-            "input" => "set_terminal_input",
-            "output" => "set_terminal_output",
-            "error" => "set_terminal_error",
-            "command" => "set_terminal_command",
-            _ => "set_terminal_bg"
+            "bg" => "term_bg",
+            "frame" => "term_frame",
+            "input" => "term_input",
+            "output" => "term_output",
+            "error" => "term_error",
+            "command" => "term_command",
+            _ => "term_bg"
         };
     }
 

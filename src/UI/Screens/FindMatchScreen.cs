@@ -35,7 +35,7 @@ public sealed class FindMatchScreen : UiScreen {
         _two.Bounds = new Rectangle(980, 360, 240, 56);
         _cancel.Bounds = new Rectangle(700, 720, 240, 52);
         _back.Bounds = new Rectangle(980, 720, 240, 52);
-        _chat.Bounds = new Rectangle(1264, 900, 620, 40);
+        _chat.Bounds = new Rectangle(1264, 900, 620, UiTheme.TextFieldHeight);
         _chat.Placeholder = _host.T("ui.chat.placeholder");
         _chat.MaxLength = 180;
         if (!_wired) {
@@ -129,7 +129,7 @@ public sealed class FindMatchScreen : UiScreen {
         _back.Draw(context);
         UiDraw.Panel(context, new Rectangle(1264, 100, 620, 850), UiTheme.PanelSolid, UiTheme.Border);
         UiDraw.Text(context, _host.T("ui.mp.chat"), new Vector2(1280, 112), UiTheme.Orange, UiType.Body);
-        _log.DrawLines(context, UiTheme.CyanSoft);
+        _log.DrawLines(context, i => ChatLinePaint.Menu(_log.Doc.Line(i)));
 
         _chat.Draw(context);
         MenuChrome.Draw(context, _host, title, "");

@@ -15,39 +15,66 @@ public static class DebugUnitSpawner {
     public const int MaxCount = DebugSpawnCommands.MaxCount;
 
     public static string SpawnSidebar(Simulation sim, DefinitionRegistry data, int playerId, string tab, int count) {
+        if (!TryBegin(sim, data, playerId, tab, count, out var work, out var error)) {
+            return error;
+        }
+
+        while (work.Tick(int.MaxValue)) {
+        }
+
+        return work.Result ?? "spawn: done";
+    }
+
+    public static bool TryBegin(
+        Simulation sim,
+        DefinitionRegistry data,
+        int playerId,
+        string tab,
+        int count,
+        out DebugSidebarSpawnWork work,
+        out string error) {
+        work = null!;
+        error = "";
         if (count < 0 || count > MaxCount) {
-            return "spawn: count must be 0.." + MaxCount;
+            error = "spawn: count must be 0.." + MaxCount;
+            return false;
         }
 
         if (count == 0) {
-            return "spawn: 0";
+            work = DebugSidebarSpawnWork.Done("spawn: 0");
+            return true;
         }
 
         var faction = FactionOf(sim, playerId);
         var def = data.UnitsFor(faction).FirstOrDefault(u => SkirmishKit.SidebarUnit(u, tab));
         if (def is null) {
-            return "spawn: no units on the " + tab + " tab for " + faction;
+            error = "spawn: no units on the " + tab + " tab for " + faction;
+            return false;
         }
 
         var hq = sim.Buildings.FindHq(playerId);
         if (hq is null) {
-            return "spawn: no HQ for local player";
+            error = "spawn: no HQ for local player";
+            return false;
         }
 
         var enemy = EnemyHq(sim, playerId) ?? hq;
         var spots = FrontPositions(sim, hq, enemy, count);
         if (spots.Count == 0) {
-            return "spawn: no walkable tiles toward the enemy";
+            error = "spawn: no walkable tiles toward the enemy";
+            return false;
         }
 
         sim.Units.EnsureCapacity(count);
-        var enemyPos = FixedVector2.FromTile(enemy.TileX, enemy.TileY);
-        foreach (var pos in spots) {
-            var unit = sim.Units.Create(playerId, def.Id, pos, def.MaxHp);
-            unit.Facing = UnitFacing.FromDelta(enemyPos.X - pos.X, enemyPos.Y - pos.Y);
-        }
-
-        return "spawn: " + spots.Count + "× " + def.Id + " (" + tab + " slot 1)";
+        work = new DebugSidebarSpawnWork(
+            sim,
+            playerId,
+            def.Id,
+            def.MaxHp,
+            tab,
+            spots,
+            FixedVector2.FromTile(enemy.TileX, enemy.TileY));
+        return true;
     }
 
     private static FactionId FactionOf(Simulation sim, int playerId) {
@@ -174,4 +201,67 @@ public static class DebugUnitSpawner {
     }
 
     private static long Pack(int x, int y) => ((long)x << 32) ^ (uint)y;
+}
+
+/// <summary>Chunked sidebar spawn so the debug terminal can pump a progress bar.</summary>
+public sealed class DebugSidebarSpawnWork {
+    public const int Batch = 256;
+    private readonly Simulation _sim;
+    private readonly int _playerId;
+    private readonly string _defId;
+    private readonly int _hp;
+    private readonly string _tab;
+    private readonly List<FixedVector2> _spots;
+    private readonly FixedVector2 _enemyPos;
+    private int _index;
+
+    public DebugSidebarSpawnWork(
+        Simulation sim,
+        int playerId,
+        string defId,
+        int hp,
+        string tab,
+        List<FixedVector2> spots,
+        FixedVector2 enemyPos) {
+        _sim = sim;
+        _playerId = playerId;
+        _defId = defId;
+        _hp = hp;
+        _tab = tab;
+        _spots = spots;
+        _enemyPos = enemyPos;
+    }
+
+    public static DebugSidebarSpawnWork Done(string result) {
+        return new DebugSidebarSpawnWork(null!, 0, "", 0, "", [], default) { Result = result };
+    }
+
+    public string Label => "spawn " + _tab;
+    public int Percent => _spots.Count == 0 ? 100 : (int)(_index * 100L / _spots.Count);
+    public string? Result { get; private set; }
+
+    public bool Tick(int batch) {
+        if (Result is not null) {
+            return false;
+        }
+
+        if (_spots.Count == 0) {
+            Result = "spawn: 0";
+            return false;
+        }
+
+        var take = Math.Min(Math.Max(1, batch), _spots.Count - _index);
+        for (var n = 0; n < take; n++, _index++) {
+            var pos = _spots[_index];
+            var unit = _sim.Units.Create(_playerId, _defId, pos, _hp);
+            unit.Facing = UnitFacing.FromDelta(_enemyPos.X - pos.X, _enemyPos.Y - pos.Y);
+        }
+
+        if (_index < _spots.Count) {
+            return true;
+        }
+
+        Result = "spawn: " + _spots.Count + "× " + _defId + " (" + _tab + " slot 1)";
+        return false;
+    }
 }

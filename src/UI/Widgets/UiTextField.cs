@@ -188,36 +188,33 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         }
 
         UiDraw.Fill(context, Bounds, UiTheme.BgRaised);
-        if (Focused || Editing) {
-            UiDraw.OrangeEdge(context, Bounds);
-        } else if (Hovered) {
-            UiDraw.Border(context, Bounds, UiTheme.Cyan);
-        } else {
-            UiDraw.Border(context, Bounds, UiTheme.Border);
-        }
+        UiDraw.FieldChrome(context, Bounds, Focused || Editing, Hovered);
 
         var empty = string.IsNullOrEmpty(_edit.Text);
         var shown = empty ? Placeholder : _edit.Text;
         var color = empty ? UiTheme.TextMuted : UiTheme.Text;
         var size = UiDraw.Measure(context, shown, FontScale);
-        var glyphH = UiTypeface.PixelSize(FontScale, UiTypeface.ScriptSize(shown));
+        var glyphH = UiTypeface.LineBox(FontScale, shown);
         var textOrigin = AlignFieldText(Bounds, size.X, glyphH, centerX: false);
+        float inkTop = 0f, inkBottom = glyphH;
+        context.Typeface?.InkVertical(FontScale, shown, out inkTop, out inkBottom);
+        textOrigin.Y = MathF.Round(UiDraw.AlignInk(textOrigin.Y, glyphH, inkTop, inkBottom));
         if (Editing && _edit.HasSelection && !empty) {
             var x0 = textOrigin.X + UiDraw.Measure(context, _edit.Text[.._edit.SelectionStart], FontScale).X;
             var x1 = textOrigin.X + UiDraw.Measure(context, _edit.Text[..(_edit.SelectionStart + _edit.SelectionLength)], FontScale).X;
-            var highlight = new Rectangle(
-                (int)MathF.Round(Math.Min(x0, x1)),
-                (int)textOrigin.Y,
-                Math.Max(2, (int)MathF.Round(Math.Abs(x1 - x0))),
-                Math.Max(2, (int)MathF.Round(glyphH)));
-            UiDraw.Fill(context, highlight, UiTheme.OrangeGlow);
+            UiDraw.TextSelection(context, UiDraw.TextSelectSpan(x0, x1, textOrigin.Y, glyphH, inkTop, inkBottom));
         }
 
         UiDraw.Text(context, shown, textOrigin, color, FontScale);
+        if (Editing && _edit.HasSelection && !empty) {
+            var slice = _edit.Text.Substring(_edit.SelectionStart, _edit.SelectionLength);
+            var x0 = textOrigin.X + UiDraw.Measure(context, _edit.Text[.._edit.SelectionStart], FontScale).X;
+            UiDraw.Text(context, slice, new Vector2(x0, textOrigin.Y), UiTheme.TextSelectInk, FontScale);
+        }
         if (Editing && (int)(context.MenuTime * 2) % 2 == 0) {
             var prefix = empty ? "" : _edit.Text[.._edit.Caret];
             var caretX = (int)MathF.Round((empty ? Bounds.X + PadX : textOrigin.X) + UiDraw.Measure(context, prefix, FontScale).X);
-            UiDraw.Fill(context, new Rectangle(caretX, (int)textOrigin.Y, 2, Math.Max(2, (int)MathF.Round(glyphH))), UiTheme.CyanSoft);
+            UiDraw.Caret(context, UiDraw.CaretSpan(caretX, 2, textOrigin.Y, glyphH, inkTop, inkBottom));
         }
     }
 

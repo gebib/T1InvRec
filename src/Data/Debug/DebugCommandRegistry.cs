@@ -6,6 +6,7 @@ public sealed class DebugCommandDefinition {
     public required string Summary { get; init; }
     public required string Group { get; init; }
     public required Action<DebugCommandContext> Execute { get; init; }
+    public IReadOnlyList<DebugCommandParam> Params { get; init; } = [];
 }
 
 public sealed class DebugCommandContext {
@@ -53,10 +54,12 @@ public sealed class DebugCommandContext {
     }
 }
 
-/// <summary>
-///     Name → handler map. Modules call <see cref="Register" />; Game1 must not switch on command names.
-///     Later systems may overwrite a stub with a real handler.
-/// </summary>
+    /// <summary>
+    ///     Name → handler map. Modules call <see cref="Register" />; Game1 must not switch on command names.
+    ///     Later systems may overwrite a stub with a real handler.
+    ///     Commands with parameters: write usage as <c>name &lt;required&gt; [optional]</c>.
+    ///     Tab fills camelCase placeholders (including single-arg commands); leftover names bind to defaults.
+    /// </summary>
 public sealed class DebugCommandRegistry {
     private readonly Dictionary<string, DebugCommandDefinition> _commands = new(StringComparer.OrdinalIgnoreCase);
 
@@ -84,7 +87,8 @@ public sealed class DebugCommandRegistry {
             Usage = usage,
             Summary = summary ?? "",
             Group = group,
-            Execute = execute
+            Execute = execute,
+            Params = DebugCommandParams.FromUsage(usage)
         };
         _commands[name.Trim()] = def;
         foreach (var alias in aliases) {
@@ -110,6 +114,10 @@ public sealed class DebugCommandRegistry {
             return;
         }
 
+        if (DebugCommandParams.HasTemplate(command.Params)) {
+            tokens = DebugCommandParams.Bind(tokens, command.Params);
+        }
+
         var ctx = new DebugCommandContext {
             Session = session,
             Tokens = tokens,
@@ -127,9 +135,9 @@ public sealed class DebugCommandRegistry {
     }
 
     /// <summary>
-    ///     Best command names for <paramref name="query"/>. Prefix matches stay first and exclusive
-    ///     when any exist; otherwise word-segment, substring, then subsequence.
-    ///     Canonical names sort ahead of aliases at the same rank.
+    ///     Best canonical command names for <paramref name="query"/>. Prefix matches stay first
+    ///     and exclusive when any exist; otherwise word-segment, substring, then subsequence.
+    ///     Alias keys score, but the returned name is always the canonical command.
     /// </summary>
     public IReadOnlyList<string> CompletionsFor(string query) {
         return RankedMatches(query).ConvertAll(hit => hit.Name);
@@ -145,21 +153,25 @@ public sealed class DebugCommandRegistry {
             return [];
         }
 
-        var hits = new List<RankedHit>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var best = new Dictionary<string, RankedHit>(StringComparer.OrdinalIgnoreCase);
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in _commands) {
-            if (!seen.Add(pair.Key) || !DebugCommandMatch.TryScore(query, pair.Key, out var kind, out var index)) {
+            if (!seenKeys.Add(pair.Key) || !DebugCommandMatch.TryScore(query, pair.Key, out var kind, out var index)) {
                 continue;
             }
 
-            var canonical = string.Equals(pair.Key, pair.Value.Name, StringComparison.OrdinalIgnoreCase);
-            hits.Add(new RankedHit(pair.Key, kind, index, pair.Key.Length, canonical ? 0 : 1));
+            var name = pair.Value.Name;
+            var hit = new RankedHit(name, kind, index, name.Length, 0);
+            if (!best.TryGetValue(name, out var prev) || hit.CompareTo(prev) < 0) {
+                best[name] = hit;
+            }
         }
 
-        if (hits.Count == 0) {
-            return hits;
+        if (best.Count == 0) {
+            return [];
         }
 
+        var hits = best.Values.ToList();
         var bestKind = hits.Min(hit => hit.Kind);
         hits.RemoveAll(hit => hit.Kind != bestKind);
         hits.Sort();

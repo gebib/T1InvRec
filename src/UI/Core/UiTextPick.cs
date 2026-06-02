@@ -40,6 +40,18 @@ public sealed class UiTextPick {
 
     public Func<string, float>? MeasureOverride { get; set; }
 
+    /// <summary>
+    ///     Draw a slice (selected glyphs). Terminal log supplies Source Code Pro;
+    ///     chat uses the player typeface when this is null.
+    /// </summary>
+    public Action<UiContext, string, Vector2, Color>? DrawOverride { get; set; }
+
+    /// <summary>
+    ///     Ink top/bottom relative to a line origin. Terminal log supplies Source Code Pro;
+    ///     chat uses the player typeface when this is null.
+    /// </summary>
+    public Func<(float Top, float Bottom)>? InkOverride { get; set; }
+
     public void SetLines(IEnumerable<string> lines) {
         Doc.SetLines(lines.ToList());
     }
@@ -181,10 +193,65 @@ public sealed class UiTextPick {
     }
 
     public void DrawHighlights(UiContext context) {
+        InkOf(context, out var inkTop, out var inkBottom);
+        EachVisibleSlice(context, (_, x0, x1, drawY) => {
+            UiDraw.TextSelection(context, UiDraw.TextSelectSpan(x0, x1, drawY, LineHeight, inkTop, inkBottom));
+        });
+    }
+
+    /// <summary>Navy glyphs on the selection plate so cyan/steel chat still reads.</summary>
+    public void DrawSelectedInk(UiContext context) {
+        EachVisibleSlice(context, (slice, x0, _, drawY) => {
+            var pos = new Vector2(x0, drawY);
+            DrawSlice(context, slice, pos, UiTheme.TextSelectInk);
+        });
+    }
+
+    public void DrawLines(UiContext context, Color color) {
+        DrawLines(context, i => [new UiGlyphRun(Doc.Line(i), color)]);
+    }
+
+    public void DrawLines(UiContext context, Func<int, IReadOnlyList<UiGlyphRun>> painter) {
+        DrawHighlights(context);
+        InkOf(context, out var inkTop, out var inkBottom);
+        var last = Math.Min(Doc.Lines.Count, ViewStart + MaxVisible);
+        for (var i = ViewStart; i < last; i++) {
+            var slotY = Origin.Y + (i - ViewStart) * LineHeight;
+            var drawY = UiDraw.AlignInk(slotY, LineHeight, inkTop, inkBottom);
+            var x = Origin.X;
+            foreach (var run in painter(i)) {
+                if (string.IsNullOrEmpty(run.Text)) {
+                    continue;
+                }
+
+                DrawSlice(context, run.Text, new Vector2(x, drawY), run.Color);
+                x += MeasurePrefix(context, run.Text);
+            }
+        }
+
+        DrawSelectedInk(context);
+
+        if (Bounds.Width > 0 && Bounds.Height > 0) {
+            _scrollBarTrack = UiDraw.ScrollTrack(Bounds);
+            UiDraw.VScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
+        }
+    }
+
+    private void DrawSlice(UiContext context, string text, Vector2 pos, Color color) {
+        if (DrawOverride is not null) {
+            DrawOverride(context, text, pos, color);
+            return;
+        }
+
+        UiDraw.Text(context, text, pos, color, Scale);
+    }
+
+    private void EachVisibleSlice(UiContext context, Action<string, float, float, float> visit) {
         if (!Doc.HasSelection || Doc.Lines.Count == 0) {
             return;
         }
 
+        InkOf(context, out var inkTop, out var inkBottom);
         var (from, to) = Doc.Ordered();
         var last = Math.Min(Doc.Lines.Count, ViewStart + MaxVisible);
         for (var i = Math.Max(from.Line, ViewStart); i <= to.Line && i < last; i++) {
@@ -197,34 +264,34 @@ public sealed class UiTextPick {
                 continue;
             }
 
-            var y = Origin.Y + (i - ViewStart) * LineHeight;
+            var slotY = Origin.Y + (i - ViewStart) * LineHeight;
+            var drawY = UiDraw.AlignInk(slotY, LineHeight, inkTop, inkBottom);
             var x0 = Origin.X + MeasurePrefix(context, text[..startCol]);
             var x1 = Origin.X + MeasurePrefix(context, text[..endCol]);
-            var rect = new Rectangle(
-                (int)MathF.Round(Math.Min(x0, x1)),
-                (int)MathF.Round(y),
-                Math.Max(2, (int)MathF.Round(Math.Abs(x1 - x0))),
-                Math.Max(2, (int)LineHeight - 2));
-            UiDraw.Fill(context, rect, UiTheme.OrangeGlow);
-        }
-    }
-
-    public void DrawLines(UiContext context, Color color) {
-        DrawHighlights(context);
-        var last = Math.Min(Doc.Lines.Count, ViewStart + MaxVisible);
-        for (var i = ViewStart; i < last; i++) {
-            var y = Origin.Y + (i - ViewStart) * LineHeight;
-            UiDraw.Text(context, Doc.Line(i), new Vector2(Origin.X, y), color, Scale);
-        }
-
-        if (Bounds.Width > 0 && Bounds.Height > 0) {
-            _scrollBarTrack = UiDraw.ScrollTrack(Bounds);
-            UiDraw.VScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
+            visit(text[startCol..endCol], x0, x1, drawY);
         }
     }
 
     private float MeasurePrefix(UiContext context, string text) {
         return MeasureOverride?.Invoke(text) ?? UiDraw.Measure(context, text, Scale).X;
+    }
+
+    private void InkOf(UiContext context, out float top, out float bottom) {
+        if (InkOverride is not null) {
+            (top, bottom) = InkOverride();
+            return;
+        }
+
+        if (context.Typeface is not null) {
+            var sample = Doc.Lines.Count == 0
+                ? ""
+                : Doc.Line(Math.Clamp(ViewStart, 0, Doc.Lines.Count - 1));
+            context.Typeface.InkVertical(Scale, sample, out top, out bottom);
+            return;
+        }
+
+        top = 0f;
+        bottom = LineHeight;
     }
 
     private void Hit(Point pointer, Func<string, float> measure, out int line, out int col, out bool onGlyph) {

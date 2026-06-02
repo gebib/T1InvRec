@@ -13,12 +13,12 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
   ["ACF T2", "Type-99 Dominator"],
   ["UFO T2", "Acquisition Skimmer"],
   ["Shared map", "Hilo Bay (skirmish, LAN, online)"],
-  ["Emblems", "GDD story locks in play + debug unlock-campaigns"],
+  ["Emblems", "GDD story locks in play + debug unlock_campaigns"],
   ["Particle Accelerator", "Extra NAAF spine building (Antimatter prereq)"],
   ["Save", "Implement single-player save/load for the 6 missions"],
   ["3D listener", "Camera. World SFX 3D (zoom). Select/confirm barks 2D. Attack/death barks 3D at unit."],
   ["Walls", "One shared fully segmentable type (16 NESW tiles + destroyed)"],
-  ["Fog", "Start fully fogged. No re-fog after reveal. Debug set_fog [true|false]."],
+  ["Fog", "Start fully fogged. No re-fog after reveal. Debug fog [isEnabled]."],
   ["Esc / mouse back", "Back only (Esc or mouse XButton1). Mouse forward (XButton2) restores the screen you just left. Quit only from a Quit button. Never Esc-to-quit."],
   ["Binds", "Every GDD default action id exists; unused (Cheer/C, …) are no-ops"],
   ["Languages", "Globe UI: en, zh-Hans, ru, de, es, pt-BR, fr, ja, ko, pl, it, tr, cs, uk. Extra OFL faces stay input fallbacks (chat/nicknames), not extra globe locales."],
@@ -191,16 +191,16 @@ export const TABLE_AUDIO: InfoTable = tbl("H. Audio — content/T1InvRec/Audio/"
 ]);
 
 export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command set", ["Group", "Commands"], [
-  ["Core", "help, clear, quit (closes terminal not app), version, datahash, unlock-campaigns [on|off]"],
-  ["God", "god [on|off], give <resource> <n>, spawn <defId> [count]"],
-  ["Fog", "set_fog [true|false]"],
-  ["Outcome", "win, lose, complete-mission"],
-  ["Time", "set_game_speed <-10..20>, set_day_night_cycle_speed <-10..20>, freeze_time_at <hh>, pause [on|off]"],
-  ["AI", "ai [on|off]"],
-  ["Net", "net status, net hash"],
+  ["Core", "help, clear, quit (closes terminal not app), version, data_hash, unlock_campaigns [on|off]"],
+  ["God", "god [isEnabled], give <resource> <intNumber>, spawn <defId> [intNumber]"],
+  ["Fog", "fog [isEnabled]"],
+  ["Outcome", "win, lose, end_mission"],
+  ["Time", "game_speed <intSpeed>, day_night_speed <intSpeed>, freeze_hour <intHour>, pause [isEnabled]"],
+  ["AI", "ai [isEnabled]"],
+  ["Net", "net <mode>"],
   ["Save", "save [slot], load [slot]"],
-  ["Render", "render lod [0|1|2], render bounds [on|off], render facings [on|off], activate_tile_grid [true|false]"],
-  ["Audio", "audio listener viz [on|off], audio mute <bus>"],
+  ["Render", "render <mode>, tile_grid [isEnabled]"],
+  ["Audio", "audio <mode> [bus]"],
 ]);
 
 export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as action ids", ["Cluster", "Examples"], [

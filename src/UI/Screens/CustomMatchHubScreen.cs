@@ -52,7 +52,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
         _quick.Bounds = new Rectangle(48, 980, 280, 48);
         _ranked.Bounds = new Rectangle(340, 980, 280, 48);
         _back.Bounds = new Rectangle(1600, 980, 240, 48);
-        _chat.Bounds = new Rectangle(1280, 900, 580, 40);
+        _chat.Bounds = new Rectangle(1280, 900, 580, UiTheme.TextFieldHeight);
         _chat.Placeholder = _host.T("ui.chat.placeholder");
         _chat.MaxLength = 180;
         if (!_wired) {
@@ -263,7 +263,7 @@ public sealed class CustomMatchHubScreen : UiScreen {
 
         UiDraw.Panel(context, new Rectangle(1264, 100, 620, 850), UiTheme.PanelSolid, UiTheme.Border);
         UiDraw.Text(context, _host.T("ui.mp.chat_all"), new Vector2(1280, 112), UiTheme.Orange, UiType.Body);
-        _log.DrawLines(context, UiTheme.CyanSoft);
+        _log.DrawLines(context, i => ChatLinePaint.Menu(_log.Doc.Line(i)));
 
         var mini = new Rectangle(1280, 620, 580, 260);
         UiDraw.Fill(context, mini, UiTheme.BgRaised);

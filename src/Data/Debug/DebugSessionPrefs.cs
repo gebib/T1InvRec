@@ -83,27 +83,33 @@ public sealed class DebugSessionPrefs {
         var style = runtime.Style;
         style.TransparencyPercent = Math.Clamp(TransparencyPercent, 0, 100);
         if (DebugRgb.TryParse(Background, out var background)) {
-            style.Background = background;
+            style.Background = DebugTerminalStyle.UpgradeLegacy(
+                background, DebugTerminalStyle.LegacyBackground, DebugTerminalStyle.DefaultBackground);
         }
 
         if (DebugRgb.TryParse(Frame, out var frame)) {
-            style.Frame = frame;
+            style.Frame = DebugTerminalStyle.UpgradeLegacy(
+                frame, DebugTerminalStyle.LegacyFrame, DebugTerminalStyle.DefaultFrame);
         }
 
         if (DebugRgb.TryParse(Input, out var input)) {
-            style.Input = input;
+            style.Input = DebugTerminalStyle.UpgradeLegacy(
+                input, DebugTerminalStyle.LegacyInput, DebugTerminalStyle.DefaultInput);
         }
 
         if (DebugRgb.TryParse(Output, out var output)) {
-            style.Output = output;
+            style.Output = DebugTerminalStyle.UpgradeLegacy(
+                output, DebugTerminalStyle.LegacyOutput, DebugTerminalStyle.DefaultOutput);
         }
 
         if (DebugRgb.TryParse(Error, out var error)) {
-            style.Error = error;
+            style.Error = DebugTerminalStyle.UpgradeLegacy(
+                error, DebugTerminalStyle.LegacyError, DebugTerminalStyle.DefaultError);
         }
 
         if (DebugRgb.TryParse(Command, out var command)) {
-            style.Command = command;
+            style.Command = DebugTerminalStyle.UpgradeLegacy(
+                command, DebugTerminalStyle.LegacyCommand, DebugTerminalStyle.DefaultCommand);
         }
 
         style.WindowWidth = Math.Clamp(WindowWidth, DebugTerminalWindow.MinWidth, DebugTerminalWindow.MaxWidth);

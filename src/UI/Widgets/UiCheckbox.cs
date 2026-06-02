@@ -45,13 +45,7 @@ public sealed class UiCheckbox : UiElement, IUiFocusTarget {
         }
 
         var unit = FocusBounds;
-        if (Focused) {
-            UiDraw.Fill(context, unit, new Color(UiTheme.Orange.R, UiTheme.Orange.G, UiTheme.Orange.B, (byte)36));
-            UiDraw.OrangeEdge(context, unit);
-        } else if (Hovered) {
-            UiDraw.Fill(context, unit, new Color(UiTheme.Cyan.R, UiTheme.Cyan.G, UiTheme.Cyan.B, (byte)36));
-            UiDraw.Border(context, unit, UiTheme.Cyan);
-        }
+        UiDraw.InteractiveWash(context, unit, Focused, Hovered);
 
         var size = BoxSize;
         var box = new Rectangle(Bounds.X, Bounds.Y + (Bounds.Height - size) / 2, size, size);

@@ -20,16 +20,29 @@ public sealed class CodeFont : IDisposable {
 
     private readonly FontSystem _fontSystem;
 
-    private CodeFont(FontSystem fontSystem, SpriteFontBase font, SpriteFontBase title, SpriteFontBase close) {
+    private CodeFont(
+        FontSystem fontSystem,
+        SpriteFontBase font,
+        SpriteFontBase title,
+        SpriteFontBase close,
+        float inkTop,
+        float inkBottom) {
         _fontSystem = fontSystem;
         Font = font;
         Title = title;
         Close = close;
+        InkTop = inkTop;
+        InkBottom = inkBottom;
     }
 
     public SpriteFontBase Font { get; }
     public SpriteFontBase Title { get; }
     public SpriteFontBase Close { get; }
+
+    /// <summary>Ink of <see cref="UiDraw.TextSelectProbe"/> relative to a draw origin of zero.</summary>
+    public float InkTop { get; }
+
+    public float InkBottom { get; }
 
     public static CodeFont Load(string? contentRoot = null) {
         var root = string.IsNullOrWhiteSpace(contentRoot) ? ContentPaths.ResolveContentRoot() : contentRoot;
@@ -51,7 +64,8 @@ public sealed class CodeFont : IDisposable {
         WarmAscii(title);
         WarmAscii(close);
         close.MeasureString("×");
-        return new CodeFont(fontSystem, font, title, close);
+        UiDraw.InkVertical(font, out var inkTop, out var inkBottom);
+        return new CodeFont(fontSystem, font, title, close, inkTop, inkBottom);
     }
 
     public Vector2 Measure(string text) {

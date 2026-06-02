@@ -77,16 +77,7 @@ public sealed class SocialNick : IUiFocusTarget {
             return;
         }
 
-        if (Focused) {
-            UiDraw.Fill(context, Bounds, new Color(UiTheme.Orange.R, UiTheme.Orange.G, UiTheme.Orange.B, (byte)36));
-            UiDraw.OrangeEdge(context, Bounds);
-            return;
-        }
-
-        if (Hovered) {
-            UiDraw.Fill(context, Bounds, new Color(UiTheme.Cyan.R, UiTheme.Cyan.G, UiTheme.Cyan.B, (byte)36));
-            UiDraw.Border(context, Bounds, UiTheme.Cyan);
-        }
+        UiDraw.InteractiveWash(context, Bounds, Focused, Hovered);
     }
 
     public static Rectangle Pad(Rectangle bounds, int pad = 3) {

@@ -35,7 +35,7 @@ public sealed class LobbyRoomScreen : UiScreen {
         _start.Bounds = new Rectangle(308, 980, 280, 48);
         _start.ActivateOnConfirm = true;
         _back.Bounds = new Rectangle(1600, 980, 240, 48);
-        _chat.Bounds = new Rectangle(1280, 900, 580, 40);
+        _chat.Bounds = new Rectangle(1280, 900, 580, UiTheme.TextFieldHeight);
         _chat.Placeholder = _host.T("ui.chat.placeholder");
         _chat.MaxLength = 180;
         _map.LabelAbove = true;
@@ -158,7 +158,7 @@ public sealed class LobbyRoomScreen : UiScreen {
 
         UiDraw.Panel(context, new Rectangle(1264, 100, 620, 850), UiTheme.PanelSolid, UiTheme.Border);
         UiDraw.Text(context, _host.T("ui.lobby.chat"), new Vector2(1280, 112), UiTheme.Orange, UiType.Body);
-        _log.DrawLines(context, UiTheme.CyanSoft);
+        _log.DrawLines(context, i => ChatLinePaint.Menu(_log.Doc.Line(i)));
 
         _map.Draw(context);
         _chat.Draw(context);

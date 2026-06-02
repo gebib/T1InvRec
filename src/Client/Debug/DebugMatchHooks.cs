@@ -1,4 +1,5 @@
 using T1InvRec.Client.Gameplay;
+using T1InvRec.Data.Debug;
 using T1InvRec.Sim.Debug;
 
 namespace T1InvRec.Client.Debug;
@@ -9,5 +10,9 @@ namespace T1InvRec.Client.Debug;
 public static class DebugMatchHooks {
     public static string SpawnSidebar(MatchPlay match, string tab, int count) {
         return match.DebugSpawnSidebar(tab, count);
+    }
+
+    public static IDebugTerminalWork BeginSpawnWork(MatchPlay match, string tab, int count) {
+        return match.DebugBeginSpawnWork(tab, count);
     }
 }

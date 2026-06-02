@@ -47,6 +47,10 @@ public sealed class DebugRuntimeState {
     public int AutoSkirmishCycleColorIndex { get; set; }
     /// <summary>Optional live map list (pack + catalog). Falls back to the skirmish catalog.</summary>
     public Func<IReadOnlyList<ListedMapInfo>>? ListMaps { get; set; }
+    /// <summary>Optional live pack index for terminal asset autofill (maps, units, missions).</summary>
+    public Func<DebugAssetIndex>? Assets { get; set; }
+    /// <summary>Starts a chunked spawn so the terminal can show progress. Null = use <see cref="SpawnSidebarUnits"/> synchronously.</summary>
+    public Func<string, int, IDebugTerminalWork?>? BeginSpawnWork { get; set; }
     public Action<bool>? PersistUnlockCampaigns { get; set; }
     public Action<bool>? PersistUnlockSpeedrun { get; set; }
     public Action<string>? CompleteMission { get; set; }

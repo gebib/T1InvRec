@@ -3,7 +3,8 @@ using Microsoft.Xna.Framework;
 namespace T1InvRec.UI.Core;
 
 /// <summary>
-///     Menu palette from the Figma/screenshot chrome. Widgets draw with these so a later atlas swap keeps the same states.
+///     Menu palette. Widgets do not pick these ad hoc — they call <see cref="UiDraw"/> primitives
+///     (text selection, field chrome, hover wash). Change a token here and every tagged surface follows.
 ///     Navy plate, steel labels, thin muted borders, cyan hover/focus, amber section headers.
 /// </summary>
 public static class UiTheme {
@@ -15,7 +16,21 @@ public static class UiTheme {
     public static readonly Color Cyan = new(0, 163, 255);
     public static readonly Color CyanSoft = new(94, 220, 255);
     public static readonly Color Orange = new(232, 110, 56);
-    public static readonly Color OrangeGlow = new(0, 163, 255, 64);
+    public static readonly Color Ink = new(13, 31, 45);
+    /// <summary>
+    ///     Selected-text plate. Amber so it reads on cyan chat and steel labels.
+    ///     Pair with <see cref="TextSelectEdge"/> and <see cref="TextSelectInk"/>.
+    /// </summary>
+    public static readonly Color TextSelect = Alpha(Orange, 168);
+    /// <summary>1px cyan rim on the selection plate (hover language on an amber fill).</summary>
+    public static readonly Color TextSelectEdge = CyanSoft;
+    /// <summary>Glyphs drawn on the selection plate.</summary>
+    public static readonly Color TextSelectInk = Ink;
+    /// <summary>Same wash as <see cref="TextSelect"/> (legacy name).</summary>
+    public static readonly Color OrangeGlow = TextSelect;
+    public static readonly Color FocusWash = Alpha(Orange, 36);
+    public static readonly Color HoverWash = Alpha(Cyan, 36);
+    public static readonly Color Caret = CyanSoft;
     public static readonly Color Red = new(255, 75, 75);
     public static readonly Color Green = new(99, 255, 126);
     public static readonly Color Text = new(165, 185, 199);
@@ -25,7 +40,6 @@ public static class UiTheme {
     /// <summary>Local-clock date on replay rows. Time uses <see cref="StampTime"/>.</summary>
     public static readonly Color Stamp = Gold;
     public static readonly Color StampTime = new(132, 158, 176);
-    public static readonly Color Ink = new(13, 31, 45);
     public static readonly Color TabOn = new(196, 208, 214);
     public static readonly Color Scanline = new(8, 14, 20, 28);
     public static readonly Color Overlay = new(0, 0, 0, 190);
@@ -49,9 +63,17 @@ public static class UiTheme {
     public const int FooterHeight = 56;
     public const int ButtonWidth = 480;
     public const int ButtonHeight = 56;
+    /// <summary>Equal pad above/below caption ink in a single-line chat/text field.</summary>
+    public const int TextFieldPad = 4;
+    /// <summary>Tight composer height (Figma chat line box plus <see cref="TextFieldPad"/>).</summary>
+    public static int TextFieldHeight => TextFieldPad * 2 + (int)UiType.SampleLineHeight;
     public const int AtlasButtonWidth = 320;
     public const int AtlasButtonHeight = 72;
     public const int ButtonGap = 10;
     public const int IconSize = 44;
     public const int EmblemSize = 280;
+
+    public static Color Alpha(Color color, byte alpha) {
+        return new Color(color.R, color.G, color.B, alpha);
+    }
 }

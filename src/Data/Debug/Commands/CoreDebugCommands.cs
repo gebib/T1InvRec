@@ -12,11 +12,11 @@ public static class CoreDebugCommands {
             ctx.Print("closing terminal");
         }, "exit");
         registry.Register("version", "version", "Prints the client version.", "Core", ctx => ctx.Print(ctx.Runtime.Version));
-        registry.Register("datahash", "datahash", "Prints data-pack and simulation content hashes.", "Core", ctx => {
+        registry.Register("data_hash", "data_hash", "Prints data-pack and simulation content hashes.", "Core", ctx => {
             ctx.Print("data_hash=" + (string.IsNullOrEmpty(ctx.Runtime.DataHash) ? "(unavailable)" : ctx.Runtime.DataHash));
             ctx.Print("simulation_hash=" + (string.IsNullOrEmpty(ctx.Runtime.SimulationHash) ? "(unavailable)" : ctx.Runtime.SimulationHash));
-        });
-        registry.Register("unlock_cam", "unlock_cam [true|false]", "Unlocks all campaigns, ignoring emblem locks.", "Core", UnlockCampaigns, "unlock_campaigns", "unlock-campaigns");
+        }, "datahash");
+        registry.Register("unlock_campaigns", "unlock_campaigns [isEnabled]", "Unlocks all campaigns, ignoring emblem locks.", "Core", UnlockCampaigns, "unlock_cam", "unlock-campaigns");
         registry.Register("credits", "credits", "Opens the credits screen.", "Core", Credits);
         MenuDebugCommands.Register(registry);
         TerminalDebugCommands.Register(registry);
@@ -39,19 +39,19 @@ public static class CoreDebugCommands {
 
     private static void UnlockCampaigns(DebugCommandContext ctx) {
         if (ctx.Args.Count == 0) {
-            ctx.Print("unlock_cam: " + Flag(ctx.Runtime.UnlockCampaigns));
+            ctx.Print("unlock_campaigns: " + Flag(ctx.Runtime.UnlockCampaigns));
             return;
         }
 
         var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
         if (parsed is null) {
-            ctx.PrintError("usage: unlock_cam [true|false]");
+            ctx.PrintError("usage: unlock_campaigns [isEnabled]");
             return;
         }
 
         ctx.Runtime.UnlockCampaigns = parsed.Value;
         ctx.Runtime.PersistUnlockCampaigns?.Invoke(parsed.Value);
-        ctx.Print("unlock_cam: " + Flag(parsed.Value));
+        ctx.Print("unlock_campaigns: " + Flag(parsed.Value));
     }
 
     private static void Credits(DebugCommandContext ctx) {

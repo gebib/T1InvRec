@@ -6,40 +6,42 @@ namespace T1InvRec.Data.Debug.Commands;
 ///     Testing shortcuts. Listed under <c>[DEBUG]</c> in the terminal help.
 /// </summary>
 public static class DebugPlayCommands {
-    public const string AutoUsage = "auto_skirmis [true|false] [0-7] [cycle|<map>]";
+    public const string AutoUsage = "auto_skirmish [isEnabled] [aiDifficultyLevel] [map]";
 
     public static void Register(DebugCommandRegistry registry) {
         registry.Register(
-            "quicky_skirmish",
-            "quicky_skirmish",
+            "start_skirmish",
+            "start_skirmish",
             "Starts a default local skirmish (NAAF vs Competent ACF) without the setup screens.",
             "DEBUG",
-            QuickySkirmish);
+            QuickySkirmish,
+            "quicky_skirmish");
         registry.Register(
-            "auto_skirmis",
+            "auto_skirmish",
             AutoUsage,
             "When true, skip the menu and launch a skirmish. Args can be in any order: on/off, AI 0-7, cycle maps alphabetically, or a map from list_maps. No map name means cycle.",
             "DEBUG",
             AutoSkirmis,
-            "auto_skirmish");
+            "auto_skirmis");
         registry.Register(
             "list_maps",
             "list_maps",
             "Lists every launchable map: name, id, player slots, and size.",
             "DEBUG",
-            ListMaps);
+            ListMaps,
+            "maps");
     }
 
     private static void QuickySkirmish(DebugCommandContext ctx) {
         if (ctx.Args.Count > 0) {
-            ctx.PrintError("usage: quicky_skirmish");
+            ctx.PrintError("usage: start_skirmish");
             return;
         }
 
         ctx.Runtime.QuickySkirmishRequested = true;
         ctx.Runtime.CloseOverlayRequested = true;
         var maps = AutoSkirmishMaps.ForRuntime(ctx.Runtime);
-        ctx.Print("quicky_skirmish: " + AutoSkirmishMaps.Status(ctx.Runtime, maps)
+        ctx.Print("start_skirmish: " + AutoSkirmishMaps.Status(ctx.Runtime, maps)
                   + "  " + AutoSkirmishColors.Status(ctx.Runtime)
                   + " · NAAF vs ACF ("
                   + AiDifficultyCatalog.DebugLabel(ctx.Runtime.AutoSkirmishDifficulty) + ")");
@@ -65,7 +67,7 @@ public static class DebugPlayCommands {
 
             if (int.TryParse(arg.Trim(), out _)) {
                 if (!AiDifficultyCatalog.TryParseLevel(arg, out var parsedLevel)) {
-                    ctx.PrintError("usage: auto_skirmis [true|false] [0-7] [cycle|<map>]   (0 Cannon Fodder … 7 Extinction Event)");
+                    ctx.PrintError("usage: " + AutoUsage + "   (true|false, AI 0-7, cycle|<map>)");
                     return;
                 }
 
@@ -107,13 +109,13 @@ public static class DebugPlayCommands {
             if (on && !ctx.Runtime.InMatch) {
                 ctx.Runtime.QuickySkirmishRequested = true;
                 ctx.Runtime.CloseOverlayRequested = true;
-                ctx.Print("auto_skirmis: true  AI " + label + "  " + mapStatus + " (launching; persists across restarts)");
+                ctx.Print("auto_skirmish: true  AI " + label + "  " + mapStatus + " (launching; persists across restarts)");
                 return;
             }
 
             ctx.Print(on
-                ? "auto_skirmis: true  AI " + label + "  " + mapStatus + " (next launch skips the menu)"
-                : "auto_skirmis: false  AI " + label + "  " + mapStatus);
+                ? "auto_skirmish: true  AI " + label + "  " + mapStatus + " (next launch skips the menu)"
+                : "auto_skirmish: false  AI " + label + "  " + mapStatus);
             return;
         }
 
@@ -121,7 +123,7 @@ public static class DebugPlayCommands {
     }
 
     private static void PrintStatus(DebugCommandContext ctx, IReadOnlyList<ListedMapInfo> maps) {
-        ctx.Print("auto_skirmis: " + CoreDebugCommands.Flag(ctx.Runtime.AutoSkirmish)
+        ctx.Print("auto_skirmish: " + CoreDebugCommands.Flag(ctx.Runtime.AutoSkirmish)
                   + "  AI " + AiDifficultyCatalog.DebugLabel(ctx.Runtime.AutoSkirmishDifficulty)
                   + "  " + AutoSkirmishMaps.Status(ctx.Runtime, maps)
                   + "  " + AutoSkirmishColors.Status(ctx.Runtime));

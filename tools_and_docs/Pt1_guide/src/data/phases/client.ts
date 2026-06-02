@@ -195,15 +195,15 @@ export const PHASE_PT04: Phase = {
       ),
       todo(
         "pt04-t2",
-        "Built-ins: help, clear, quit, version, datahash, unlock-campaigns.",
+        "Built-ins: help, clear, quit, version, data_hash, unlock_campaigns.",
         C,
-        "unlock-campaigns bypasses GDD emblem locks for testing. help lists each command with usage and a short description of what it does.",
+        "unlock_campaigns bypasses GDD emblem locks for testing. help lists each command with usage and a short description of what it does.",
       ),
       todo(
         "pt04-t3",
         "Register module commands as those systems exist (table).",
         H,
-        "When fog exists, set_fog [true|false] turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu.",
+        "When fog exists, fog [isEnabled] turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu.",
       ),
       todo(
         "pt04-t4",
@@ -290,7 +290,7 @@ export const PHASE_PT05: Phase = {
       todo("pt05-c1", "Three emblems. No Defector slot.", C),
       todo(
         "pt05-c2",
-        "GDD story locks in play; debug unlock-campaigns bypasses them.",
+        "GDD story locks in play; debug unlock_campaigns bypasses them.",
         C,
         "ACF/UFO locked until story beats. M2 locked until M1 won. Campaign-complete mark after M2. Persist flags on disk (full save system can wait until PT-14, but the flags must survive a restart).",
       ),

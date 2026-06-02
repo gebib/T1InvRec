@@ -83,6 +83,24 @@ public sealed class DebugSessionPrefsTests {
     }
 
     [Fact]
+    public void ApplyTo_UpgradesLegacyTerminalPalette() {
+        var runtime = new DebugRuntimeState();
+        var prefs = new DebugSessionPrefs {
+            Background = DebugTerminalStyle.LegacyBackground.ToHex(),
+            Input = DebugTerminalStyle.LegacyInput.ToHex(),
+            Output = DebugTerminalStyle.LegacyOutput.ToHex(),
+            Error = DebugTerminalStyle.LegacyError.ToHex(),
+            Command = DebugTerminalStyle.LegacyCommand.ToHex()
+        };
+        prefs.ApplyTo(runtime);
+        Assert.Equal(DebugTerminalStyle.DefaultBackground, runtime.Style.Background);
+        Assert.Equal(DebugTerminalStyle.DefaultInput, runtime.Style.Input);
+        Assert.Equal(DebugTerminalStyle.DefaultOutput, runtime.Style.Output);
+        Assert.Equal(DebugTerminalStyle.DefaultError, runtime.Style.Error);
+        Assert.Equal(DebugTerminalStyle.DefaultCommand, runtime.Style.Command);
+    }
+
+    [Fact]
     public void UnknownCommand_DoesNotPersistSession() {
         var runtime = new DebugRuntimeState();
         var persisted = 0;

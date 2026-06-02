@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using T1InvRec.Data.Enums;
 using T1InvRec.Data.Layout;
 using T1InvRec.Data.Loading;
 using T1InvRec.UI.Core;
@@ -153,11 +154,20 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         return new Rectangle(x, y, width, height);
     }
 
-    public void UpdateInGameChat(InGameChatController chat, GameTime gameTime) {
-        if (_context is null) {
+    public void UpdateInGameChat(InGameChatController chat, GameTime gameTime, FactionId faction = FactionId.NAAF) {
+        if (_context is null || Host is null) {
             return;
         }
 
+        var name = Host.Prefs.GameNickname;
+        if (string.IsNullOrWhiteSpace(name)) {
+            name = Host.Studio?.Profile.Nickname ?? "Player";
+        }
+
+        chat.SpeakerName = name.Trim();
+        chat.SpeakerFaction = faction == FactionId.None ? FactionId.NAAF : faction;
+        chat.SpeakerRank = Host.Studio?.Profile.RankLevel ?? Host.Prefs.RankLevel;
+        chat.SpeakerClan = Host.Studio?.Profile.ClanTag ?? "";
         _context.MenuTime += (float)gameTime.ElapsedGameTime.TotalSeconds;
         _context.Typing = chat.Open;
         var input = _context.CaptureInput();

@@ -2,7 +2,7 @@ namespace T1InvRec.Data.Debug;
 
 /// <summary>
 ///     Ranks a typed token against command names. Prefix still wins; otherwise word-segment,
-///     substring, then in-order subsequence so <c>fog</c> can suggest <c>set_fog</c>.
+///     substring, then in-order subsequence so <c>grid</c> can suggest <c>tile_grid</c>.
 /// </summary>
 public static class DebugCommandMatch {
     public const int KindPrefix = 0;
