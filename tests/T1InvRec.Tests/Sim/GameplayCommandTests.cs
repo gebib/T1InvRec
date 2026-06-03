@@ -380,6 +380,142 @@ public sealed class GameplayCommandTests {
     }
 
     [Fact]
+    public void GiveWay_IsFasterThanANormalWalk() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var corridor = FindStraightCorridor(sim, 8);
+        Assert.True(corridor.HasValue);
+        var (sx, sy, _, _, dx, dy) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var walk = pack.Registry.Unit(infantry.DefId).MoveSpeed;
+        var origin = FixedVector2.FromTile(sx, sy);
+        var mover = sim.Units.Create(0, infantry.DefId, origin, infantry.Hp);
+        var idle = sim.Units.Create(0, infantry.DefId, origin, infantry.Hp);
+        idle.Order = UnitOrder.Idle;
+        sim.Enqueue(new GameCommand {
+            Type = CommandType.Move,
+            PlayerId = 0,
+            Source = mover.Id,
+            Destination = FixedVector2.FromTile(dx, dy)
+        });
+        long peakIdle = 0;
+        var prevIdle = idle.Position;
+        for (var i = 0; i < 6; i++) {
+            sim.Step();
+            var nowIdle = sim.Units.Get(idle.Id)!.Position;
+            peakIdle = Math.Max(peakIdle, IntegerDist(prevIdle, nowIdle));
+            prevIdle = nowIdle;
+        }
+
+        Assert.True(peakIdle > 0, "idle unit should step aside");
+        Assert.True(
+            peakIdle >= walk,
+            $"give-way step ({peakIdle}) should be at least a normal walk ({walk})");
+    }
+
+    [Fact]
+    public void MoverPastStationary_DoesNotOrbit() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [
+                new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 },
+                new SimPlayerSlot { PlayerId = 1, Faction = FactionId.ACF, IsHuman = false, SpawnSlot = 1 }
+            ]
+        });
+        var corridor = FindStraightCorridor(sim, 10);
+        Assert.True(corridor.HasValue);
+        var (sx, sy, bx, by, dx, dy) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var enemyDef = pack.Registry.UnitsFor(FactionId.ACF).First(u => !u.CanHarvest);
+        var parked = sim.Units.Create(1, enemyDef.Id, FixedVector2.FromTile(bx, by), enemyDef.HitPoints);
+        parked.Order = UnitOrder.Idle;
+        var mover = sim.Units.Create(0, infantry.DefId, FixedVector2.FromTile(sx, sy), infantry.Hp);
+        var start = mover.Position;
+        sim.Enqueue(new GameCommand {
+            Type = CommandType.Move,
+            PlayerId = 0,
+            Source = mover.Id,
+            Destination = FixedVector2.FromTile(dx, dy)
+        });
+        long pathLen = 0;
+        var prev = start;
+        for (var i = 0; i < 80; i++) {
+            sim.Step();
+            var now = sim.Units.Get(mover.Id)!.Position;
+            pathLen += IntegerDist(prev, now);
+            prev = now;
+        }
+
+        var after = sim.Units.Get(mover.Id)!;
+        var parkedNow = sim.Units.Get(parked.Id)!;
+        var net = IntegerDist(start, after.Position);
+        Assert.True(net > 256, "mover should make net progress past a parked body");
+        Assert.True(
+            pathLen < net * 3 + 512,
+            $"mover orbited a stationary unit (path {pathLen} vs net {net})");
+        Assert.True(
+            (parkedNow.Position - FixedVector2.FromTile(bx, by)).LengthSquared < 96L * 96,
+            "parked unit should stay put");
+    }
+
+    [Fact]
+    public void IdleAroundStationaryMover_DoesNotKeepOrbiting() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var corridor = FindStraightCorridor(sim, 8);
+        Assert.True(corridor.HasValue);
+        var (sx, sy, bx, by, _, _) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var parked = sim.Units.Create(0, infantry.DefId, FixedVector2.FromTile(sx, sy), infantry.Hp);
+        parked.Order = UnitOrder.Move;
+        parked.Goal = parked.Position;
+        parked.Moving = false;
+        var idle = sim.Units.Create(0, infantry.DefId, FixedVector2.FromTile(sx, sy), infantry.Hp);
+        idle.Order = UnitOrder.Idle;
+        for (var i = 0; i < 16; i++) {
+            sim.Step();
+        }
+
+        var holdIdle = sim.Units.Get(idle.Id)!.Position;
+        var holdParked = sim.Units.Get(parked.Id)!.Position;
+        for (var i = 0; i < 24; i++) {
+            sim.Step();
+        }
+
+        var settledIdle = sim.Units.Get(idle.Id)!;
+        var settledParked = sim.Units.Get(parked.Id)!;
+        Assert.True(
+            (settledIdle.Position - holdIdle).LengthSquared < 96L * 96
+            && (settledParked.Position - holdParked).LengthSquared < 96L * 96,
+            "idle troops should not keep orbiting a stationary body");
+    }
+
+    private static long IntegerDist(FixedVector2 a, FixedVector2 b) {
+        var dx = (long)a.X - b.X;
+        var dy = (long)a.Y - b.Y;
+        return (long)FixedVector2.IntegerSqrt(dx * dx + dy * dy);
+    }
+
+    [Fact]
     public void OverlappedIdle_SeparatesWithoutOrbiting() {
         var pack = new DataLoader().Load(TestPaths.ContentRoot);
         var map = pack.Registry.Map("hilo_bay");

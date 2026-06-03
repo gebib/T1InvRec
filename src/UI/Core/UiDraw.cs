@@ -248,10 +248,9 @@ public static class UiDraw {
         }
     }
 
-    /// <summary>Text-selection plate plus cyan rim. Fill/edge live on <see cref="UiTheme"/>.</summary>
+    /// <summary>Text-selection plate. Fill lives on <see cref="UiTheme.TextSelect"/>.</summary>
     public static void TextSelection(UiContext context, Rectangle bounds) {
         Fill(context, bounds, UiTheme.TextSelect);
-        Border(context, bounds, UiTheme.TextSelectEdge);
     }
 
     /// <summary>Blinking caret. The color lives on <see cref="UiTheme.Caret"/>.</summary>

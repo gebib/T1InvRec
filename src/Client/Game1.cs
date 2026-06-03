@@ -202,12 +202,18 @@ public class Game1 : Game {
             }
 
             if (evt.Action == InputAction.Chat) {
-                OpenChat(team: false);
+                if (!_chat.Open && !_chat.HoldClosed) {
+                    OpenChat(team: false);
+                }
+
                 continue;
             }
 
             if (evt.Action == InputAction.TeamChat) {
-                OpenChat(team: true);
+                if (!_chat.Open && !_chat.HoldClosed) {
+                    OpenChat(team: true);
+                }
+
                 continue;
             }
 
@@ -278,9 +284,28 @@ public class Game1 : Game {
             } else if (_shell.ShowsPauseChrome) {
                 _ui.UpdatePause(gameTime);
             } else if (_shell.ShowsWorld) {
-                var playable = !_shell.ShowsPauseChrome && !_chat.Open;
-                _match.Update(gameTime, playable, playable && IsActive ? inputEvents : []);
-                _ui.UpdateInGameChat(_chat, gameTime, _match.LocalFaction);
+                var playable = !_shell.ShowsPauseChrome;
+                var events = playable && IsActive ? inputEvents : [];
+                var mouse = DeviceInput.Mouse();
+                if (_chat.BlocksPointer(new Point(mouse.X, mouse.Y))) {
+                    events = events.Where(e => e.Action != InputAction.Zoom).ToList();
+                }
+
+                _match.ChatBlock = _chat.HitBounds;
+                _match.Update(gameTime, playable, events);
+                var vp = GraphicsDevice.Viewport;
+                _ui.UpdateInGameChat(
+                    _chat,
+                    gameTime,
+                    _match.LocalFaction,
+                    vp.Width,
+                    vp.Height,
+                    _match.UiScale,
+                    _match.Hud.SidebarWidth);
+                if (_chat.HoldClosed && DeviceInput.Keyboard().IsKeyUp(Keys.Enter)) {
+                    _chat.ReleaseHoldClosed();
+                }
+
                 if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
                     _input.Stack.TryPop(InputContext.Text);
                 }
@@ -406,6 +431,7 @@ public class Game1 : Game {
         }
 
         _match.Stop();
+        _chat.Clear();
         _ui.ExitPause();
         _shell.EnterMenu();
         _ui.Host?.OpenRoot();
@@ -419,6 +445,7 @@ public class Game1 : Game {
 
     private void ExitBattleToMenu() {
         _match.Stop();
+        _chat.Clear();
         _ui.ExitPause();
         _shell.EnterMenu();
         _ui.Host?.RestoreAfterBattle();
@@ -514,6 +541,7 @@ public class Game1 : Game {
             _match.Start(launch, _prefs.Prefs.StartingCredits);
         }
 
+        _chat.Clear();
         EndLoadingToGameplay();
     }
 
@@ -698,7 +726,7 @@ public class Game1 : Game {
             return;
         }
 
-        var inMatch = _shell.ShowsWorld && !_shell.ShowsPauseChrome && !_chat.Open && !_input.Stack.TerminalOpen && _match.Running;
+        var inMatch = _shell.ShowsWorld && !_shell.ShowsPauseChrome && !_input.Stack.TerminalOpen && _match.Running;
         DrawBatch.Begin(_spriteBatch);
         if (inMatch) {
             _match.DrawCursor(_spriteBatch);

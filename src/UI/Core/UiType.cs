@@ -127,6 +127,16 @@ public static class UiType {
             public const float LineHeightEm = SampleLineHeight / SampleSize;
         }
 
+        /// <summary>
+        ///     Noto Sans (LGC) and extra chat scripts (Greek, Hebrew, Thai, Indic, …).
+        ///     Tracking stays at 0 so combining marks and RTL runs are not pulled apart.
+        /// </summary>
+        public static class NotoSans {
+            public const float SizeEm = 1.16f;
+            public const float TrackingEm = 0f;
+            public const float LineHeightEm = SampleLineHeight / SampleSize;
+        }
+
         public static UiTypeTune Of(UiScript script) {
             return script switch {
                 UiScript.Ethiopic => Tune(NotoSansEthiopic.SizeEm, NotoSansEthiopic.TrackingEm, NotoSansEthiopic.LineHeightEm),
@@ -135,6 +145,7 @@ public static class UiType {
                 UiScript.Japanese => Tune(NotoSansJp.SizeEm, NotoSansJp.TrackingEm, NotoSansJp.LineHeightEm),
                 UiScript.Cjk => Tune(NotoSansSc.SizeEm, NotoSansSc.TrackingEm, NotoSansSc.LineHeightEm),
                 UiScript.Cyrillic => Tune(Exo2.SizeEm, Exo2.TrackingEm, Exo2.LineHeightEm),
+                UiScript.Extended => Tune(NotoSans.SizeEm, NotoSans.TrackingEm, NotoSans.LineHeightEm),
                 _ => Tune(Orbitron.SizeEm, Orbitron.TrackingEm, Orbitron.LineHeightEm)
             };
         }
@@ -312,7 +323,8 @@ public enum UiScript {
     Japanese,
     Hangul,
     Arabic,
-    Ethiopic
+    Ethiopic,
+    Extended
 }
 
 /// <summary>Resolved size / tracking / leading. Tune <see cref="UiType.Face"/> or <see cref="UiType.Locale"/>.</summary>

@@ -734,6 +734,10 @@ public sealed class UiNavTests {
         field.AcceptChar('h');
         Assert.True(field.Editing);
         Assert.Equal("h", field.Text);
+        var emoji = char.ConvertFromUtf32(0x1F31F);
+        field.AcceptChar(emoji[0]);
+        field.AcceptChar(emoji[1]);
+        Assert.Equal("h" + emoji, field.Text);
     }
 
     [Fact]

@@ -67,6 +67,27 @@ public static class ChatLinePaint {
         return runs;
     }
 
+    public static List<UiGlyphRun> Slice(IReadOnlyList<UiGlyphRun> runs, int start, int length) {
+        var sliced = new List<UiGlyphRun>();
+        var cursor = 0;
+        var end = start + Math.Max(0, length);
+        foreach (var run in runs) {
+            var runEnd = cursor + run.Text.Length;
+            var a = Math.Max(start, cursor);
+            var b = Math.Min(end, runEnd);
+            if (b > a) {
+                sliced.Add(new UiGlyphRun(run.Text[(a - cursor)..(b - cursor)], run.Color));
+            }
+
+            cursor = runEnd;
+            if (cursor >= end) {
+                break;
+            }
+        }
+
+        return sliced;
+    }
+
     /// <summary>Lobby / whisper lines stored as <c>Name: body</c>.</summary>
     public static IReadOnlyList<UiGlyphRun> Menu(string line) {
         var split = line.IndexOf(':');

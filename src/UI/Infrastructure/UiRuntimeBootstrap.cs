@@ -154,7 +154,14 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         return new Rectangle(x, y, width, height);
     }
 
-    public void UpdateInGameChat(InGameChatController chat, GameTime gameTime, FactionId faction = FactionId.NAAF) {
+    public void UpdateInGameChat(
+        InGameChatController chat,
+        GameTime gameTime,
+        FactionId faction,
+        int viewWidth,
+        int viewHeight,
+        float uiScale,
+        int sidebarWidth) {
         if (_context is null || Host is null) {
             return;
         }
@@ -168,26 +175,30 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         chat.SpeakerFaction = faction == FactionId.None ? FactionId.NAAF : faction;
         chat.SpeakerRank = Host.Studio?.Profile.RankLevel ?? Host.Prefs.RankLevel;
         chat.SpeakerClan = Host.Studio?.Profile.ClanTag ?? "";
+        chat.ViewWidth = viewWidth;
+        chat.ViewHeight = viewHeight;
+        chat.UiScale = uiScale;
+        chat.SidebarWidth = sidebarWidth;
         _context.MenuTime += (float)gameTime.ElapsedGameTime.TotalSeconds;
         _context.Typing = chat.Open;
-        var input = _context.CaptureInput();
+        var input = _context.CaptureInput(screenSpace: true);
         chat.Update(_context, input);
     }
 
     public void DrawInGameChat(InGameChatController chat) {
-        if (_context is null || (!chat.Open && chat.Lines.Count == 0)) {
+        if (_context is null || (!chat.Open && !chat.HasIdleInk)) {
             return;
         }
 
-        DrawOverlay(chat.Draw);
+        DrawOverlay(chat.Draw, screenSpace: true);
     }
 
-    public void DrawOverlay(Action<UiContext> draw, SamplerState? sampler = null) {
+    public void DrawOverlay(Action<UiContext> draw, SamplerState? sampler = null, bool screenSpace = false) {
         if (_context is null) {
             return;
         }
 
-        _context.BeginFrame(sampler);
+        _context.BeginFrame(sampler, screenSpace);
         draw(_context);
         _context.EndFrame();
     }

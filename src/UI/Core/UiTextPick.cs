@@ -38,6 +38,8 @@ public sealed class UiTextPick {
 
     public bool HasSelection => Doc.HasSelection;
 
+    public bool BarDragging => _barDragging;
+
     public Func<string, float>? MeasureOverride { get; set; }
 
     /// <summary>
@@ -84,7 +86,8 @@ public sealed class UiTextPick {
                 input.PrimaryPressed(previous),
                 ref _barDragging,
                 ref _barGrabY);
-            if (_barDragging || (input.PointerLive && _scrollBarTrack.Contains(input.DesignPosition))) {
+            var overLog = Bounds.Contains(input.DesignPosition);
+            if (_barDragging || (input.PointerLive && (overLog || _scrollBarTrack.Contains(input.DesignPosition)))) {
                 var wheel = -UiNav.Notches(input.WheelDelta);
                 if (wheel == 0) {
                     wheel = UiNav.Notches(input.HorizontalWheelDelta);

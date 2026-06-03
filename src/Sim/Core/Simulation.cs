@@ -756,8 +756,9 @@ public sealed class Simulation {
             return;
         }
 
-        var step = Math.Max(48, speed);
+        var step = LocalAvoidance.YieldSpeed(speed);
         var ra = UnitCollisionRadius(mover.DefId);
+        var moverGoing = mover.Order != UnitOrder.Idle && (mover.Moving || mover.StuckTicks == 0);
         foreach (var other in Units.Alive) {
             if (other.Id.Value == mover.Id.Value || !BlockerYieldsTo(mover, other)) {
                 continue;
@@ -779,11 +780,21 @@ public sealed class Simulation {
                 ? 0
                 : (int)((fromMover.X * (long)(-hy) + fromMover.Y * (long)hx) / headingLen);
             var overlapping = distSq < (long)minDist * minDist;
+            if (!overlapping && !moverGoing) {
+                continue;
+            }
+
             var inLane = Math.Abs(cross) < minDist;
             if (!overlapping) {
                 if (along <= 0 || along > look || !inLane) {
                     continue;
                 }
+            }
+
+            if (dist == 0) {
+                var (ux, uy) = LocalAvoidance.UnstickOffset(other.Id.Value, mover.Id.Value, minDist);
+                TryShift(other, ux, uy, animate: true);
+                continue;
             }
 
             var clearance = overlapping
@@ -795,12 +806,13 @@ public sealed class Simulation {
                 minDist / 6,
                 other.Id.Value > mover.Id.Value ? 1 : -1);
             var before = other.Position;
+            var slip = inLane && moverGoing;
             var (yx, yy) = LocalAvoidance.YieldOffset(
-                hx, hy, headingLen, fromMover.X, fromMover.Y, dist, amount, sign, inLane);
+                hx, hy, headingLen, fromMover.X, fromMover.Y, dist, amount, sign, slip);
             TryShift(other, yx, yy, animate: true);
             if (other.Position == before) {
                 (yx, yy) = LocalAvoidance.YieldOffset(
-                    hx, hy, headingLen, fromMover.X, fromMover.Y, dist, amount, -sign, inLane);
+                    hx, hy, headingLen, fromMover.X, fromMover.Y, dist, amount, -sign, slip);
                 TryShift(other, yx, yy, animate: true);
             }
         }
@@ -865,7 +877,8 @@ public sealed class Simulation {
                 var ay = delta.Y * aShare / dist;
                 var bx = -(delta.X * bShare / dist);
                 var by = -(delta.Y * bShare / dist);
-                if (aPri > 0 && bPri > 0) {
+                if (LocalAvoidance.ActivelyMoving(a.Moving, a.Order)
+                    && LocalAvoidance.ActivelyMoving(b.Moving, b.Order)) {
                     var sign = a.Id.Value > b.Id.Value ? 1 : -1;
                     var (px, py) = LocalAvoidance.PerpSlip(
                         delta.X, delta.Y, dist, Math.Max(gap, minDist / 4), sign);
@@ -926,11 +939,17 @@ public sealed class Simulation {
 
             var dist = FixedVector2.IntegerSqrt(delta.LengthSquared);
             var gap = minDist - dist;
-            var sign = unit.Id.Value > other.Id.Value ? 1 : -1;
-            var (px, py) = LocalAvoidance.PerpSlip(delta.X, delta.Y, dist, Math.Max(gap, minDist / 4), sign);
-            proposed = new FixedVector2(
-                proposed.X + delta.X * gap / dist + px,
-                proposed.Y + delta.Y * gap / dist + py);
+            var proposedNext = new FixedVector2(
+                proposed.X + delta.X * gap / dist,
+                proposed.Y + delta.Y * gap / dist);
+            if (LocalAvoidance.ActivelyMoving(unit.Moving, unit.Order)
+                && LocalAvoidance.ActivelyMoving(other.Moving, other.Order)) {
+                var sign = unit.Id.Value > other.Id.Value ? 1 : -1;
+                var (px, py) = LocalAvoidance.PerpSlip(delta.X, delta.Y, dist, Math.Max(gap, minDist / 4), sign);
+                proposedNext = new FixedVector2(proposedNext.X + px, proposedNext.Y + py);
+            }
+
+            proposed = proposedNext;
         }
 
         return proposed;

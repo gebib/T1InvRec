@@ -44,7 +44,7 @@ public sealed class InputMap {
         var alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
         var events = _matcher.Poll(Stack, keys, ctrl, shift, alt, mouseDown, gameTime.TotalGameTime, padDown).ToList();
         var wheel = mouseActive.ScrollWheelValue;
-        if (wheel != _previousWheel && Stack.Top == InputContext.Gameplay && ZoomUsesWheel()) {
+        if (wheel != _previousWheel && (Stack.Top == InputContext.Gameplay || Stack.Top == InputContext.Text) && ZoomUsesWheel()) {
             var delta = wheel - _previousWheel;
             if (InvertScrollVertical) {
                 delta = -delta;

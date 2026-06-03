@@ -27,6 +27,7 @@ public static class InputLayoutStore {
                 EnsurePauseOrBackText(loaded);
                 EnsureMouseBrowseButtons(loaded);
                 EnsureBookmarkRecall(loaded);
+                ChatBinds.EnsureConventions(loaded);
                 return loaded;
             }
         }
@@ -36,6 +37,7 @@ public static class InputLayoutStore {
         EnsurePauseOrBackText(defaults);
         EnsureMouseBrowseButtons(defaults);
         EnsureBookmarkRecall(defaults);
+        ChatBinds.EnsureConventions(defaults);
         var writePath = WriteTarget(contentHintRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(writePath)!);
         File.WriteAllText(writePath, JsonSerializer.Serialize(defaults, WriteOptions));

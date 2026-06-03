@@ -189,4 +189,23 @@ public sealed class TextEditTests {
         Assert.Equal("ሰላም한글こんにちはمرحبا", edit.Text);
         Assert.DoesNotContain('\u0000', edit.Text);
     }
+
+    [Fact]
+    public void Insert_KeepsNewlinesAndSymbols_DropsOtherControls() {
+        var edit = new TextEditBuffer();
+        edit.Insert("a\r\nb\t★" + (char)7 + "c");
+        Assert.Equal("a\nb ★c", edit.Text);
+        var star = char.ConvertFromUtf32(0x2605);
+        edit.Clear();
+        edit.Insert(star);
+        Assert.Equal(star, edit.Text);
+        var emoji = char.ConvertFromUtf32(0x1F31F);
+        edit.Clear();
+        edit.MaxLength = 1;
+        edit.Insert(emoji);
+        Assert.Equal("", edit.Text);
+        edit.MaxLength = 2;
+        edit.Insert(emoji);
+        Assert.Equal(emoji, edit.Text);
+    }
 }

@@ -72,11 +72,16 @@ public sealed class UiContext {
     public float Scale { get; private set; } = 1f;
     public Point DesignOffset { get; private set; }
 
-    public void BeginFrame(SamplerState? sampler = null) {
+    public void BeginFrame(SamplerState? sampler = null, bool screenSpace = false) {
         var viewport = GraphicsDevice.Viewport;
-        var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
-        Scale = fit.Scale;
-        DesignOffset = new Point(fit.OffsetX, fit.OffsetY);
+        if (screenSpace) {
+            Scale = 1f;
+            DesignOffset = Point.Zero;
+        } else {
+            var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
+            Scale = fit.Scale;
+            DesignOffset = new Point(fit.OffsetX, fit.OffsetY);
+        }
 
         var transform = Manager.DesignTransform(Scale, DesignOffset);
         if (sampler is null || ReferenceEquals(sampler, UiBatch.Sampler)) {
@@ -111,7 +116,7 @@ public sealed class UiContext {
         return new Point(dx, dy);
     }
 
-    public UiInputSnapshot CaptureInput() {
+    public UiInputSnapshot CaptureInput(bool screenSpace = false) {
         if (!InputListen.WindowActive) {
             return CaptureIdle();
         }
@@ -120,8 +125,13 @@ public sealed class UiContext {
         var fit = LetterboxMath.Fit(viewport.Width, viewport.Height);
         var mouse = DeviceInput.Mouse();
         var keys = DeviceInput.Keyboard();
-        var (dx, dy) = fit.ScreenToDesign(mouse.X, mouse.Y);
-        var pos = new Point(dx, dy);
+        Point pos;
+        if (screenSpace) {
+            pos = new Point(mouse.X, mouse.Y);
+        } else {
+            var (dx, dy) = fit.ScreenToDesign(mouse.X, mouse.Y);
+            pos = new Point(dx, dy);
+        }
         var wheel = mouse.ScrollWheelValue;
         var horizontalWheel = mouse.HorizontalScrollWheelValue;
         var wheelDelta = 0;

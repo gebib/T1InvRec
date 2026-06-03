@@ -35,6 +35,23 @@ public sealed class InputLayoutTests {
     }
 
     [Fact]
+    public void ChatBinds_SkipYWhenSelectEliteOwnsIt_AddUWhenFree() {
+        var layout = DefaultInputLayout.Create();
+        ChatBinds.EnsureConventions(layout);
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.Chat && b.Key == "Y");
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.TeamChat && b.Key == "Enter" && b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.TeamChat && b.Key == "U" && !b.Shift);
+        var stolen = DefaultInputLayout.Create();
+        stolen.Bindings.Add(new InputBinding {
+            Action = InputAction.Stop,
+            Key = "U",
+            Contexts = [InputContext.Gameplay]
+        });
+        ChatBinds.EnsureConventions(stolen);
+        Assert.DoesNotContain(stolen.Bindings, b => b.Action == InputAction.TeamChat && b.Key == "U");
+    }
+
+    [Fact]
     public void GameplayList_IncludesMouseActions_SkipsFrozenMeta() {
         var layout = DefaultInputLayout.Create();
         var actions = GameplayBinds.Unique(layout).ToHashSet();

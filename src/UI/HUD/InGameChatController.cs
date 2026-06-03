@@ -1,32 +1,65 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Input;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Localization;
 using T1InvRec.UI.Widgets;
 
 namespace T1InvRec.UI.HUD;
 
+public enum ChatChannel {
+    All,
+    Team,
+    Clan,
+    Friends
+}
+
 /// <summary>
-///     In-match all/team chat. Uses the same frozen text-edit field as menus; gameplay binds stay off while it is open.
+///     In-match HUD chat: bottom-left of the world pane. The sim keeps running; only keys go to the field.
+///     Closed overlay is ALL only. Team / clan / friends stay inside the window and blink their tab until seen.
 /// </summary>
 public sealed class InGameChatController {
-    public const int MaxLines = 8;
-    public const int MaxInputLength = 180;
+    public const float WidthOfScreen = 0.32f;
+    public const int BoxLeft = 28;
+    public const int BoxBottomPad = 28;
+    public const int OpenLines = 10;
+    public const int IdleLines = 6;
+    public const int MaxInputLength = 400;
+    public const float IdleHoldSeconds = 8f;
+    public const float IdleFadeSeconds = 3.5f;
+    public const float TabBlinkHz = 2.5f;
+    /// <summary>Blank rows between posts in the open window (idle overlay stays tight).</summary>
+    public const int WindowGapLines = 1;
 
-    private readonly List<string> _lines = [];
+    private readonly List<HudChatEntry> _entries = [];
+    private readonly List<string> _display = [];
     private readonly List<IReadOnlyList<UiGlyphRun>> _paints = [];
+    private readonly List<float> _fade = [];
+    private readonly List<(ChatChannel Channel, Rectangle Bounds)> _tabHits = [];
+    private readonly HashSet<ChatChannel> _unread = [];
     private readonly UiTextField _field = new();
     private readonly UiTextPick _log = new();
+    private readonly ChatFeedFollow _follow = new();
     private UiInputSnapshot _previous;
+    private KeyboardState _prevKeys;
+    private ChatChannel _laidChannel = ChatChannel.All;
+    private float _now;
 
     public InGameChatController() {
         _field.MaxLength = MaxInputLength;
+        _field.Wrap = true;
+        _field.MinLines = 1;
+        _field.MaxLines = 6;
         _field.Submitted += OnSubmit;
     }
 
     public bool Open { get; private set; }
 
-    public bool TeamOnly { get; private set; }
+    /// <summary>True after close until Enter is released, so send does not immediately reopen the composer.</summary>
+    public bool HoldClosed { get; private set; }
+
+    public ChatChannel Channel { get; private set; } = ChatChannel.All;
 
     public string SpeakerName { get; set; } = "Player";
 
@@ -36,59 +69,173 @@ public sealed class InGameChatController {
 
     public string SpeakerClan { get; set; } = "";
 
+    public bool ClanmatesInMatch { get; set; }
+
+    public bool FriendsInMatch { get; set; } = true;
+
+    public int ViewWidth { get; set; } = UiContext.DesignWidth;
+
+    public int ViewHeight { get; set; } = UiContext.DesignHeight;
+
+    public float UiScale { get; set; } = 1f;
+
+    public int SidebarWidth { get; set; }
+
+    public Rectangle HitBounds { get; private set; }
+
+    public bool BlocksPointer(Point screen) {
+        return HitBounds.Width > 0 && HitBounds.Contains(screen);
+    }
+
     public UiTextField Field => _field;
 
-    public IReadOnlyList<string> Lines => _lines;
+    public IReadOnlyList<string> Lines => _entries.ConvertAll(e => e.Plain);
+
+    public IReadOnlyList<ChatChannel> EntryChannels => _entries.ConvertAll(e => e.Channel);
+
+    public bool HasUnread => _unread.Count > 0;
+
+    public bool HasIdleInk =>
+        !Open && (_unread.Count > 0 || _entries.Exists(e => e.Channel == ChatChannel.All && IdleAlpha(e, _now) > 0.02f));
+
+    public bool TeamOnly => Channel == ChatChannel.Team;
 
     public void OpenAll() {
-        OpenWith(team: false);
+        OpenChannel(ChatChannel.All);
     }
 
     public void OpenTeam() {
-        OpenWith(team: true);
+        OpenChannel(ChatChannel.Team);
+    }
+
+    public void OpenChannel(ChatChannel channel) {
+        SelectChannel(channel);
+        HoldClosed = false;
+        if (Open) {
+            return;
+        }
+
+        Open = true;
+        _follow.Reset();
+        _field.Text = "";
+        _field.Visible = true;
+        _field.BeginEdit();
     }
 
     public void Close() {
         Open = false;
-        TeamOnly = false;
+        HoldClosed = true;
+        _follow.Reset();
+        _log.Doc.ClearSelection();
+        _field.EndEdit();
         _field.Focused = false;
         _field.Text = "";
+        _field.Visible = false;
     }
 
-    public void Update(UiContext context, UiInputSnapshot input) {
-        var log = LogBounds();
-        _log.Bounds = log;
-        _log.Origin = new Vector2(log.X, log.Y);
-        _log.Scale = UiType.Caption;
-        _log.LineHeight = UiTypeface.LineBox(_log.Scale);
-        _log.MaxVisible = MaxLines;
+    public void ReleaseHoldClosed() {
+        HoldClosed = false;
+    }
+
+    public void Clear() {
+        Close();
+        HoldClosed = false;
+        _entries.Clear();
+        _unread.Clear();
+        _display.Clear();
+        _paints.Clear();
+        _fade.Clear();
+        _log.SetLines([]);
         _log.ViewStart = 0;
-        _log.SetLines(_lines);
-        _log.Update(context, input, _previous);
-
-        _field.Bounds = FieldBounds();
-        _field.Placeholder = UiLocalizationBridge.Get("ui.chat.placeholder");
-        _field.Visible = Open;
-        _field.Focused = Open;
-        _field.DeferClipboardChords = _log.Hovered || _log.HasSelection || _log.Doc.Armed;
-        _field.Update(context, input, _previous);
-        if (Open && _field.Hovered && input.PrimaryPressed(_previous)) {
-            _log.Doc.ClearSelection();
-        }
-
-        _previous = input;
     }
 
-    public void Draw(UiContext context) {
-        DrawPlate(context);
-        _log.DrawLines(context, i => i < _paints.Count ? _paints[i] : [new UiGlyphRun(_log.Doc.Line(i), UiTheme.Text)]);
+    public bool IsUnread(ChatChannel channel) {
+        return _unread.Contains(channel);
+    }
 
-        if (!Open) {
+    public bool TabBlinks(ChatChannel channel) {
+        return IsUnread(channel) && ((int)MathF.Floor(_now * TabBlinkHz) & 1) == 0;
+    }
+
+    /// <summary>Inject a line as if it arrived on a channel (tests and later net).</summary>
+    public void Receive(ChatChannel channel, string body) {
+        var name = string.IsNullOrWhiteSpace(SpeakerName) ? "Player" : SpeakerName.Trim();
+        var stamp = ChatLinePaint.Stamp(DateTimeOffset.Now);
+        var rank = ChatLinePaint.RankToken(SpeakerFaction, SpeakerRank);
+        body = (body ?? "").Trim();
+        if (body.Length == 0) {
             return;
         }
 
-        DrawTabs(context);
-        _field.Draw(context);
+        _entries.Add(new HudChatEntry {
+            Channel = channel,
+            Plain = ChatLinePaint.Plain(stamp, rank, SpeakerClan, name, body),
+            Runs = ChatLinePaint.Match(
+                stamp,
+                rank,
+                ChatLinePaint.RankColor(SpeakerFaction),
+                SpeakerClan,
+                name,
+                body),
+            PostedAt = _now
+        });
+        MarkUnread(channel);
+    }
+
+    public void Update(UiContext context, UiInputSnapshot input) {
+        _now = context.MenuTime;
+        if (Open) {
+            _unread.Remove(Channel);
+        }
+
+        Layout(context);
+        RebuildDisplay(context);
+        _field.Placeholder = UiLocalizationBridge.Get("ui.chat.placeholder");
+        _field.Visible = Open;
+        _field.Focused = Open;
+        _field.DeferClipboardChords = Open && (_log.Hovered || _log.HasSelection || _log.Doc.Armed);
+        if (Open) {
+            var viewBefore = _log.ViewStart;
+            HandlePageScroll(input);
+            _log.Update(context, input, _previous);
+            FollowLive(input, viewBefore);
+            _field.Update(context, input, _previous);
+            if (_field.Hovered && input.PrimaryPressed(_previous)) {
+                _log.Doc.ClearSelection();
+            }
+
+            HandleTabs(input);
+        } else {
+            _follow.Reset();
+            _log.ViewStart = ChatFeedFollow.LiveStart(_log.Doc.Lines.Count, _log.MaxVisible);
+            HandleTabs(input);
+        }
+
+        _previous = input;
+        _prevKeys = DeviceInput.Keyboard();
+    }
+
+    public void Draw(UiContext context) {
+        if (Open) {
+            DrawPlate(context);
+        }
+
+        if (Open || _unread.Count > 0) {
+            DrawTabs(context);
+        }
+
+        _log.DrawLines(context, i => {
+            var runs = i < _paints.Count ? _paints[i] : [new UiGlyphRun(_log.Doc.Line(i), UiTheme.Text)];
+            if (Open || i >= _fade.Count || _fade[i] >= 0.99f) {
+                return runs;
+            }
+
+            return runs.Select(run => new UiGlyphRun(run.Text, Fade(run.Color, _fade[i]))).ToList();
+        });
+
+        if (Open) {
+            _field.Draw(context);
+        }
     }
 
     public void AcceptChar(char c) {
@@ -97,12 +244,81 @@ public sealed class InGameChatController {
         }
     }
 
-    private void OpenWith(bool team) {
-        Open = true;
-        TeamOnly = team;
-        _field.Text = "";
-        _field.Visible = true;
-        _field.BeginEdit();
+    private void SelectChannel(ChatChannel channel) {
+        Channel = Normalize(channel);
+        if (Open) {
+            _unread.Remove(Channel);
+        }
+    }
+
+    private void MarkUnread(ChatChannel channel) {
+        if (Open && Channel == channel) {
+            return;
+        }
+
+        if (!Open && channel == ChatChannel.All) {
+            return;
+        }
+
+        _unread.Add(channel);
+    }
+
+    private void HandleTabs(UiInputSnapshot input) {
+        var keys = DeviceInput.Keyboard();
+        if (Open && keys.IsKeyDown(Keys.Tab) && _prevKeys.IsKeyUp(Keys.Tab)) {
+            CycleTab(keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift));
+            return;
+        }
+
+        if (!input.PrimaryPressed(_previous)) {
+            return;
+        }
+
+        foreach (var (channel, bounds) in _tabHits) {
+            if (!bounds.Contains(input.DesignPosition)) {
+                continue;
+            }
+
+            if (Open) {
+                SelectChannel(channel);
+            } else {
+                OpenChannel(channel);
+            }
+
+            return;
+        }
+    }
+
+    private void CycleTab(bool back) {
+        var tabs = VisibleTabs();
+        if (tabs.Count == 0) {
+            return;
+        }
+
+        var i = tabs.IndexOf(Channel);
+        if (i < 0) {
+            i = 0;
+        }
+
+        SelectChannel(tabs[(i + (back ? tabs.Count - 1 : 1)) % tabs.Count]);
+    }
+
+    private List<ChatChannel> VisibleTabs() {
+        var tabs = new List<ChatChannel> { ChatChannel.All, ChatChannel.Team };
+        if (ClanmatesInMatch || !string.IsNullOrWhiteSpace(SpeakerClan)) {
+            tabs.Add(ChatChannel.Clan);
+        }
+
+        if (FriendsInMatch) {
+            tabs.Add(ChatChannel.Friends);
+        }
+
+        return tabs;
+    }
+
+    private ChatChannel Normalize(ChatChannel channel) {
+        var tabs = VisibleTabs();
+        return tabs.Contains(channel) ? channel : ChatChannel.All;
     }
 
     private void OnSubmit(string text) {
@@ -111,59 +327,268 @@ public sealed class InGameChatController {
             return;
         }
 
-        var name = string.IsNullOrWhiteSpace(SpeakerName) ? "Player" : SpeakerName.Trim();
-        var stamp = ChatLinePaint.Stamp(DateTimeOffset.Now);
-        var rank = ChatLinePaint.RankToken(SpeakerFaction, SpeakerRank);
-        var body = text.Trim();
-        _lines.Add(ChatLinePaint.Plain(stamp, rank, SpeakerClan, name, body));
-        _paints.Add(ChatLinePaint.Match(
-            stamp,
-            rank,
-            ChatLinePaint.RankColor(SpeakerFaction),
-            SpeakerClan,
-            name,
-            body));
-        while (_lines.Count > MaxLines) {
-            _lines.RemoveAt(0);
-            _paints.RemoveAt(0);
-        }
-
-        _field.Text = "";
-        _field.BeginEdit();
+        Receive(Channel, text);
+        Close();
     }
 
-    private void DrawPlate(UiContext context) {
-        if (!Open && _lines.Count == 0) {
+    private void Layout(UiContext context) {
+        var scale = ChatHudPlace.TypeScale(UiScale);
+        var line = UiTypeface.LineBox(scale);
+        var pad = ChatHudPlace.Pad(UiScale);
+        var width = ChatHudPlace.Width(ViewWidth, SidebarWidth, UiScale);
+        var gap = ChatHudPlace.Px(8, UiScale);
+        var tabH = ChatHudPlace.Px(ChatHudPlace.TabHeightDesign, UiScale);
+        _field.Scale = scale;
+        var minField = ChatHudPlace.FieldHeight(UiScale);
+        _field.Bounds = new Rectangle(pad, 0, width, minField);
+        var fieldH = Open ? Math.Max(minField, _field.PreferredHeight(context)) : 0;
+        var field = Open
+            ? new Rectangle(pad, ViewHeight - pad - fieldH, width, fieldH)
+            : new Rectangle(pad, ViewHeight - pad, width, 0);
+        _field.Bounds = field;
+        var logH = (int)MathF.Round((Open ? OpenLines : IdleLines) * line);
+        var logY = Open ? field.Y - gap - logH : ViewHeight - pad - logH;
+        var log = new Rectangle(pad, logY, width, logH);
+        _log.Bounds = log;
+        _log.Origin = new Vector2(log.X, log.Y);
+        _log.Scale = scale;
+        _log.LineHeight = line;
+        _log.MaxVisible = Open ? OpenLines : IdleLines;
+        var platePad = ChatHudPlace.Px(8, UiScale);
+        var tabLift = ChatHudPlace.Px(30, UiScale);
+        _tabHits.Clear();
+        var showTabs = Open || _unread.Count > 0;
+        if (showTabs) {
+            var x = log.X;
+            var y = log.Y - tabH;
+            foreach (var channel in VisibleTabs()) {
+                var label = TabLabel(channel);
+                var w = Math.Max(
+                    ChatHudPlace.Px(48, UiScale),
+                    (int)MathF.Ceiling(UiDraw.Measure(context, label, scale).X) + ChatHudPlace.Px(16, UiScale));
+                _tabHits.Add((channel, new Rectangle(x, y, w, tabH)));
+                x += w + gap;
+            }
+        }
+
+        if (Open) {
+            HitBounds = new Rectangle(
+                pad - platePad,
+                log.Y - tabLift,
+                width + platePad * 2,
+                field.Bottom - (log.Y - tabLift) + platePad);
+        } else if (_unread.Count > 0 && _tabHits.Count > 0) {
+            var first = _tabHits[0].Bounds;
+            var last = _tabHits[^1].Bounds;
+            HitBounds = Rectangle.Union(first, last);
+        } else {
+            HitBounds = Rectangle.Empty;
+        }
+    }
+
+    private void RebuildDisplay(UiContext context) {
+        _display.Clear();
+        _paints.Clear();
+        _fade.Clear();
+        var log = _log.Bounds;
+        float Measure(string sample) => UiDraw.Measure(context, sample, _log.Scale).X;
+        if (Channel != _laidChannel) {
+            _follow.Reset();
+            _laidChannel = Channel;
+        }
+
+        var posted = false;
+        foreach (var entry in _entries) {
+            if (!VisibleInLog(entry.Channel)) {
+                continue;
+            }
+
+            var alpha = Open ? 1f : IdleAlpha(entry, _now);
+            if (alpha <= 0.02f) {
+                continue;
+            }
+
+            if (Open && posted) {
+                AddWindowGap();
+            }
+
+            posted = true;
+            entry.EnsureWrap(log.Width, Measure);
+            foreach (var row in entry.Rows) {
+                _display.Add(row.Line);
+                _paints.Add(row.Paint);
+                _fade.Add(alpha);
+            }
+        }
+
+        if (!Open) {
+            var wanted = IdleLines;
+            if (_display.Count > wanted) {
+                var drop = _display.Count - wanted;
+                _display.RemoveRange(0, drop);
+                _paints.RemoveRange(0, drop);
+                _fade.RemoveRange(0, drop);
+            }
+        }
+
+        _log.SetLines(_display);
+    }
+
+    private void AddWindowGap() {
+        for (var i = 0; i < WindowGapLines; i++) {
+            _display.Add("");
+            _paints.Add([]);
+            _fade.Add(1f);
+        }
+    }
+
+    /// <summary>Blank line between posts for the scrollable window. Idle overlay does not use this.</summary>
+    public static List<string> SeparatePosts(IReadOnlyList<IReadOnlyList<string>> posts) {
+        var lines = new List<string>();
+        for (var i = 0; i < posts.Count; i++) {
+            if (i > 0) {
+                for (var g = 0; g < WindowGapLines; g++) {
+                    lines.Add("");
+                }
+            }
+
+            lines.AddRange(posts[i]);
+        }
+
+        return lines;
+    }
+
+    private bool VisibleInLog(ChatChannel channel) {
+        if (!Open) {
+            return channel == ChatChannel.All;
+        }
+
+        return channel == Channel;
+    }
+
+    private void HandlePageScroll(UiInputSnapshot input) {
+        var step = 0;
+        if (input.PageUpPressed(_previous)) {
+            step = -_log.MaxVisible;
+        } else if (input.PageDownPressed(_previous)) {
+            step = _log.MaxVisible;
+        }
+
+        if (step == 0 || _log.Doc.Lines.Count <= _log.MaxVisible) {
             return;
         }
 
-        var log = LogBounds();
-        var field = FieldBounds();
-        var plate = new Rectangle(log.X - 8, log.Y - 28, log.Width + 16, field.Bottom - (log.Y - 28) + 8);
-        UiDraw.Fill(context, plate, UiTheme.Panel);
-        UiDraw.Border(context, plate, UiTheme.Border);
+        _log.ViewStart = Math.Clamp(
+            _log.ViewStart + step,
+            0,
+            ChatFeedFollow.LiveStart(_log.Doc.Lines.Count, _log.MaxVisible));
     }
 
-    private void DrawTabs(UiContext context) {
-        var log = LogBounds();
-        DrawTab(context, "ALL", log.X, log.Y - 24, !TeamOnly);
-        DrawTab(context, "TEAM", log.X + 72, log.Y - 24, TeamOnly);
-    }
-
-    private static void DrawTab(UiContext context, string label, int x, int y, bool on) {
-        var color = on ? UiTheme.TabOn : UiTheme.TextMuted;
-        UiDraw.Text(context, label, new Vector2(x, y), color, UiType.Caption);
-        if (on) {
-            var w = (int)MathF.Ceiling(UiDraw.Measure(context, label, UiType.Caption).X);
-            UiDraw.Fill(context, new Rectangle(x, y + 18, Math.Max(8, w), 2), UiTheme.Orange);
+    private void FollowLive(UiInputSnapshot input, int viewBefore) {
+        var over = _log.Bounds.Contains(input.DesignPosition);
+        var wheel = UiNav.Notches(input.WheelDelta) != 0 || UiNav.Notches(input.HorizontalWheelDelta) != 0;
+        var hold = _log.BarDragging || _log.HasSelection || (over && input.PrimaryDown);
+        var interacted = _log.BarDragging
+            || _log.ViewStart != viewBefore
+            || (over && (wheel || input.PrimaryDown || input.PrimaryPressed(_previous)));
+        var wasPinned = _follow.Pinned;
+        _log.ViewStart = _follow.Apply(
+            _log.ViewStart,
+            _log.Doc.Lines.Count,
+            _log.MaxVisible,
+            interacted,
+            hold,
+            _now);
+        if (wasPinned && !_follow.Pinned) {
+            _log.Doc.ClearSelection();
         }
     }
 
-    private static Rectangle FieldBounds() {
-        return new Rectangle(48, 1000, 720, UiTheme.TextFieldHeight);
+    private void DrawPlate(UiContext context) {
+        if (HitBounds.Width <= 0) {
+            return;
+        }
+
+        UiDraw.Fill(context, HitBounds, UiTheme.Panel);
+        UiDraw.Border(context, HitBounds, UiTheme.Border);
     }
 
-    private static Rectangle LogBounds() {
-        return new Rectangle(48, 808, 720, 184);
+    private void DrawTabs(UiContext context) {
+        var scale = _log.Scale;
+        var underline = ChatHudPlace.Px(2, UiScale);
+        var inset = ChatHudPlace.Px(8, UiScale);
+        foreach (var (channel, bounds) in _tabHits) {
+            var on = Open && channel == Channel;
+            var unread = _unread.Contains(channel);
+            var blink = unread && ((int)MathF.Floor(_now * TabBlinkHz) & 1) == 0;
+            var color = on
+                ? UiTheme.TabOn
+                : blink
+                    ? UiTheme.Orange
+                    : unread
+                        ? UiTheme.CyanSoft
+                        : UiTheme.TextMuted;
+            UiDraw.Text(
+                context,
+                TabLabel(channel),
+                new Vector2(bounds.X, bounds.Y + ChatHudPlace.Px(4, UiScale)),
+                color,
+                scale);
+            if (on) {
+                UiDraw.Fill(
+                    context,
+                    new Rectangle(bounds.X, bounds.Bottom - ChatHudPlace.Px(4, UiScale), bounds.Width - inset, underline),
+                    UiTheme.Orange);
+            } else if (unread) {
+                UiDraw.Fill(
+                    context,
+                    new Rectangle(bounds.X, bounds.Bottom - ChatHudPlace.Px(4, UiScale), bounds.Width - inset, underline),
+                    blink ? UiTheme.Orange : UiTheme.CyanSoft);
+            }
+        }
+    }
+
+    private static string TabLabel(ChatChannel channel) {
+        return channel switch {
+            ChatChannel.Team => "TEAM",
+            ChatChannel.Clan => "CLAN",
+            ChatChannel.Friends => "FRIENDS",
+            _ => "ALL"
+        };
+    }
+
+    private static float IdleAlpha(HudChatEntry entry, float now) {
+        var age = now - entry.PostedAt;
+        if (age <= IdleHoldSeconds) {
+            return 1f;
+        }
+
+        var t = (age - IdleHoldSeconds) / IdleFadeSeconds;
+        return t >= 1f ? 0f : 1f - t;
+    }
+
+    private static Color Fade(Color color, float t) {
+        return new Color(color.R, color.G, color.B, (byte)Math.Clamp(color.A * t, 0, 255));
+    }
+
+    private sealed class HudChatEntry {
+        public ChatChannel Channel { get; init; }
+        public required string Plain { get; init; }
+        public required IReadOnlyList<UiGlyphRun> Runs { get; init; }
+        public float PostedAt { get; init; }
+        public int WrapWidth { get; set; } = -1;
+        public List<(string Line, IReadOnlyList<UiGlyphRun> Paint)> Rows { get; } = [];
+
+        public void EnsureWrap(int width, Func<string, float> measure) {
+            if (WrapWidth == width && Rows.Count > 0) {
+                return;
+            }
+
+            WrapWidth = width;
+            Rows.Clear();
+            foreach (var span in UiTextFit.WrapSpans(Plain, Math.Max(8, width), measure)) {
+                Rows.Add((Plain.Substring(span.Start, span.Length), ChatLinePaint.Slice(Runs, span.Start, span.Length)));
+            }
+        }
     }
 }

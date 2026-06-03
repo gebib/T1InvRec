@@ -63,6 +63,12 @@ public sealed class TextEditBuffer {
     }
 
     private void Insert(string text, bool coalesceTyping) {
+        text ??= "";
+        if (text.Length > MaxLength + 8) {
+            text = LimitUtf16(text, MaxLength + 8);
+        }
+
+        text = FilterTypable(text);
         if (string.IsNullOrEmpty(text)) {
             return;
         }
@@ -81,12 +87,57 @@ public sealed class TextEditBuffer {
         }
 
         if (text.Length > remaining) {
-            text = text[..remaining];
+            text = LimitUtf16(text, remaining);
+            if (text.Length == 0) {
+                return;
+            }
         }
 
         _text = _text.Insert(_caret, text);
         _caret += text.Length;
         _anchor = _caret;
+    }
+
+    /// <summary>Keeps newlines and every non-control code unit, including surrogates and symbols.</summary>
+    public static string FilterTypable(string text) {
+        if (string.IsNullOrEmpty(text)) {
+            return "";
+        }
+
+        var builder = new System.Text.StringBuilder(text.Length);
+        foreach (var character in text) {
+            if (character == '\r') {
+                continue;
+            }
+
+            if (character == '\t') {
+                builder.Append(' ');
+                continue;
+            }
+
+            if (character == '\n' || !char.IsControl(character)) {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    public static string LimitUtf16(string text, int maxLength) {
+        if (string.IsNullOrEmpty(text) || maxLength <= 0) {
+            return "";
+        }
+
+        if (text.Length <= maxLength) {
+            return text;
+        }
+
+        var n = maxLength;
+        if (char.IsHighSurrogate(text[n - 1])) {
+            n--;
+        }
+
+        return n <= 0 ? "" : text[..n];
     }
 
     public void ReplaceRange(int start, int length, string replacement) {
@@ -100,7 +151,7 @@ public sealed class TextEditBuffer {
         Capture(coalesceTyping: false);
         _text = _text.Remove(start, length).Insert(start, replacement);
         if (_text.Length > MaxLength) {
-            _text = _text[..MaxLength];
+            _text = LimitUtf16(_text, MaxLength);
         }
 
         _caret = Math.Clamp(start + replacement.Length, 0, _text.Length);
@@ -220,8 +271,9 @@ public sealed class TextEditBuffer {
         }
 
         Capture(false);
-        _text = _text.Remove(_caret - 1, 1);
-        _caret--;
+        var from = Step(_caret, -1);
+        _text = _text.Remove(from, _caret - from);
+        _caret = from;
         _anchor = _caret;
     }
 
@@ -237,7 +289,8 @@ public sealed class TextEditBuffer {
         }
 
         Capture(false);
-        _text = _text.Remove(_caret, 1);
+        var to = Step(_caret, 1);
+        _text = _text.Remove(_caret, to - _caret);
         _anchor = _caret;
     }
 
@@ -359,7 +412,27 @@ public sealed class TextEditBuffer {
             return;
         }
 
-        SetCaret(_caret + delta, extend);
+        SetCaret(Step(_caret, delta), extend);
+    }
+
+    private int Step(int from, int delta) {
+        if (delta < 0) {
+            if (from <= 0) {
+                return 0;
+            }
+
+            return from >= 2 && char.IsLowSurrogate(_text[from - 1]) && char.IsHighSurrogate(_text[from - 2])
+                ? from - 2
+                : from - 1;
+        }
+
+        if (from >= _text.Length) {
+            return _text.Length;
+        }
+
+        return from + 1 < _text.Length && char.IsHighSurrogate(_text[from]) && char.IsLowSurrogate(_text[from + 1])
+            ? from + 2
+            : from + 1;
     }
 
     internal static bool IsWordChar(char c) {

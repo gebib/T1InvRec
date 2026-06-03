@@ -1134,10 +1134,10 @@
     },
     {
       "action": "TeamChat",
-      "key": "Back",
+      "key": "Enter",
       "mouse": "",
       "ctrl": false,
-      "shift": false,
+      "shift": true,
       "alt": false,
       "hold": false,
       "taps": 1,

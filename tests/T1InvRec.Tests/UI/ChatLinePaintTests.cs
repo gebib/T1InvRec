@@ -34,6 +34,15 @@ public sealed class ChatLinePaintTests {
     }
 
     [Fact]
+    public void Slice_KeepsRunColorsAcrossAWrapCut() {
+        var runs = ChatLinePaint.Match("18:23", "[NA-L5]", UiTheme.Naaf, "", "Phantom", "hello world");
+        var plain = string.Concat(runs.Select(r => r.Text));
+        var slice = ChatLinePaint.Slice(runs, 0, 10);
+        Assert.Equal(plain[..10], string.Concat(slice.Select(r => r.Text)));
+        Assert.Equal(runs[0].Color, slice[0].Color);
+    }
+
+    [Fact]
     public void FieldAndLog_ShareCaptionLineBox() {
         var line = UiTypeface.LineBox(UiType.Caption);
         Assert.Equal(UiType.SampleLineHeight, line, 3);

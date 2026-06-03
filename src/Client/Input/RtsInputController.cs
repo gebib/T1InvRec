@@ -114,7 +114,8 @@ public sealed class RtsInputController {
         IReadOnlyList<InputEvent> events,
         float dt = 1f / 60f,
         bool panUnbound = false,
-        IReadOnlyDictionary<string, Texture2D>? textures = null) {
+        IReadOnlyDictionary<string, Texture2D>? textures = null,
+        Rectangle pointerBlock = default) {
         _worldSprites = textures ?? _worldSprites;
         if (!InputListen.WindowActive) {
             ResetPointer();
@@ -125,7 +126,8 @@ public sealed class RtsInputController {
         var mouse = DeviceInput.Mouse();
         var overMinimap = minimap.Width > 0 && minimap.Contains(mouse.X, mouse.Y);
         var overDiplomacy = DiplomacyOpen && mouse.X < sidebar.X && mouse.X >= sidebar.X - 300 && mouse.Y >= 70 && mouse.Y <= 420;
-        var overHud = overDiplomacy || (sidebar.Contains(mouse.X, mouse.Y) && !overMinimap);
+        var overChat = pointerBlock.Width > 0 && pointerBlock.Contains(mouse.X, mouse.Y);
+        var overHud = overDiplomacy || overChat || (sidebar.Contains(mouse.X, mouse.Y) && !overMinimap);
         const int band = 8;
         var pan = 1500f * Math.Clamp(dt, 0.001f, 0.05f);
         var onRim = InputListen.WindowActive
@@ -143,7 +145,7 @@ public sealed class RtsInputController {
             camera.PanBy(new Vector2(0, -pan));
         }
 
-        if (onRim && mouse.Y >= viewportHeight - band) {
+        if (onRim && !overChat && mouse.Y >= viewportHeight - band) {
             camera.PanBy(new Vector2(0, pan));
         }
 

@@ -8,7 +8,8 @@ namespace T1InvRec.UI.Core;
 /// <summary>
 ///     Player UI typeface stack via FontStashSharp, rasterized at integer pixel sizes.
 ///     Every bundled TTF is SIL OFL (commercially free). Orbitron Bold is the Latin face.
-///     Missing glyphs fall through OFL companions (Exo 2, Noto Sans SC/JP/KR/Arabic/Ethiopic).
+///     Missing glyphs fall through OFL companions (Exo 2, Noto Sans LGC, SC/JP/KR, Arabic,
+///     Hebrew, Thai, Devanagari, Bengali, Tamil, Georgian, Armenian, Ethiopic, Symbols 2).
 ///     Metrics are grouped by typeface in <see cref="UiType.Face"/>; per-language knobs live in
 ///     <see cref="UiType.Locale"/>. HarfBuzz shapes Arabic joining and mixed LTR/RTL nicknames and chat.
 /// </summary>
@@ -20,11 +21,20 @@ public sealed class UiTypeface : IDisposable {
 
     public static readonly string[] FallbackRelativePaths = [
         "Fonts/Exo2/Exo2-Bold.ttf",
+        "Fonts/NotoSans/NotoSans-Bold.ttf",
         "Fonts/NotoSansSC/NotoSansSC-Bold.ttf",
         "Fonts/NotoSansJP/NotoSansJP-Bold.ttf",
         "Fonts/NotoSansKR/NotoSansKR-Bold.ttf",
         "Fonts/NotoSansArabic/NotoSansArabic-Bold.ttf",
-        "Fonts/NotoSansEthiopic/NotoSansEthiopic-Bold.ttf"
+        "Fonts/NotoSansHebrew/NotoSansHebrew-Bold.ttf",
+        "Fonts/NotoSansThai/NotoSansThai-Bold.ttf",
+        "Fonts/NotoSansDevanagari/NotoSansDevanagari-Bold.ttf",
+        "Fonts/NotoSansBengali/NotoSansBengali-Bold.ttf",
+        "Fonts/NotoSansTamil/NotoSansTamil-Bold.ttf",
+        "Fonts/NotoSansGeorgian/NotoSansGeorgian-Bold.ttf",
+        "Fonts/NotoSansArmenian/NotoSansArmenian-Bold.ttf",
+        "Fonts/NotoSansEthiopic/NotoSansEthiopic-Bold.ttf",
+        "Fonts/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf"
     ];
 
     private readonly FontSystem _fonts;
@@ -82,6 +92,10 @@ public sealed class UiTypeface : IDisposable {
 
             if (IsKana(character)) {
                 return UiScript.Japanese;
+            }
+
+            if (IsExtended(character)) {
+                return UiScript.Extended;
             }
 
             if (IsHan(character)) {
@@ -196,6 +210,7 @@ public sealed class UiTypeface : IDisposable {
             UiScript.Hangul => "한",
             UiScript.Arabic => "غ",
             UiScript.Ethiopic => "ሀ",
+            UiScript.Extended => "Αก",
             _ => UiDraw.TextSelectProbe
         };
     }
@@ -278,6 +293,20 @@ public sealed class UiTypeface : IDisposable {
             or >= '\u08A0' and <= '\u08FF'
             or >= '\uFB50' and <= '\uFDFF'
             or >= '\uFE70' and <= '\uFEFF';
+    }
+
+    private static bool IsExtended(char character) {
+        return character is >= '\u0370' and <= '\u03FF'
+            or >= '\u1F00' and <= '\u1FFF'
+            or >= '\u0530' and <= '\u058F'
+            or >= '\u0590' and <= '\u05FF'
+            or >= '\u0900' and <= '\u097F'
+            or >= '\u0980' and <= '\u09FF'
+            or >= '\u0B80' and <= '\u0BFF'
+            or >= '\u0E00' and <= '\u0E7F'
+            or >= '\u10A0' and <= '\u10FF'
+            or >= '\u1C90' and <= '\u1CBF'
+            or >= '\u2D00' and <= '\u2D2F';
     }
 
     private static bool IsEthiopic(char character) {

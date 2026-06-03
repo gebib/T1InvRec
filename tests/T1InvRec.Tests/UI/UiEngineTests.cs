@@ -201,6 +201,12 @@ public sealed class UiEngineTests {
         Assert.True(kr > 20, $"kr {kr}");
         Assert.True(ar > 12, $"ar {ar}");
         Assert.True(am > 12, $"am {am}");
+        Assert.True(face.Measure("Γεια", UiType.Caption).X > 12);
+        Assert.True(face.Measure("שלום", UiType.Caption).X > 12);
+        Assert.True(face.Measure("สวัสดี", UiType.Caption).X > 12);
+        Assert.True(face.Measure("नमस्ते", UiType.Caption).X > 12);
+        Assert.Equal(UiScript.Extended, UiTypeface.ScriptOf("Γεια"));
+        Assert.Equal(UiScript.Extended, UiTypeface.ScriptOf("สวัสดี"));
         Assert.Equal(UiScript.Japanese, UiTypeface.ScriptOf("こんにちは"));
         Assert.Equal(UiScript.Hangul, UiTypeface.ScriptOf("한글"));
         Assert.Equal(UiScript.Arabic, UiTypeface.ScriptOf("مرحبا"));

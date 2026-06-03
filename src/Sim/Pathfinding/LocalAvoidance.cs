@@ -8,9 +8,9 @@ namespace T1InvRec.Sim.Pathfinding;
  * File: src/Sim/Pathfinding/LocalAvoidance.cs
  *
  * Standard RTS crowding: terrain is PathGrid; friendlies are not nav walls.
- * Idle allies step off a mover's heading (make-way). Ordered units keep their
- * paths and only sidestep equals / enemies. Idle-idle resolution is radial so
- * packed troops do not form a vortex. No unit-type special cases.
+ * Idle allies step off a mover's heading (make-way) faster than a walk.
+ * Ordered units keep their paths. Tangent slip is only for two moving units —
+ * sliding around a parked body is what turns into an endless orbit.
  */
 
 internal static class LocalAvoidance {
@@ -25,6 +25,16 @@ internal static class LocalAvoidance {
 
     internal static bool ShouldYield(int blockerPriority, int moverPriority, bool friendly) {
         return friendly && blockerPriority < moverPriority;
+    }
+
+    /// <summary>Give-way is urgent: step off the lane faster than a normal walk.</summary>
+    internal static int YieldSpeed(int moveSpeed) {
+        var walk = Math.Max(1, moveSpeed);
+        return walk * 2;
+    }
+
+    internal static bool ActivelyMoving(bool moving, UnitOrder order) {
+        return moving && order != UnitOrder.Idle;
     }
 
     internal static FixedVector2 Detour(

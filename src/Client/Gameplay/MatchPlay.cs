@@ -202,7 +202,7 @@ public sealed partial class MatchPlay : IDisposable {
                     _input.Update(
                         _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
                         _hud.Sidebar, _hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
-                        (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures);
+                        (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures, ChatBlock);
                     _hud.RepairMode = _input.RepairMode;
                     _hud.SellMode = _input.SellMode;
                     _hud.DiplomacyOpen = _input.DiplomacyOpen;
@@ -291,6 +291,7 @@ public sealed partial class MatchPlay : IDisposable {
     public int AutoSkirmishDifficulty { get; set; } = 2;
     public string AutoSkirmishMapLabel { get; set; } = "";
     public float UiScale { get; set; } = 1f;
+    public Rectangle ChatBlock { get; set; }
     public bool FogOfWar {
         get => _fog;
         set => _fog = value;

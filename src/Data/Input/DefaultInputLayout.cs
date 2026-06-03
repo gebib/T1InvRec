@@ -83,7 +83,7 @@ public static class DefaultInputLayout {
         // Meta
         Bind(layout, InputAction.Diplomacy, "Tab", game.Concat(pause).ToArray());
         Bind(layout, InputAction.Chat, "Enter", game);
-        Bind(layout, InputAction.TeamChat, "Back", game);
+        Bind(layout, InputAction.TeamChat, "Enter", game, shift: true);
 
         return layout;
     }

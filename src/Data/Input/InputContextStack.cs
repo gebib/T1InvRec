@@ -57,6 +57,12 @@ public sealed class InputContextStack {
             return true;
         }
 
-        return binding.Contexts.Contains(Top);
+        if (binding.Contexts.Contains(Top)) {
+            return true;
+        }
+
+        return Top == InputContext.Text
+            && binding.Contexts.Contains(InputContext.Gameplay)
+            && !InputChord.HasKey(binding);
     }
 }
