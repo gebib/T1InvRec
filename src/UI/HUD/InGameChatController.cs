@@ -16,15 +16,14 @@ public enum ChatChannel {
 }
 
 /// <summary>
-///     In-match HUD chat: bottom-left of the world pane. The sim keeps running; only keys go to the field.
+///     In-match HUD chat: bottom-left of the world pane, inside the blue scroll limit.
+///     Column never exceeds an A4 type width. The sim keeps running; only keys go to the field.
 ///     Closed overlay is ALL only. Team / clan / friends stay inside the window and blink their tab until seen.
 /// </summary>
 public sealed class InGameChatController {
     public const float WidthOfScreen = 0.32f;
-    public const int BoxLeft = 28;
-    public const int BoxBottomPad = 28;
-    public const int OpenLines = 10;
-    public const int IdleLines = 6;
+    public const int BoxLeft = ChatHudPlace.EdgePadDesign;
+    public const int BoxBottomPad = ChatHudPlace.EdgePadDesign;
     public const int MaxInputLength = 400;
     public const float IdleHoldSeconds = 8f;
     public const float IdleFadeSeconds = 3.5f;
@@ -80,6 +79,9 @@ public sealed class InGameChatController {
     public float UiScale { get; set; } = 1f;
 
     public int SidebarWidth { get; set; }
+
+    /// <summary>On-screen blue scroll rect ∩ world pane. Empty means the full world pane.</summary>
+    public Rectangle SafeArea { get; set; }
 
     public Rectangle HitBounds { get; private set; }
 
@@ -335,45 +337,64 @@ public sealed class InGameChatController {
         var scale = ChatHudPlace.TypeScale(UiScale);
         var line = UiTypeface.LineBox(scale);
         var pad = ChatHudPlace.Pad(UiScale);
-        var width = ChatHudPlace.Width(ViewWidth, SidebarWidth, UiScale);
+        var inset = ChatHudPlace.TextInset(UiScale);
+        var pane = SafeArea.Width >= 64
+            ? SafeArea
+            : ChatHudPlace.WorldPane(ViewWidth, ViewHeight, SidebarWidth);
+        var width = ChatHudPlace.WidthInPane(
+            ChatHudPlace.WorldWidth(ViewWidth, SidebarWidth),
+            UiScale);
+        width = Math.Min(width, Math.Max(1, pane.Width - pad * 2));
+        var x = pane.X + pad;
+        var bottom = pane.Bottom - pad;
         var gap = ChatHudPlace.Px(8, UiScale);
         var tabH = ChatHudPlace.Px(ChatHudPlace.TabHeightDesign, UiScale);
         _field.Scale = scale;
         var minField = ChatHudPlace.FieldHeight(UiScale);
-        _field.Bounds = new Rectangle(pad, 0, width, minField);
+        _field.Bounds = new Rectangle(x, 0, width, minField);
         var fieldH = Open ? Math.Max(minField, _field.PreferredHeight(context)) : 0;
         var field = Open
-            ? new Rectangle(pad, ViewHeight - pad - fieldH, width, fieldH)
-            : new Rectangle(pad, ViewHeight - pad, width, 0);
+            ? new Rectangle(x, bottom - fieldH, width, fieldH)
+            : new Rectangle(x, bottom, width, 0);
         _field.Bounds = field;
-        var logH = (int)MathF.Round((Open ? OpenLines : IdleLines) * line);
-        var logY = Open ? field.Y - gap - logH : ViewHeight - pad - logH;
-        var log = new Rectangle(pad, logY, width, logH);
+        var hostH = pane.Height;
+        var logLines = ChatHudPlace.LogLineCount(hostH, UiScale, Open);
+        var logH = ChatHudPlace.LogHeight(hostH, UiScale, Open);
+        var logY = Open ? field.Y - gap - logH : bottom - logH;
+        var minY = pane.Y + pad;
+        if (logY < minY) {
+            logH = Math.Max(1, (Open ? field.Y - gap : bottom) - minY);
+            logY = minY;
+            logLines = Math.Max(1, (int)(logH / Math.Max(1f, line)));
+        }
+
+        var gutter = Open ? UiDraw.ScrollWidth + UiDraw.CodeScrollInset : 0;
+        var log = new Rectangle(x, logY, Math.Max(1, width - gutter), logH);
         _log.Bounds = log;
-        _log.Origin = new Vector2(log.X, log.Y);
+        _log.Origin = new Vector2(log.X + inset, log.Y);
         _log.Scale = scale;
         _log.LineHeight = line;
-        _log.MaxVisible = Open ? OpenLines : IdleLines;
+        _log.MaxVisible = logLines;
         var platePad = ChatHudPlace.Px(8, UiScale);
         var tabLift = ChatHudPlace.Px(30, UiScale);
         _tabHits.Clear();
         var showTabs = Open || _unread.Count > 0;
         if (showTabs) {
-            var x = log.X;
-            var y = log.Y - tabH;
+            var tabX = log.X;
+            var tabY = log.Y - tabH;
             foreach (var channel in VisibleTabs()) {
                 var label = TabLabel(channel);
                 var w = Math.Max(
                     ChatHudPlace.Px(48, UiScale),
                     (int)MathF.Ceiling(UiDraw.Measure(context, label, scale).X) + ChatHudPlace.Px(16, UiScale));
-                _tabHits.Add((channel, new Rectangle(x, y, w, tabH)));
-                x += w + gap;
+                _tabHits.Add((channel, new Rectangle(tabX, tabY, w, tabH)));
+                tabX += w + gap;
             }
         }
 
         if (Open) {
             HitBounds = new Rectangle(
-                pad - platePad,
+                x - platePad,
                 log.Y - tabLift,
                 width + platePad * 2,
                 field.Bottom - (log.Y - tabLift) + platePad);
@@ -384,6 +405,14 @@ public sealed class InGameChatController {
         } else {
             HitBounds = Rectangle.Empty;
         }
+
+        _log.ScrollChrome = UiDraw.ScrollChrome.Code;
+        _log.WheelStep = UiDraw.CodeScrollWheelLines;
+        _log.ShowScrollBar = Open;
+        _log.ScrollTrackBounds = Open
+            ? UiDraw.CodeScrollTrack(HitBounds, log.Y, log.Bottom)
+            : null;
+        _log.WheelBounds = Open ? HitBounds : Rectangle.Empty;
     }
 
     private void RebuildDisplay(UiContext context) {
@@ -398,6 +427,7 @@ public sealed class InGameChatController {
         }
 
         var posted = false;
+        var blocks = new List<(List<string> Lines, List<IReadOnlyList<UiGlyphRun>> Paints, List<float> Fade)>();
         foreach (var entry in _entries) {
             if (!VisibleInLog(entry.Channel)) {
                 continue;
@@ -413,25 +443,80 @@ public sealed class InGameChatController {
             }
 
             posted = true;
-            entry.EnsureWrap(log.Width, Measure);
-            foreach (var row in entry.Rows) {
-                _display.Add(row.Line);
-                _paints.Add(row.Paint);
-                _fade.Add(alpha);
+            var ink = Math.Max(1, log.Width - ChatHudPlace.TextInset(UiScale) * 2);
+            entry.EnsureWrap(ink, Measure);
+            if (Open) {
+                foreach (var row in entry.Rows) {
+                    _display.Add(row.Line);
+                    _paints.Add(row.Paint);
+                    _fade.Add(alpha);
+                }
+            } else {
+                var block = (
+                    Lines: new List<string>(),
+                    Paints: new List<IReadOnlyList<UiGlyphRun>>(),
+                    Fade: new List<float>());
+                foreach (var row in entry.Rows) {
+                    block.Lines.Add(row.Line);
+                    block.Paints.Add(row.Paint);
+                    block.Fade.Add(alpha);
+                }
+
+                blocks.Add(block);
             }
         }
 
         if (!Open) {
-            var wanted = IdleLines;
-            if (_display.Count > wanted) {
-                var drop = _display.Count - wanted;
-                _display.RemoveRange(0, drop);
-                _paints.RemoveRange(0, drop);
-                _fade.RemoveRange(0, drop);
-            }
+            AppendNewestHeads(blocks, _log.MaxVisible);
         }
 
         _log.SetLines(_display);
+    }
+
+    private void AppendNewestHeads(
+        List<(List<string> Lines, List<IReadOnlyList<UiGlyphRun>> Paints, List<float> Fade)> blocks,
+        int wanted) {
+        var keep = new List<(List<string> Lines, List<IReadOnlyList<UiGlyphRun>> Paints, List<float> Fade)>();
+        var used = 0;
+        for (var i = blocks.Count - 1; i >= 0 && used < wanted; i--) {
+            var block = blocks[i];
+            var n = Math.Min(block.Lines.Count, wanted - used);
+            if (n == block.Lines.Count) {
+                keep.Add(block);
+            } else {
+                keep.Add((
+                    block.Lines.GetRange(0, n),
+                    block.Paints.GetRange(0, n),
+                    block.Fade.GetRange(0, n)));
+            }
+
+            used += n;
+        }
+
+        keep.Reverse();
+        foreach (var block in keep) {
+            _display.AddRange(block.Lines);
+            _paints.AddRange(block.Paints);
+            _fade.AddRange(block.Fade);
+        }
+    }
+
+    /// <summary>
+    ///     Idle overlay keeps the start of each kept post (callsign first), newest first,
+    ///     so a max-length wrap does not drop the name.
+    /// </summary>
+    public static List<string> KeepNewestHeads(IReadOnlyList<IReadOnlyList<string>> posts, int wanted) {
+        var keep = new List<IReadOnlyList<string>>();
+        var used = 0;
+        for (var i = posts.Count - 1; i >= 0 && used < wanted; i--) {
+            var post = posts[i];
+            var n = Math.Min(post.Count, wanted - used);
+            keep.Add(n == post.Count ? post : post.Take(n).ToList());
+            used += n;
+        }
+
+        keep.Reverse();
+        return keep.SelectMany(post => post).ToList();
     }
 
     private void AddWindowGap() {
@@ -485,7 +570,7 @@ public sealed class InGameChatController {
     }
 
     private void FollowLive(UiInputSnapshot input, int viewBefore) {
-        var over = _log.Bounds.Contains(input.DesignPosition);
+        var over = HitBounds.Contains(input.DesignPosition) || _log.BarDragging;
         var wheel = UiNav.Notches(input.WheelDelta) != 0 || UiNav.Notches(input.HorizontalWheelDelta) != 0;
         var hold = _log.BarDragging || _log.HasSelection || (over && input.PrimaryDown);
         var interacted = _log.BarDragging

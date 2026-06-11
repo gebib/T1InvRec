@@ -633,7 +633,7 @@ public sealed class DebugTerminalOverlay {
             notches = Math.Sign(delta);
         }
 
-        _scrollFromBottom += notches * 3;
+        _scrollFromBottom += notches * UiDraw.CodeScrollWheelLines;
     }
 
     private void ClampScroll(int lineCount) {
@@ -670,22 +670,20 @@ public sealed class DebugTerminalOverlay {
         var track = LogBarTrack(panel, logTop, logBottom);
         var max = Math.Max(0, lineCount - _visibleLines);
         var offset = max - _scrollFromBottom;
-        if (!UiDraw.TryScrollThumb(track, offset, _visibleLines, lineCount, out var thumb)) {
-            return;
-        }
-
         var style = Session.Runtime.Style;
-        UiDraw.Fill(context, track, Rgb(style.Background, style.FillAlpha));
-        var inner = new Rectangle(
-            thumb.X + 3,
-            thumb.Y + 2,
-            Math.Max(1, thumb.Width - 6),
-            Math.Max(1, thumb.Height - 4));
-        UiDraw.Fill(context, inner, Rgb(style.Frame, _logBarDragging ? (byte)220 : (byte)140));
+        UiDraw.CodeScroll(
+            context,
+            track,
+            offset,
+            _visibleLines,
+            lineCount,
+            _logBarDragging,
+            Rgb(style.Background, style.FillAlpha),
+            Rgb(style.Frame, _logBarDragging ? (byte)220 : (byte)140));
     }
 
     private static Rectangle LogBarTrack(Rectangle panel, int logTop, int logBottom) {
-        return new Rectangle(panel.Right - 4 - UiDraw.ScrollWidth, logTop, UiDraw.ScrollWidth, Math.Max(1, logBottom - logTop));
+        return UiDraw.CodeScrollTrack(panel, logTop, logBottom);
     }
 
     private Color ColorFor(DebugLogKind kind) {

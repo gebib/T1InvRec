@@ -7,7 +7,6 @@ public sealed class UnitBarkPlayer {
     private readonly Dictionary<string, List<string>> _pools = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _last = new(StringComparer.OrdinalIgnoreCase);
     private readonly Random _rng = new();
-    private DateTime _cooldownUntil = DateTime.MinValue;
 
     public void Add(string defId, string action, string sfxId) {
         var key = PoolKey(defId, action);
@@ -22,10 +21,6 @@ public sealed class UnitBarkPlayer {
     }
 
     public string? Next(string defId, string action) {
-        if (DateTime.UtcNow < _cooldownUntil) {
-            return null;
-        }
-
         if (!_pools.TryGetValue(PoolKey(defId, action), out var list) || list.Count == 0) {
             return null;
         }
@@ -40,7 +35,6 @@ public sealed class UnitBarkPlayer {
         }
 
         _last[key] = pick;
-        _cooldownUntil = DateTime.UtcNow.AddMilliseconds(280);
         return pick;
     }
 

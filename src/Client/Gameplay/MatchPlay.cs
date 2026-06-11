@@ -165,6 +165,7 @@ public sealed partial class MatchPlay : IDisposable {
         _camera.ResolutionScale = UiScale;
         _hud.Time = (float)gameTime.TotalGameTime.TotalSeconds;
         var worldVw = Math.Max(64, vw);
+        _audio.SetWorldView(worldVw, vh, _camera.ViewScale);
         ApplyClock(FrozenHour, (float)gameTime.ElapsedGameTime.TotalSeconds, DayNightSpeed);
         _matchTime = gameTime.TotalGameTime.TotalSeconds;
 
@@ -228,6 +229,7 @@ public sealed partial class MatchPlay : IDisposable {
             }
 
             var look = _camera.ScreenToTile(worldVw / 2, vh / 2, worldVw, vh);
+            _audio.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
             _audio.UpdateListener(WorldCoords.TileToFixed(look.tileX), WorldCoords.TileToFixed(look.tileY), _camera.ViewScale);
         } else {
             _cursor.Kind = RtsCursorKind.Default;
@@ -292,6 +294,25 @@ public sealed partial class MatchPlay : IDisposable {
     public string AutoSkirmishMapLabel { get; set; } = "";
     public float UiScale { get; set; } = 1f;
     public Rectangle ChatBlock { get; set; }
+
+    /// <summary>
+    ///     World pane clipped to the on-screen blue scroll limit. Chat sits in this rect
+    ///     so it never draws in the letterbox outside the map.
+    /// </summary>
+    public Rectangle ChatSafeArea() {
+        var vw = _device?.Viewport.Width ?? 1920;
+        var vh = _device?.Viewport.Height ?? 1080;
+        var sidebar = Hud.SidebarWidth > 0
+            ? Hud.SidebarWidth
+            : Math.Max(1, (int)MathF.Round(336 * Math.Max(0.5f, UiScale)));
+        if (_loop.Sim is null) {
+            return ChatHudPlace.WorldPane(vw, vh, sidebar);
+        }
+
+        var worldVw = Math.Max(64, vw);
+        var corners = _camera.MapScrollLimitView(_loop.Sim.Map.Width, _loop.Sim.Map.Height, worldVw, vh);
+        return ChatHudPlace.SafePane(vw, vh, sidebar, ChatHudPlace.ViewAabb(corners));
+    }
     public bool FogOfWar {
         get => _fog;
         set => _fog = value;
@@ -518,10 +539,10 @@ public sealed partial class MatchPlay : IDisposable {
             }
         };
         _hud.DiplomacyAllyToggled += id => _loop.Sim?.ToggleAlly(_localPlayer, id);
-        _input.UnitSelectedBark += def => _audio.PlayUnitBark(def, "select");
-        _input.MoveBark += def => _audio.PlayUnitBark(def, "move");
-        _input.AttackBark += def => _audio.PlayUnitBark(def, "attack");
-        _input.CheerBark += def => _audio.PlayUnitBark(def, "cheer");
+        _input.UnitSelectedBark += defs => PlaySelectionBarks(defs, "select");
+        _input.MoveBark += defs => PlaySelectionBarks(defs, "move");
+        _input.AttackBark += defs => PlaySelectionBarks(defs, "attack");
+        _input.CheerBark += defs => PlaySelectionBarks(defs, "cheer");
         _input.TabRequested += tab => {
             if (tab == Ra2Tab.Buildings && _hud.BuildingsUnlocked
                 || tab == Ra2Tab.Defense && _hud.DefenseUnlocked
@@ -537,6 +558,40 @@ public sealed partial class MatchPlay : IDisposable {
 
     public event Action? ReturnedToMenu;
 
+    private void PlaySelectionBarks(IReadOnlyList<string> defs, string action) {
+        if (_data is null || defs.Count == 0 || _device is null || _loop.Snapshot is not { } snap) {
+            return;
+        }
+
+        var vw = Math.Max(64, _device.Viewport.Width);
+        var vh = _device.Viewport.Height;
+        var infantry = new List<WorldSoundSpot>();
+        var all = new List<WorldSoundSpot>();
+        foreach (var id in _input.Selected) {
+            foreach (var unit in snap.Units) {
+                if (unit.Id.Value != id) {
+                    continue;
+                }
+
+                var screen = _camera.WorldToView(unit.X, unit.Y, vw, vh);
+                var spot = new WorldSoundSpot(unit.DefId, unit.X, unit.Y, screen);
+                all.Add(spot);
+                if (_data.TryGetUnit(unit.DefId, out var def) && def.SidebarTab == "infantry") {
+                    infantry.Add(spot);
+                }
+
+                break;
+            }
+        }
+
+        var spots = infantry.Count >= 2 ? infantry : all;
+        if (spots.Count == 0) {
+            return;
+        }
+
+        _audio.PlayUnitBarks(spots, action, infantry.Count);
+    }
+
     private void OnHudAction(string action) {
         if (_loop.Sim is null || _data is null || !action.StartsWith("produce:", StringComparison.Ordinal)) {
             return;
@@ -545,6 +600,7 @@ public sealed partial class MatchPlay : IDisposable {
         var defId = action["produce:".Length..];
         if (_data.HasBuilding(defId) && string.Equals(_loop.Sim.ReadyToPlace[_localPlayer], defId, StringComparison.Ordinal)) {
             _input.BeginPlace(defId);
+            _audio.PlayUiSfx("pickup");
             return;
         }
 

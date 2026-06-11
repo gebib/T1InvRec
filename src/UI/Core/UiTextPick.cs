@@ -40,6 +40,17 @@ public sealed class UiTextPick {
 
     public bool BarDragging => _barDragging;
 
+    public UiDraw.ScrollChrome ScrollChrome { get; set; } = UiDraw.ScrollChrome.Menu;
+
+    public Rectangle? ScrollTrackBounds { get; set; }
+
+    /// <summary>Extra hit area for the wheel (chat plate, including the composer).</summary>
+    public Rectangle WheelBounds { get; set; }
+
+    public int WheelStep { get; set; } = 1;
+
+    public bool ShowScrollBar { get; set; } = true;
+
     public Func<string, float>? MeasureOverride { get; set; }
 
     /// <summary>
@@ -74,25 +85,24 @@ public sealed class UiTextPick {
     public void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previous) {
         var measure = MeasureOverride ?? (text => UiDraw.Measure(context, text, Scale).X);
         if (Bounds.Width > 0) {
-            _scrollBarTrack = UiDraw.ScrollTrack(Bounds);
+            _scrollBarTrack = ScrollTrackBounds ?? UiDraw.ScrollTrack(Bounds);
+            var overBar = _scrollBarTrack.Contains(input.DesignPosition);
             ViewStart = UiDraw.ScrollByPointer(
                 _scrollBarTrack,
                 ViewStart,
                 MaxVisible,
                 Doc.Lines.Count,
                 input.DesignPosition,
-                input.PointerLive,
+                input.PointerLive || overBar || _barDragging,
                 input.PrimaryDown,
                 input.PrimaryPressed(previous),
                 ref _barDragging,
                 ref _barGrabY);
-            var overLog = Bounds.Contains(input.DesignPosition);
-            if (_barDragging || (input.PointerLive && (overLog || _scrollBarTrack.Contains(input.DesignPosition)))) {
-                var wheel = -UiNav.Notches(input.WheelDelta);
-                if (wheel == 0) {
-                    wheel = UiNav.Notches(input.HorizontalWheelDelta);
-                }
-
+            var overLog = Bounds.Contains(input.DesignPosition)
+                || _scrollBarTrack.Contains(input.DesignPosition)
+                || (WheelBounds.Width > 0 && WheelBounds.Contains(input.DesignPosition));
+            if (_barDragging || overLog) {
+                var wheel = UiNav.WheelSteps(input) * Math.Max(1, WheelStep);
                 if (wheel != 0 && Doc.Lines.Count > MaxVisible) {
                     ViewStart = Math.Clamp(ViewStart + wheel, 0, Math.Max(0, Doc.Lines.Count - MaxVisible));
                 }
@@ -234,9 +244,13 @@ public sealed class UiTextPick {
 
         DrawSelectedInk(context);
 
-        if (Bounds.Width > 0 && Bounds.Height > 0) {
-            _scrollBarTrack = UiDraw.ScrollTrack(Bounds);
-            UiDraw.VScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
+        if (ShowScrollBar && Bounds.Width > 0 && Bounds.Height > 0) {
+            _scrollBarTrack = ScrollTrackBounds ?? UiDraw.ScrollTrack(Bounds);
+            if (ScrollChrome == UiDraw.ScrollChrome.Code) {
+                UiDraw.CodeScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
+            } else {
+                UiDraw.VScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
+            }
         }
     }
 

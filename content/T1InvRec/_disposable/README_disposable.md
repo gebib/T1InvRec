@@ -8,7 +8,7 @@ RTS cursors and HUD tab emblems are original prototype placeholders (cyan/gunmet
 
 Weapon SFX: dry short pistol/chaingun cracks for infantry (Michel Baradari, CC BY 3.0). Tank/naval cannons use a pitched-down shotgun/black-powder boom, not the rifle crack. Kenney Digital Audio lasers/zaps (CC0) for beam/missile families.
 
-Harvest SFX: OpenGameArt shovel-in-dirt (themightyglider, CC0) with a little Kenney grass rustle. Not the old synth beep.
+Harvest SFX: synthesized dirt scoop (blade scrape + soil mass + grit). Audible digging, not a muffled rumble.
 
 Unit sprites: original 32-dir prototype sheets (`{kind}_disposable_{idle|walk|attack}_32.png`, 96×80 cells). Runtime snaps to 16 or 8. Muzzle flashes are `fx_muzzle_*_disposable.png`. Placeholder, not production Blender renders.
 

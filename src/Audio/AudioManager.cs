@@ -17,49 +17,60 @@ public sealed class AudioManager {
     public SfxPlayer Sfx { get; } = new();
     public UnitBarkPlayer UnitBarks { get; } = new();
     private SoundEffectInstance? _music;
+    private SoundEffectInstance? _announcer;
     private string? _musicId;
     private UserPrefs _mix = new();
     private readonly Dictionary<string, List<string>> _worldPools = new(StringComparer.OrdinalIgnoreCase);
     private readonly Random _sfxRng = new();
+    private readonly BarkGate _barks = new();
+    private readonly List<PendingBark> _pendingBarks = [];
+    private float _harvestCooldown;
+    private int _viewW = 1920;
+    private int _viewH = 1080;
+    private float _zoom = 1f;
 
     public void ApplyPrefs(UserPrefs prefs) {
         _mix.CopyFrom(prefs);
+        Sfx.MaxVoices = Math.Max(8, prefs.MaxAudioChannels);
         ApplyMusicVolume();
     }
 
     public void LoadFrom(string contentRoot) {
-        void Add(string id, params string[] rels) {
+        void Add(string id, bool air, params string[] rels) {
             foreach (var rel in rels) {
                 var path = Path.Combine(contentRoot, rel);
                 if (!File.Exists(path)) {
                     continue;
                 }
 
-                using var stream = new MemoryStream(File.ReadAllBytes(path));
-                Sfx.Load(id, SoundEffect.FromStream(stream));
+                LoadClip(id, File.ReadAllBytes(path), air);
                 RegisterWorldClip(id);
                 return;
             }
         }
 
-        Add("click", Path.Combine("_disposable", "audio", "ui_click_disposable.wav"));
-        Add("ui_hover", Path.Combine("_disposable", "audio", "ui_hover_disposable.wav"));
-        Add("confirm", Path.Combine("_disposable", "audio", "ui_confirm_disposable.wav"));
-        Add("explode", Path.Combine("_disposable", "audio", "explode_disposable.wav"));
-        Add("harvest", Path.Combine("_disposable", "audio", "harvest_disposable.wav"));
-        Add("deposit", Path.Combine("_disposable", "audio", "deposit_disposable.wav"));
-        Add("menu", Path.Combine("_disposable", "audio", "menu_disposable.wav"));
-        Add("skirmish", Path.Combine("_disposable", "audio", "match_disposable.wav"));
+        Add("click", air: true, Path.Combine("_disposable", "audio", "ui_click_disposable.wav"));
+        Add("ui_hover", air: false, Path.Combine("_disposable", "audio", "ui_hover_disposable.wav"));
+        Add("confirm", air: true, Path.Combine("_disposable", "audio", "ui_confirm_disposable.wav"));
+        Add("pickup", air: false, Path.Combine("_disposable", "audio", "pickup_disposable.wav"));
+        Add("explode", air: true, Path.Combine("_disposable", "audio", "explode_disposable.wav"));
+        Add("harvest", air: true, Path.Combine("_disposable", "audio", "harvest_disposable.wav"));
+        Add("deposit", air: true, Path.Combine("_disposable", "audio", "deposit_disposable.wav"));
+        Add("menu", air: false, Path.Combine("_disposable", "audio", "menu_disposable.wav"));
+        Add("skirmish", air: false, Path.Combine("_disposable", "audio", "match_disposable.wav"));
+        if (!Sfx.Contains("pickup")) {
+            Sfx.Alias("pickup", "click");
+        }
 
         var audioDir = Path.Combine(contentRoot, "_disposable", "audio");
         if (Directory.Exists(audioDir)) {
-            foreach (var file in Directory.GetFiles(audioDir, "shot*_disposable.wav")) {
+            foreach (var file in Directory.GetFiles(audioDir, "shot*_disposable.wav")
+                         .Concat(Directory.GetFiles(audioDir, "harvest*_disposable.wav"))) {
                 var stem = Path.GetFileNameWithoutExtension(file);
                 var id = stem.EndsWith("_disposable", StringComparison.OrdinalIgnoreCase)
                     ? stem[..^"_disposable".Length]
                     : stem;
-                using var stream = new MemoryStream(File.ReadAllBytes(file));
-                Sfx.Load(id, SoundEffect.FromStream(stream));
+                LoadClip(id, File.ReadAllBytes(file), air: true);
                 RegisterWorldClip(id);
             }
         }
@@ -67,8 +78,7 @@ public sealed class AudioManager {
         if (Directory.Exists(voice)) {
             foreach (var file in Directory.GetFiles(voice, "*.wav", SearchOption.AllDirectories)) {
                 var id = Path.GetFileNameWithoutExtension(file);
-                using var stream = new MemoryStream(File.ReadAllBytes(file));
-                Sfx.Load(id, SoundEffect.FromStream(stream));
+                LoadClip(id, File.ReadAllBytes(file), air: false);
             }
         }
 
@@ -76,14 +86,19 @@ public sealed class AudioManager {
         if (Directory.Exists(unitVoice)) {
             foreach (var file in Directory.GetFiles(unitVoice, "*.wav", SearchOption.AllDirectories)) {
                 var id = Path.GetFileNameWithoutExtension(file);
-                using var stream = new MemoryStream(File.ReadAllBytes(file));
-                Sfx.Load(id, SoundEffect.FromStream(stream));
+                LoadClip(id, File.ReadAllBytes(file), air: true);
                 var parts = id.Split('.');
                 if (parts.Length >= 3) {
                     UnitBarks.Add(parts[0], parts[1], id);
                 }
             }
         }
+    }
+
+    private void LoadClip(string id, byte[] wav, bool air) {
+        using var stream = new MemoryStream(wav);
+        var dry = SoundEffect.FromStream(stream);
+        Sfx.Load(id, dry, air ? WavAir.FarCopy(wav) : null);
     }
 
     public void PlayMusic(string id) {
@@ -109,7 +124,32 @@ public sealed class AudioManager {
         _music.Volume = AudioMixer.Music(_mix, MenuBed);
     }
 
-    private float _harvestCooldown;
+    public void Update(float dt) {
+        var step = Math.Max(0f, dt);
+        _barks.Tick(step);
+        if (_harvestCooldown > 0f) {
+            _harvestCooldown -= step;
+        }
+
+        Sfx.Reap();
+        for (var i = _pendingBarks.Count - 1; i >= 0; i--) {
+            var pending = _pendingBarks[i];
+            var left = pending.Delay - step;
+            if (left > 0f) {
+                _pendingBarks[i] = pending with { Delay = left };
+                continue;
+            }
+
+            PlayPositional(pending.Id, pending.WorldX, pending.WorldY, pending.Screen, pending.Volume, pending.Pitch);
+            _pendingBarks.RemoveAt(i);
+        }
+    }
+
+    public void SetWorldView(int viewportWidth, int viewportHeight, float zoom) {
+        _viewW = Math.Max(1, viewportWidth);
+        _viewH = Math.Max(1, viewportHeight);
+        _zoom = zoom;
+    }
 
     public void UpdateListener(int lookWorldX, int lookWorldY, float zoom) {
         var z = Math.Clamp(zoom, 0.35f, 2.2f);
@@ -117,9 +157,6 @@ public sealed class AudioManager {
         var pos = new Vector3(lookWorldX / 1024f, height, lookWorldY / 1024f);
         var forward = Vector3.Normalize(new Vector3(0f, -1f, 0.35f));
         Sfx.SetListener(pos, forward, Vector3.Up);
-        if (_harvestCooldown > 0f) {
-            _harvestCooldown -= 1f / 60f;
-        }
     }
 
     public static bool IsBaseControl(string kind) {
@@ -127,23 +164,28 @@ public sealed class AudioManager {
             or "place" or "repair" or "sell";
     }
 
+    public static bool IsAnnouncer(string kind) {
+        return kind is "unit_ready" or "construction_complete" or "not_enough_resources" or "training"
+            or "battle_control_online" or "you_are_victorious" or "you_have_lost"
+            or "sir" or "yes_sir" or "acknowledged";
+    }
+
     public void PlayWorld(string kind, int worldX, int worldY, Vector2 screenPos, int viewportWidth, int viewportHeight, float zoom) {
         var id = ResolveWorldId(kind);
-        if (id is "unit_ready" or "construction_complete" or "not_enough_resources" or "training" or "sir" or "yes_sir" or "acknowledged"
-            or "battle_control_online" or "you_are_victorious" or "you_have_lost") {
-            Sfx.PlayUi(id, AudioMixer.Voice(_mix, AudioMixer.UiSfxBase));
+        if (IsAnnouncer(id)) {
+            PlayAnnouncer(id);
             return;
         }
 
-        if (id == "harvest") {
+        if (string.Equals(kind, "harvest", StringComparison.OrdinalIgnoreCase)) {
             if (_harvestCooldown > 0f) {
                 return;
             }
 
-            _harvestCooldown = 0.38f;
+            _harvestCooldown = 1f;
         }
 
-        if (screenPos.X < -64 || screenPos.Y < -64 || screenPos.X > viewportWidth + 64 || screenPos.Y > viewportHeight + 64) {
+        if (!WorldSfxHear.InRange(screenPos.X, screenPos.Y, viewportWidth, viewportHeight)) {
             return;
         }
 
@@ -155,23 +197,39 @@ public sealed class AudioManager {
             : isShot
                 ? (float)(_sfxRng.NextDouble() * 0.08 - 0.10)
                 : isHarvest
-                    ? (float)(_sfxRng.NextDouble() * 0.12 - 0.06)
+                    ? (float)(_sfxRng.NextDouble() * 0.10 - 0.04)
                     : 0f;
         var volume = AudioMixer.WorldSfx(
             _mix,
-            kind.StartsWith("shot_cannon", StringComparison.OrdinalIgnoreCase) ? 0.92f : AudioMixer.WorldSfxBase);
+            isHarvest
+                ? 0.82f
+                : kind.StartsWith("shot_cannon", StringComparison.OrdinalIgnoreCase) ? 0.92f : AudioMixer.WorldSfxBase);
         Sfx.PlayPositional(id, worldTiles, screenPos, viewportWidth, viewportHeight, zoom, volume, pitch);
     }
 
-    private void RegisterWorldClip(string id) {
-        if (!id.StartsWith("shot", StringComparison.OrdinalIgnoreCase)) {
+    private void PlayPositional(string id, int worldX, int worldY, Vector2 screen, float volume, float pitch) {
+        if (!WorldSfxHear.InRange(screen.X, screen.Y, _viewW, _viewH)) {
             return;
         }
 
-        var pool = id;
-        var cut = id.LastIndexOf('_');
-        if (cut > 4 && int.TryParse(id[(cut + 1)..], out _)) {
-            pool = id[..cut];
+        var worldTiles = new Vector3(worldX / 1024f, 0f, worldY / 1024f);
+        Sfx.PlayPositional(id, worldTiles, screen, _viewW, _viewH, _zoom, volume, pitch);
+    }
+
+    private void RegisterWorldClip(string id) {
+        string? pool = null;
+        if (id.StartsWith("shot", StringComparison.OrdinalIgnoreCase)) {
+            pool = id;
+            var cut = id.LastIndexOf('_');
+            if (cut > 4 && int.TryParse(id[(cut + 1)..], out _)) {
+                pool = id[..cut];
+            }
+        } else if (id.StartsWith("harvest", StringComparison.OrdinalIgnoreCase)) {
+            pool = "harvest";
+        }
+
+        if (pool is null) {
+            return;
         }
 
         if (!_worldPools.TryGetValue(pool, out var list)) {
@@ -201,6 +259,7 @@ public sealed class AudioManager {
             "place" => "confirm",
             "repair" => "confirm",
             "sell" => "click",
+            "pickup" => "pickup",
             "unit_ready" => "unit_ready",
             "construction_complete" => "construction_complete",
             "not_enough_resources" => "not_enough_resources",
@@ -222,10 +281,24 @@ public sealed class AudioManager {
 
     public void PlayUiSfx(string id) => Sfx.PlayUi(id, AudioMixer.UiSfx(_mix));
 
-    public void PlayBark(string id) => Sfx.PlayUi(id, AudioMixer.Voice(_mix, AudioMixer.UiSfxBase));
+    public void PlayBark(string id) => PlayAnnouncer(id);
+
+    public void PlayAnnouncer(string id) {
+        var volume = AudioMixer.Voice(_mix, AudioMixer.VoiceBase);
+        _announcer?.Stop();
+        _announcer?.Dispose();
+        _announcer = Sfx.CreateOneShot(id, volume);
+        if (_announcer is null) {
+            Sfx.PlayUi(id, volume);
+            return;
+        }
+
+        _announcer.Play();
+    }
 
     public void PlayUnitBark(string defId, string action) {
-        if (!AudioMixer.ShouldPlayBark(_mix.UnitBarkFrequency, _sfxRng)) {
+        var select = string.Equals(action, "select", StringComparison.OrdinalIgnoreCase);
+        if (select ? !_barks.TrySelect(_mix.UnitBarkFrequency) : !_barks.TryOrder(_mix.UnitBarkFrequency)) {
             return;
         }
 
@@ -234,4 +307,49 @@ public sealed class AudioManager {
             Sfx.PlayUi(id, AudioMixer.Voice(_mix));
         }
     }
+
+    public void PlayUnitBarks(IReadOnlyList<WorldSoundSpot> spots, string action, int infantryCount) {
+        if (spots.Count == 0) {
+            return;
+        }
+
+        var select = string.Equals(action, "select", StringComparison.OrdinalIgnoreCase);
+        if (select ? !_barks.TrySelect(_mix.UnitBarkFrequency) : !_barks.TryOrder(_mix.UnitBarkFrequency)) {
+            return;
+        }
+
+        var voices = AudioMixer.ChorusVoices(select || IsOrder(action) ? infantryCount : 1);
+        var volume = AudioMixer.Voice(_mix);
+        EnqueueBark(spots[0], action, 0f, volume, 0f);
+        if (voices < 2) {
+            return;
+        }
+
+        for (var i = 1; i < voices; i++) {
+            var spot = spots[Math.Min(i, spots.Count - 1)];
+            var delay = 0.04f * i + (float)(_sfxRng.NextDouble() * 0.03);
+            var pitch = (float)(_sfxRng.NextDouble() * 0.14 - 0.07);
+            EnqueueBark(spot, action, delay, volume * 0.62f, pitch);
+        }
+    }
+
+    private void EnqueueBark(WorldSoundSpot spot, string action, float delay, float volume, float pitch) {
+        var id = UnitBarks.Next(spot.DefId, action);
+        if (id is null) {
+            return;
+        }
+
+        if (delay <= 0f) {
+            PlayPositional(id, spot.WorldX, spot.WorldY, spot.Screen, volume, pitch);
+            return;
+        }
+
+        _pendingBarks.Add(new PendingBark(id, delay, volume, pitch, spot.WorldX, spot.WorldY, spot.Screen));
+    }
+
+    private static bool IsOrder(string action) {
+        return action is "move" or "attack" or "cheer";
+    }
+
+    private readonly record struct PendingBark(string Id, float Delay, float Volume, float Pitch, int WorldX, int WorldY, Vector2 Screen);
 }

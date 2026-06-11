@@ -31,6 +31,15 @@ public static class UiDraw {
     }
 
     public const int ScrollWidth = 12;
+    /// <summary>Inset from the panel’s right edge. Shared by the debug terminal and in-match chat.</summary>
+    public const int CodeScrollInset = 4;
+    /// <summary>Lines moved per wheel notch on the code/terminal bar.</summary>
+    public const int CodeScrollWheelLines = 3;
+
+    public enum ScrollChrome {
+        Menu,
+        Code
+    }
 
     /// <summary>
     ///     Overflow bar. Drawn only when <paramref name="count"/> exceeds the viewport.
@@ -49,6 +58,41 @@ public static class UiDraw {
             Math.Max(1, thumb.Height - 2));
         Fill(context, inner, hot ? UiTheme.Cyan : UiTheme.CyanSoft);
         return true;
+    }
+
+    /// <summary>
+    ///     Debug-terminal overflow bar: navy track, no border, thin steel thumb.
+    ///     Chat uses the same recipe so both bars look and drag the same.
+    /// </summary>
+    public static bool CodeScroll(
+        UiContext context,
+        Rectangle track,
+        int offset,
+        int visible,
+        int count,
+        bool dragging = false,
+        Color? trackFill = null,
+        Color? thumbFill = null) {
+        if (!TryScrollThumb(track, offset, visible, count, out var thumb)) {
+            return false;
+        }
+
+        Fill(context, track, trackFill ?? new Color((byte)10, (byte)16, (byte)22, (byte)230));
+        var inner = new Rectangle(
+            thumb.X + 3,
+            thumb.Y + 2,
+            Math.Max(1, thumb.Width - 6),
+            Math.Max(1, thumb.Height - 4));
+        Fill(context, inner, thumbFill ?? new Color((byte)42, (byte)58, (byte)72, dragging ? (byte)220 : (byte)140));
+        return true;
+    }
+
+    public static Rectangle CodeScrollTrack(Rectangle panel, int logTop, int logBottom) {
+        return new Rectangle(
+            panel.Right - CodeScrollInset - ScrollWidth,
+            logTop,
+            ScrollWidth,
+            Math.Max(1, logBottom - logTop));
     }
 
     /// <summary>

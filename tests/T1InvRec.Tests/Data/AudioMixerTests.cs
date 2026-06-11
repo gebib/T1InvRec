@@ -40,6 +40,24 @@ public sealed class AudioMixerTests {
     }
 
     [Fact]
+    public void AckGap_MutesAtZero_AndNeverDropsBelowAFloor() {
+        Assert.True(float.IsPositiveInfinity(AudioMixer.AckGapSeconds(0, BarkGate.OrderGapSeconds)));
+        Assert.Equal(BarkGate.OrderGapSeconds, AudioMixer.AckGapSeconds(50, BarkGate.OrderGapSeconds), 3);
+        Assert.True(AudioMixer.AckGapSeconds(100, BarkGate.OrderGapSeconds) < BarkGate.OrderGapSeconds);
+        Assert.True(AudioMixer.AckGapSeconds(100, BarkGate.OrderGapSeconds) >= 0.55f);
+        Assert.True(AudioMixer.AckGapSeconds(25, BarkGate.OrderGapSeconds) > BarkGate.OrderGapSeconds);
+    }
+
+    [Fact]
+    public void ChorusVoices_StacksInfantry_ButCapsAtThree() {
+        Assert.Equal(1, AudioMixer.ChorusVoices(0));
+        Assert.Equal(1, AudioMixer.ChorusVoices(1));
+        Assert.Equal(2, AudioMixer.ChorusVoices(2));
+        Assert.Equal(3, AudioMixer.ChorusVoices(5));
+        Assert.Equal(3, AudioMixer.ChorusVoices(20));
+    }
+
+    [Fact]
     public void LegacyMaxSliders_MigrateToCenter() {
         var prefs = new UserPrefs {
             MasterVolume = 100,

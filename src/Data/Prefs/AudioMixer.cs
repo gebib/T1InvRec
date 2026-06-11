@@ -46,4 +46,26 @@ public static class AudioMixer {
 
         return rng.NextDouble() < chance;
     }
+
+    /// <summary>
+    ///     Time between unit acknowledges. Frequency 50 is the classic ~2s order lock;
+    ///     100 tightens toward 1s; 0 mutes. Rapid clicks never beat this floor.
+    /// </summary>
+    public static float AckGapSeconds(int frequency, float baseGap) {
+        if (frequency <= 0) {
+            return float.PositiveInfinity;
+        }
+
+        var gain = Math.Clamp(SliderGain(frequency), 0.35f, 1.75f);
+        return Math.Max(0.55f, baseGap / gain);
+    }
+
+    /// <summary>Overlapping infantry confirms. One voice below 2; stacked mass at 2+; never more than 3.</summary>
+    public static int ChorusVoices(int infantryCount) {
+        if (infantryCount <= 1) {
+            return 1;
+        }
+
+        return infantryCount < 8 ? Math.Min(infantryCount, 3) : 3;
+    }
 }

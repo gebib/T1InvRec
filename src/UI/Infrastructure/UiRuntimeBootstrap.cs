@@ -161,7 +161,8 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         int viewWidth,
         int viewHeight,
         float uiScale,
-        int sidebarWidth) {
+        int sidebarWidth,
+        Rectangle safeArea) {
         if (_context is null || Host is null) {
             return;
         }
@@ -179,6 +180,7 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         chat.ViewHeight = viewHeight;
         chat.UiScale = uiScale;
         chat.SidebarWidth = sidebarWidth;
+        chat.SafeArea = safeArea;
         _context.MenuTime += (float)gameTime.ElapsedGameTime.TotalSeconds;
         _context.Typing = chat.Open;
         var input = _context.CaptureInput(screenSpace: true);

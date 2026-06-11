@@ -301,7 +301,8 @@ public class Game1 : Game {
                     vp.Width,
                     vp.Height,
                     _match.UiScale,
-                    _match.Hud.SidebarWidth);
+                    _match.Hud.SidebarWidth,
+                    _match.ChatSafeArea());
                 if (_chat.HoldClosed && DeviceInput.Keyboard().IsKeyUp(Keys.Enter)) {
                     _chat.ReleaseHoldClosed();
                 }

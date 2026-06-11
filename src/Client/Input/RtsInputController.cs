@@ -58,10 +58,10 @@ public sealed class RtsInputController {
     public int HoveredId { get; private set; } = -1;
     public bool PlacingBuilding => PlaceDefId is not null;
 
-    public event Action<string>? UnitSelectedBark;
-    public event Action<string>? MoveBark;
-    public event Action<string>? AttackBark;
-    public event Action<string>? CheerBark;
+    public event Action<IReadOnlyList<string>>? UnitSelectedBark;
+    public event Action<IReadOnlyList<string>>? MoveBark;
+    public event Action<IReadOnlyList<string>>? AttackBark;
+    public event Action<IReadOnlyList<string>>? CheerBark;
     public event Action<Ra2Tab>? TabRequested;
     public event Action? HomeCamera;
     public event Action<int>? HudWheel;
@@ -273,7 +273,7 @@ public sealed class RtsInputController {
         if (_waypointHeld && !waypointNow) {
             if (_waypoints.Count > 0 && Selected.Count > 0) {
                 IssueOrder(data, snapshot, bus, localPlayer, _waypoints[^1], -1, OrderMode.Auto);
-                BarkIfUnit(snapshot, MoveBark);
+                BarkSelection(snapshot, MoveBark);
             }
 
             _waypoints.Clear();
@@ -300,22 +300,29 @@ public sealed class RtsInputController {
         _lmbConsumed = false;
     }
 
-    private void BarkIfUnit(SimSnapshot snapshot, Action<string>? bark) {
-        if (LeadSelectedUnitDef(snapshot) is { } def) {
-            bark?.Invoke(def);
+    private void BarkSelection(SimSnapshot snapshot, Action<IReadOnlyList<string>>? bark) {
+        if (bark is null) {
+            return;
+        }
+
+        var defs = SelectedDefs(snapshot);
+        if (defs.Count > 0) {
+            bark(defs);
         }
     }
 
-    private string? LeadSelectedUnitDef(SimSnapshot snapshot) {
+    private List<string> SelectedDefs(SimSnapshot snapshot) {
+        var defs = new List<string>(Selected.Count);
         foreach (var id in Selected) {
             foreach (var unit in snapshot.Units) {
                 if (unit.Id.Value == id) {
-                    return unit.DefId;
+                    defs.Add(unit.DefId);
+                    break;
                 }
             }
         }
 
-        return null;
+        return defs;
     }
 
     public Rectangle? CurrentBox(int mx, int my) {
@@ -352,7 +359,7 @@ public sealed class RtsInputController {
             case InputAction.AttackMove:
                 if (worldClick && Selected.Count > 0) {
                     IssueOrder(data, snapshot, bus, localPlayer, dest, hoverEnemy, OrderMode.AttackMove);
-                    BarkIfUnit(snapshot, AttackBark);
+                    BarkSelection(snapshot, AttackBark);
                     _lmbConsumed = true;
                     if (overMinimap) {
                         camera.LookAtTile(dest.TileX, dest.TileY);
@@ -364,7 +371,7 @@ public sealed class RtsInputController {
             case InputAction.ForceAttack:
                 if (worldClick && Selected.Count > 0) {
                     IssueOrder(data, snapshot, bus, localPlayer, dest, hoverEnemy >= 0 ? hoverEnemy : hoverOwn, OrderMode.ForceAttack);
-                    BarkIfUnit(snapshot, AttackBark);
+                    BarkSelection(snapshot, AttackBark);
                     _lmbConsumed = true;
                     if (overMinimap) {
                         camera.LookAtTile(dest.TileX, dest.TileY);
@@ -376,7 +383,7 @@ public sealed class RtsInputController {
             case InputAction.Crush:
                 if (worldClick && Selected.Count > 0) {
                     IssueOrder(data, snapshot, bus, localPlayer, dest, -1, OrderMode.Crush);
-                    BarkIfUnit(snapshot, MoveBark);
+                    BarkSelection(snapshot, MoveBark);
                     _lmbConsumed = true;
                 }
 
@@ -445,7 +452,7 @@ public sealed class RtsInputController {
                     }
 
                     if (Selected.Count > 0) {
-                        BarkIfUnit(snapshot, UnitSelectedBark);
+                        BarkSelection(snapshot, UnitSelectedBark);
                     }
                 }
 
@@ -486,7 +493,7 @@ public sealed class RtsInputController {
                 TabRequested?.Invoke(Ra2Tab.Vehicles);
                 break;
             case InputAction.Cheer:
-                BarkIfUnit(snapshot, CheerBark);
+                BarkSelection(snapshot, CheerBark);
                 break;
             case InputAction.Ally:
                 if (hoverEnemy >= 0) {
@@ -635,7 +642,7 @@ public sealed class RtsInputController {
             var rect = Normalize(start, new Point(mouse.X, mouse.Y));
             CollectBox(data, snapshot, camera, rect, worldVw, vh, friendly);
             if (Selected.Count > 0) {
-                BarkIfUnit(snapshot, UnitSelectedBark);
+                BarkSelection(snapshot, UnitSelectedBark);
             }
 
             _boxStart = null;
@@ -649,16 +656,16 @@ public sealed class RtsInputController {
         if (hoverOwn >= 0) {
             Selected.Clear();
             Selected.Add(hoverOwn);
-            BarkIfUnit(snapshot, UnitSelectedBark);
+            BarkSelection(snapshot, UnitSelectedBark);
             return;
         }
 
         if (SelectedHasUnit(snapshot)) {
             var attacked = IssueOrder(data, snapshot, bus, localPlayer, dest, hoverEnemy, OrderMode.Auto);
             if (attacked) {
-                BarkIfUnit(snapshot, AttackBark);
+                BarkSelection(snapshot, AttackBark);
             } else {
-                BarkIfUnit(snapshot, MoveBark);
+                BarkSelection(snapshot, MoveBark);
             }
         }
     }
@@ -777,7 +784,7 @@ public sealed class RtsInputController {
             Selected.Add(unit.Id.Value);
         }
 
-        BarkIfUnit(snapshot, UnitSelectedBark);
+        BarkSelection(snapshot, UnitSelectedBark);
     }
 
     private void SelectType(SimSnapshot snapshot, IsometricCamera camera, int localPlayer, int vw, int vh, bool mapWide) {
@@ -800,7 +807,7 @@ public sealed class RtsInputController {
             Selected.Add(unit.Id.Value);
         }
 
-        BarkIfUnit(snapshot, UnitSelectedBark);
+        BarkSelection(snapshot, UnitSelectedBark);
     }
 
     private void SelectAll(SimSnapshot snapshot, IsometricCamera camera, int localPlayer, int vw, int vh, bool mapWide) {
@@ -817,7 +824,7 @@ public sealed class RtsInputController {
             Selected.Add(unit.Id.Value);
         }
 
-        BarkIfUnit(snapshot, UnitSelectedBark);
+        BarkSelection(snapshot, UnitSelectedBark);
     }
 
     private void Cycle(SimSnapshot snapshot, int localPlayer, int step) {
@@ -830,7 +837,7 @@ public sealed class RtsInputController {
         var next = mine[(current + step + mine.Count) % mine.Count];
         Selected.Clear();
         Selected.Add(next);
-        BarkIfUnit(snapshot, UnitSelectedBark);
+        BarkSelection(snapshot, UnitSelectedBark);
     }
 
     private void Scatter(DefinitionRegistry data, SimSnapshot snapshot, CommandBus bus, int localPlayer, FixedVector2 dest) {

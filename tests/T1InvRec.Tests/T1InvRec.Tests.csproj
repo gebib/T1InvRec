@@ -13,5 +13,6 @@
         <ProjectReference Include="..\..\src\Backend\Backend.csproj"/>
         <ProjectReference Include="..\..\src\UI\UI.csproj"/>
         <ProjectReference Include="..\..\src\Render\Render.csproj"/>
+        <ProjectReference Include="..\..\src\Audio\Audio.csproj"/>
     </ItemGroup>
 </Project>

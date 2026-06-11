@@ -60,6 +60,12 @@ public sealed class InGameChatTests {
         Assert.Equal(["a", "", "b"], InGameChatController.SeparatePosts([["a"], ["b"]]));
         Assert.Equal(["wrap", "more", "", "next"], InGameChatController.SeparatePosts([["wrap", "more"], ["next"]]));
         Assert.Equal(["only"], InGameChatController.SeparatePosts([["only"]]));
+        Assert.Equal(
+            ["18:01 Name: longest wrap", "still going"],
+            InGameChatController.KeepNewestHeads([["old"], ["18:01 Name: longest wrap", "still going", "tail"]], 2));
+        Assert.Equal(
+            ["older name", "new"],
+            InGameChatController.KeepNewestHeads([["older name", "older body"], ["new"]], 2));
     }
 
     [Fact]

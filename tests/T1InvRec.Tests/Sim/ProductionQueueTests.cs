@@ -32,6 +32,7 @@ public sealed class ProductionQueueTests {
         Assert.True(plant.Jobs(0)[2].Remaining == plant.Jobs(0)[2].Total);
         WaitUntil(sim, () => sim.ReadyToPlace[0] is not null);
         Assert.Equal("naaf_power_plant", sim.ReadyToPlace[0]);
+        Assert.Contains(sim.LastWorldEvents, e => e.Kind == "construction_complete");
         Assert.Equal(3, plant.Jobs(0).Count);
         Assert.True(plant.Jobs(0)[1].Remaining == plant.Jobs(0)[1].Total);
     }
@@ -111,6 +112,8 @@ public sealed class ProductionQueueTests {
         var beforeUnits = sim.Units.Alive.Count(u => u.PlayerId == 0 && u.DefId == "naaf_ranger_squad");
         Produce(sim, "naaf_ranger_squad");
         Produce(sim, "naaf_ranger_squad");
+        WaitUntil(sim, () => sim.Units.Alive.Count(u => u.PlayerId == 0 && u.DefId == "naaf_ranger_squad") >= beforeUnits + 1);
+        Assert.Contains(sim.LastWorldEvents, e => e.Kind == "unit_ready");
         WaitUntil(sim, () => sim.Units.Alive.Count(u => u.PlayerId == 0 && u.DefId == "naaf_ranger_squad") >= beforeUnits + 2);
         Assert.Equal(0, sim.Production.CountOf(0, "naaf_ranger_squad"));
     }
