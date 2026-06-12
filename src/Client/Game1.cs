@@ -734,6 +734,7 @@ public class Game1 : Game {
         } else {
             _shellCursor.Kind = RtsCursorKind.Default;
             _shellCursor.PlaceSpriteKey = null;
+            _shellCursor.Scale = _match.UiScale;
             _shellCursor.Draw(_spriteBatch, _cursorTextures);
         }
 

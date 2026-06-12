@@ -41,6 +41,25 @@ public static class UiDraw {
         Code
     }
 
+    /// <summary>How many line boxes fit in a pixel viewport. 0 when nothing can be shown.</summary>
+    public static int VisibleRows(int heightPx, float lineHeight) {
+        if (heightPx <= 0 || lineHeight < 1f) {
+            return 0;
+        }
+
+        return (int)MathF.Floor(heightPx / lineHeight);
+    }
+
+    /// <summary>True when a vertical bar should exist. Same rule as a desktop list view.</summary>
+    public static bool Overflows(int count, int visible) {
+        return visible > 0 && count > visible;
+    }
+
+    /// <summary>Right-edge gutter reserved only while <see cref="Overflows"/>.</summary>
+    public static int CodeScrollGutter(bool overflow) {
+        return overflow ? ScrollWidth + CodeScrollInset : 0;
+    }
+
     /// <summary>
     ///     Overflow bar. Drawn only when <paramref name="count"/> exceeds the viewport.
     /// </summary>

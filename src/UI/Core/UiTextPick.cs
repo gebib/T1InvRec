@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Data.Input;
+using T1InvRec.UI.Widgets;
 
 namespace T1InvRec.UI.Core;
 
@@ -9,9 +10,8 @@ namespace T1InvRec.UI.Core;
 /// </summary>
 public sealed class UiTextPick {
     private readonly TextEditPoller _poller = new();
+    private readonly UiScrollBar _bar = new();
     private bool _dragging;
-    private bool _barDragging;
-    private int _barGrabY;
     private int _clickCount;
     private float _lastClickTime = -1f;
     private Point _lastClickPos;
@@ -38,16 +38,22 @@ public sealed class UiTextPick {
 
     public bool HasSelection => Doc.HasSelection;
 
-    public bool BarDragging => _barDragging;
+    public bool BarDragging => _bar.Dragging;
 
-    public UiDraw.ScrollChrome ScrollChrome { get; set; } = UiDraw.ScrollChrome.Menu;
+    public UiDraw.ScrollChrome ScrollChrome {
+        get => _bar.Chrome;
+        set => _bar.Chrome = value;
+    }
 
     public Rectangle? ScrollTrackBounds { get; set; }
 
     /// <summary>Extra hit area for the wheel (chat plate, including the composer).</summary>
     public Rectangle WheelBounds { get; set; }
 
-    public int WheelStep { get; set; } = 1;
+    public int WheelStep {
+        get => _bar.WheelStep;
+        set => _bar.WheelStep = value;
+    }
 
     public bool ShowScrollBar { get; set; } = true;
 
@@ -85,29 +91,21 @@ public sealed class UiTextPick {
     public void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previous) {
         var measure = MeasureOverride ?? (text => UiDraw.Measure(context, text, Scale).X);
         if (Bounds.Width > 0) {
-            _scrollBarTrack = ScrollTrackBounds ?? UiDraw.ScrollTrack(Bounds);
-            var overBar = _scrollBarTrack.Contains(input.DesignPosition);
-            ViewStart = UiDraw.ScrollByPointer(
-                _scrollBarTrack,
-                ViewStart,
-                MaxVisible,
-                Doc.Lines.Count,
-                input.DesignPosition,
-                input.PointerLive || overBar || _barDragging,
-                input.PrimaryDown,
-                input.PrimaryPressed(previous),
-                ref _barDragging,
-                ref _barGrabY);
+            _bar.ApplyWheel = false;
+            _bar.Track = ScrollTrackBounds ?? UiDraw.ScrollTrack(Bounds);
+            _scrollBarTrack = _bar.Track;
+            ViewStart = _bar.Update(ViewStart, MaxVisible, Doc.Lines.Count, input, previous);
+
             var overLog = Bounds.Contains(input.DesignPosition)
-                || _scrollBarTrack.Contains(input.DesignPosition)
+                || _bar.Track.Contains(input.DesignPosition)
                 || (WheelBounds.Width > 0 && WheelBounds.Contains(input.DesignPosition));
-            if (_barDragging || overLog) {
+            if (_bar.Dragging || overLog) {
                 var wheel = UiNav.WheelSteps(input) * Math.Max(1, WheelStep);
-                if (wheel != 0 && Doc.Lines.Count > MaxVisible) {
+                if (wheel != 0 && UiDraw.Overflows(Doc.Lines.Count, MaxVisible)) {
                     ViewStart = Math.Clamp(ViewStart + wheel, 0, Math.Max(0, Doc.Lines.Count - MaxVisible));
                 }
 
-                if (_barDragging) {
+                if (_bar.Dragging) {
                     return;
                 }
             }
@@ -245,12 +243,8 @@ public sealed class UiTextPick {
         DrawSelectedInk(context);
 
         if (ShowScrollBar && Bounds.Width > 0 && Bounds.Height > 0) {
-            _scrollBarTrack = ScrollTrackBounds ?? UiDraw.ScrollTrack(Bounds);
-            if (ScrollChrome == UiDraw.ScrollChrome.Code) {
-                UiDraw.CodeScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
-            } else {
-                UiDraw.VScroll(context, _scrollBarTrack, ViewStart, MaxVisible, Doc.Lines.Count, _barDragging);
-            }
+            _bar.Track = ScrollTrackBounds ?? UiDraw.ScrollTrack(Bounds);
+            _bar.Draw(context, ViewStart, MaxVisible, Doc.Lines.Count);
         }
     }
 

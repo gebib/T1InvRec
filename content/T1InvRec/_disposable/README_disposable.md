@@ -4,7 +4,10 @@ Ground diamonds are cropped from Kenney Dungeon Pack 2.3 (CC0, kenney.nl) dirt/s
 
 Trees are scaled from the local `Pt1Assets` isometric tree set (plus a few palms/broadleafs from the isometric tiles pack). Black mattes keyed out.
 
-RTS cursors and HUD tab emblems are original prototype placeholders (cyan/gunmetal military HUD), not Kenney art.
+RTS cursors are sliced from the Pt1 cursor atlas (metallic HUD set). Glyphs map to
+select / move / attack / harvest / place / repair / sell / pan / deploy / invalid.
+
+HUD tab emblems are original prototype placeholders (cyan/gunmetal military HUD), not Kenney art.
 
 Weapon SFX: dry short pistol/chaingun cracks for infantry (Michel Baradari, CC BY 3.0). Tank/naval cannons use a pitched-down shotgun/black-powder boom, not the rifle crack. Kenney Digital Audio lasers/zaps (CC0) for beam/missile families.
 

@@ -190,8 +190,14 @@ public sealed class InGameChatController {
             _unread.Remove(Channel);
         }
 
-        Layout(context);
+        Layout(context, gutter: 0);
         RebuildDisplay(context);
+        if (Open && UiDraw.Overflows(_display.Count, _log.MaxVisible)) {
+            Layout(context, UiDraw.CodeScrollGutter(overflow: true));
+            RebuildDisplay(context);
+        }
+
+        BindLogScroll();
         _field.Placeholder = UiLocalizationBridge.Get("ui.chat.placeholder");
         _field.Visible = Open;
         _field.Focused = Open;
@@ -333,7 +339,7 @@ public sealed class InGameChatController {
         Close();
     }
 
-    private void Layout(UiContext context) {
+    private void Layout(UiContext context, int gutter) {
         var scale = ChatHudPlace.TypeScale(UiScale);
         var line = UiTypeface.LineBox(scale);
         var pad = ChatHudPlace.Pad(UiScale);
@@ -358,18 +364,16 @@ public sealed class InGameChatController {
             : new Rectangle(x, bottom, width, 0);
         _field.Bounds = field;
         var hostH = pane.Height;
-        var logLines = ChatHudPlace.LogLineCount(hostH, UiScale, Open);
         var logH = ChatHudPlace.LogHeight(hostH, UiScale, Open);
         var logY = Open ? field.Y - gap - logH : bottom - logH;
         var minY = pane.Y + pad;
         if (logY < minY) {
             logH = Math.Max(1, (Open ? field.Y - gap : bottom) - minY);
             logY = minY;
-            logLines = Math.Max(1, (int)(logH / Math.Max(1f, line)));
         }
 
-        var gutter = Open ? UiDraw.ScrollWidth + UiDraw.CodeScrollInset : 0;
-        var log = new Rectangle(x, logY, Math.Max(1, width - gutter), logH);
+        var logLines = Math.Max(1, UiDraw.VisibleRows(logH, line));
+        var log = new Rectangle(x, logY, Math.Max(1, width - Math.Max(0, gutter)), logH);
         _log.Bounds = log;
         _log.Origin = new Vector2(log.X + inset, log.Y);
         _log.Scale = scale;
@@ -408,11 +412,18 @@ public sealed class InGameChatController {
 
         _log.ScrollChrome = UiDraw.ScrollChrome.Code;
         _log.WheelStep = UiDraw.CodeScrollWheelLines;
-        _log.ShowScrollBar = Open;
-        _log.ScrollTrackBounds = Open
-            ? UiDraw.CodeScrollTrack(HitBounds, log.Y, log.Bottom)
-            : null;
         _log.WheelBounds = Open ? HitBounds : Rectangle.Empty;
+    }
+
+    private void BindLogScroll() {
+        var overflow = Open && UiDraw.Overflows(_log.Doc.Lines.Count, _log.MaxVisible);
+        _log.ShowScrollBar = overflow;
+        _log.ScrollTrackBounds = overflow
+            ? UiDraw.CodeScrollTrack(HitBounds, _log.Bounds.Y, _log.Bounds.Bottom)
+            : null;
+        if (!overflow) {
+            _log.ViewStart = 0;
+        }
     }
 
     private void RebuildDisplay(UiContext context) {

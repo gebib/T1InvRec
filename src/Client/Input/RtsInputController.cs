@@ -176,21 +176,36 @@ public sealed class RtsInputController {
         var selectedCombat = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && !data.Unit(u.DefId).CanHarvest));
         var selectedHarvester = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && data.Unit(u.DefId).CanHarvest));
         var selectedMobile = selectedCombat || selectedHarvester;
+        var selectedDeploy = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && data.Unit(u.DefId).CanDeploy));
+        bool Own(int id) => id == localPlayer;
+        bool Ally(int id) => id != localPlayer && sim.Allied(localPlayer, id);
+        var hoverSelf = overMinimap
+            ? EntityAtTile(snapshot, tx, ty, own: true, Own)
+            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: true, Own);
+        var hoverAlly = overMinimap
+            ? EntityAtTile(snapshot, tx, ty, own: true, Ally)
+            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: true, Ally);
+        var overWorld = !overHud || overMinimap;
+        var ownBuilding = NearestOwnBuilding(snapshot, dest, localPlayer) >= 0;
 
         if (PlaceDefId is not null) {
             var place = data.Building(PlaceDefId);
             Cursor = sim.CanPlaceBuilding(localPlayer, tx, ty, place.WidthTiles, place.HeightTiles) ? RtsCursorKind.Place : RtsCursorKind.No;
         } else if (RepairMode) {
-            Cursor = RtsCursorKind.Repair;
+            Cursor = overHud || ownBuilding ? RtsCursorKind.Repair : RtsCursorKind.No;
         } else if (SellMode) {
-            Cursor = RtsCursorKind.Sell;
-        } else if ((!overHud || overMinimap) && hoverEnemy >= 0 && selectedCombat) {
+            Cursor = overHud || ownBuilding ? RtsCursorKind.Sell : RtsCursorKind.No;
+        } else if (overWorld && hoverEnemy >= 0 && selectedCombat) {
             Cursor = RtsCursorKind.Attack;
-        } else if ((!overHud || overMinimap) && hoverOre && selectedHarvester) {
+        } else if (overWorld && hoverOre && selectedHarvester) {
             Cursor = RtsCursorKind.Harvest;
-        } else if ((!overHud || overMinimap) && selectedMobile && hoverOwn < 0) {
+        } else if (overWorld && selectedDeploy && hoverEnemy < 0 && hoverSelf < 0 && hoverAlly < 0) {
+            Cursor = RtsCursorKind.Deploy;
+        } else if (overWorld && selectedMobile && hoverOwn < 0) {
             Cursor = RtsCursorKind.Move;
-        } else if (!overHud && hoverOwn >= 0) {
+        } else if (!overHud && hoverAlly >= 0) {
+            Cursor = RtsCursorKind.Friendly;
+        } else if (!overHud && hoverSelf >= 0) {
             Cursor = RtsCursorKind.Select;
         } else {
             Cursor = RtsCursorKind.Default;
@@ -268,6 +283,9 @@ public sealed class RtsInputController {
             Cursor = RtsCursorKind.Pan;
         } else {
             _panOrigin = null;
+            if (_boxDrag && PlaceDefId is null && !RepairMode && !SellMode) {
+                Cursor = RtsCursorKind.Box;
+            }
         }
 
         if (_waypointHeld && !waypointNow) {

@@ -332,6 +332,7 @@ public sealed partial class MatchPlay : IDisposable {
     public void DrawCursor(SpriteBatch batch) {
         _cursor.Kind = _input.Cursor;
         _cursor.PlaceSpriteKey = PlaceSpriteKey;
+        _cursor.Scale = UiScale;
         _cursor.Draw(batch, _textures);
     }
 

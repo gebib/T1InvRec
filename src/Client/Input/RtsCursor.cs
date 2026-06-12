@@ -7,7 +7,8 @@ namespace T1InvRec.Client.Input;
 /*
  * File: src/Client/Input/RtsCursor.cs
  *
- * RA2-style custom cursor: select / move / attack / harvest / place / repair / sell / pan.
+ * Custom mouse from the Pt1 cursor atlas. Pointers hot-spot on the tip;
+ * command glyphs hot-spot in the centre.
  */
 
 public enum RtsCursorKind {
@@ -20,31 +21,40 @@ public enum RtsCursorKind {
     Place,
     Repair,
     Sell,
-    Pan
+    Pan,
+    Deploy,
+    Friendly,
+    Box,
+    Guard
 }
 
 /// <summary>Draws the hardware-hidden cursor from atlas keys.</summary>
 public sealed class RtsCursor {
     public static readonly string[] TextureStems = [
-        "default", "select", "move", "attack", "harvest", "no", "place", "repair", "sell", "pan"
+        "default", "select", "move", "attack", "harvest", "no", "place", "repair", "sell",
+        "pan", "deploy", "friendly", "box", "guard"
     ];
 
     public RtsCursorKind Kind { get; set; } = RtsCursorKind.Default;
 
     public string? PlaceSpriteKey { get; set; }
 
+    /// <summary>HUD uiScale. Pointers stay readable without covering the map.</summary>
+    public float Scale { get; set; } = 1f;
+
+    public static bool IsPointer(RtsCursorKind kind) {
+        return kind is RtsCursorKind.Default or RtsCursorKind.Select;
+    }
+
     public static Point Hotspot(RtsCursorKind kind, int width, int height) {
         var w = Math.Max(1, width);
         var h = Math.Max(1, height);
-        return kind switch {
-            RtsCursorKind.Default or RtsCursorKind.Select => new Point(Math.Max(1, w / 16), Math.Max(1, h / 16)),
-            RtsCursorKind.Move => new Point(w / 2, (int)(h * 0.70f)),
-            _ => new Point(w / 2, h / 2)
-        };
+        return IsPointer(kind)
+            ? new Point(2, 2)
+            : new Point(w / 2, h / 2);
     }
 
     public void Draw(SpriteBatch batch, IReadOnlyDictionary<string, Texture2D> textures) {
-        var mouse = DeviceInput.Mouse();
         var key = "cursor_" + Kind.ToString().ToLowerInvariant();
         if (!textures.TryGetValue(key, out var tex)) {
             textures.TryGetValue("cursor_default", out tex);
@@ -54,7 +64,20 @@ public sealed class RtsCursor {
             return;
         }
 
+        var mouse = DeviceInput.Mouse();
+        var x = mouse.X;
+        var y = mouse.Y;
         var hot = Hotspot(Kind, tex.Width, tex.Height);
-        batch.Draw(tex, new Vector2(mouse.X - hot.X, mouse.Y - hot.Y), Color.White);
+        var scale = Math.Clamp(Scale, 0.9f, 1.4f);
+        batch.Draw(
+            tex,
+            new Vector2(x, y),
+            null,
+            Color.White,
+            0f,
+            new Vector2(hot.X, hot.Y),
+            scale,
+            SpriteEffects.None,
+            0f);
     }
 }
