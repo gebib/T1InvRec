@@ -49,11 +49,13 @@ public sealed class WorldRenderer {
         bool tileGrid = false,
         int hoveredId = -1,
         bool showMapBounds = false,
-        bool collisionBoxes = false) {
+        bool collisionBoxes = false,
+        Action<SpriteBatch>? afterGround = null) {
         device.Clear(Color.Lerp(new Color(10, 14, 22), DayNight.Ambient, 0.15f));
         DrawBatch.Begin(spriteBatch);
         _terrain.Draw(spriteBatch, map, snapshot, camera, textures, pixel, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         _fog.Draw(spriteBatch, pixel, map, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
+        afterGround?.Invoke(spriteBatch);
         _terrain.DrawProps(spriteBatch, map, snapshot, camera, textures, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         spriteBatch.End();
         _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId, TeamColor);

@@ -21,7 +21,10 @@ namespace T1InvRec.Client.Input;
  * File: src/Client/Input/RtsInputController.cs
  *
  * In-match orders from the GDD §9 action map (DefaultInputLayout / InputMap).
- * LMB select / box / command. RMB hold-drag pans. Arrows pan. QWER tabs.
+ * LMB select / box / command. With two or more units selected, LMB-drag paints a
+ * formation line as drawn (no smoothing). Extra strokes peel only the farthest
+ * units still walking; anyone who has seated stays put. Ghosts fade after that
+ * line is seated.
  */
 
 /// <summary>In-match RTS input driven by the GDD action map.</summary>
@@ -29,6 +32,21 @@ public sealed class RtsInputController {
     private Point? _boxStart;
     private bool _boxDrag;
     private bool _lmbConsumed;
+    private bool _formDrawing;
+    private bool _formStroke;
+    private Point? _formOrigin;
+    private readonly List<FormationLine.Point> _formWorld = [];
+    private readonly List<FormStroke> _formGhosts = [];
+    private readonly List<FormationLine.Ghost> _formPaint = [];
+    private readonly List<FormationLine.Stamp> _formLiveDots = [];
+    private readonly HashSet<long> _formCells = [];
+    private readonly List<int> _formSquad = [];
+    private readonly Dictionary<int, FormStroke?> _formHome = [];
+    private readonly Dictionary<int, FormationLine.Slot> _formGoal = [];
+    private readonly HashSet<int> _formLocked = [];
+    private int _formTipX;
+    private int _formTipY;
+    private int _formPlacedLen = -1;
     private Point? _panOrigin;
     private int? _followId;
     private bool _waypointHeld;
@@ -57,6 +75,7 @@ public sealed class RtsInputController {
     public (int X, int Y) HoverTile { get; private set; }
     public int HoveredId { get; private set; } = -1;
     public bool PlacingBuilding => PlaceDefId is not null;
+    public IReadOnlyList<FormationLine.Ghost> FormationGhosts => _formPaint;
 
     public event Action<IReadOnlyList<string>>? UnitSelectedBark;
     public event Action<IReadOnlyList<string>>? MoveBark;
@@ -283,9 +302,13 @@ public sealed class RtsInputController {
             Cursor = RtsCursorKind.Pan;
         } else {
             _panOrigin = null;
-            if (_boxDrag && PlaceDefId is null && !RepairMode && !SellMode) {
+            if (_boxDrag && PlaceDefId is null && !RepairMode && !SellMode && !_formStroke) {
                 Cursor = RtsCursorKind.Box;
             }
+        }
+
+        if (_formStroke) {
+            Cursor = RtsCursorKind.Move;
         }
 
         if (_waypointHeld && !waypointNow) {
@@ -299,6 +322,28 @@ public sealed class RtsInputController {
 
         _waypointHeld = waypointNow;
 
+        if (_formDrawing && mouse.LeftButton == ButtonState.Pressed) {
+            var started = false;
+            if (_formOrigin is { } origin
+                && !_formStroke
+                && (Math.Abs(mouse.X - origin.X) >= 8 || Math.Abs(mouse.Y - origin.Y) >= 8)) {
+                _formStroke = true;
+                started = true;
+                _formPlacedLen = -1;
+            }
+
+            var added = SampleForm(camera, mouse, worldVw, viewportHeight);
+            if (_formStroke && (added || started)) {
+                NoteSquad(snapshot);
+            }
+
+            if (_formStroke) {
+                RefreshFormationPaint();
+            }
+        }
+
+        TickFormationGhost(snapshot, dt);
+
         if (_followId is { } follow && snapshot.Units.Any(u => u.Id.Value == follow)) {
             var unit = snapshot.Units.First(u => u.Id.Value == follow);
             camera.LookAtTile(WorldCoords.FixedToTile(unit.X), WorldCoords.FixedToTile(unit.Y));
@@ -311,6 +356,12 @@ public sealed class RtsInputController {
         _boxStart = null;
         _boxDrag = false;
         _panOrigin = null;
+        _formDrawing = false;
+        _formStroke = false;
+        _formOrigin = null;
+        _formWorld.Clear();
+        _formPlacedLen = -1;
+        RefreshFormationPaint();
         _rmbWasDown = false;
         _rmbOrigin = null;
         _rmbDragged = false;
@@ -341,6 +392,383 @@ public sealed class RtsInputController {
         }
 
         return defs;
+    }
+
+    private int SelectedUnitCount(SimSnapshot snapshot) {
+        var n = 0;
+        foreach (var unit in snapshot.Units) {
+            if (Selected.Contains(unit.Id.Value)) {
+                n++;
+            }
+        }
+
+        return n;
+    }
+
+    private bool SampleForm(IsometricCamera camera, MouseState mouse, int worldVw, int vh) {
+        var world = camera.ScreenToWorld(mouse.X, mouse.Y, worldVw, vh);
+        _formTipX = world.WorldX;
+        _formTipY = world.WorldY;
+        return FormationLine.TryAppend(_formWorld, _formTipX, _formTipY);
+    }
+
+    private void CancelFormStroke() {
+        _formDrawing = false;
+        _formStroke = false;
+        _formOrigin = null;
+        _formWorld.Clear();
+        _formPlacedLen = -1;
+        RefreshFormationPaint();
+    }
+
+    private void CommitFormation(
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        CommandBus bus,
+        int localPlayer,
+        List<FormationLine.Point> poly) {
+        NoteSquad(snapshot);
+        var members = SquadMembers(data, snapshot);
+        if (members.Count < 1) {
+            return;
+        }
+
+        LockArrived(snapshot);
+        var hadLines = _formGhosts.Count > 0;
+        var stroke = new FormStroke { Poly = poly };
+        FormationLine.FillStamps(poly, stroke.Dots, _formCells);
+        _formGhosts.Add(stroke);
+        FormationLine.CapOldest(_formGhosts, FormationLine.MaxStrokes);
+
+        var moving = new List<FormationLine.Member>();
+        if (!hadLines) {
+            foreach (var member in members) {
+                if (!_formLocked.Contains(member.Id)) {
+                    moving.Add(member);
+                }
+            }
+        } else {
+            var need = Math.Max(1, members.Count / _formGhosts.Count);
+            PeelOnto(stroke, members, snapshot, need);
+            foreach (var member in members) {
+                if (_formLocked.Contains(member.Id)) {
+                    continue;
+                }
+
+                if (_formHome.TryGetValue(member.Id, out var home) && ReferenceEquals(home, stroke)) {
+                    moving.Add(member);
+                }
+            }
+        }
+
+        if (moving.Count > 0) {
+            PlaceOnLine(stroke, poly, moving, snapshot, bus, localPlayer);
+        } else {
+            RebuildStrokeSlots(stroke);
+        }
+
+        BarkSelection(snapshot, MoveBark);
+    }
+
+    private void NoteSquad(SimSnapshot snapshot) {
+        foreach (var unit in snapshot.Units) {
+            if (Selected.Contains(unit.Id.Value) && !_formSquad.Contains(unit.Id.Value)) {
+                _formSquad.Add(unit.Id.Value);
+            }
+        }
+    }
+
+    private List<FormationLine.Member> SquadMembers(DefinitionRegistry data, SimSnapshot snapshot) {
+        var members = new List<FormationLine.Member>(_formSquad.Count);
+        foreach (var id in _formSquad) {
+            foreach (var unit in snapshot.Units) {
+                if (unit.Id.Value != id) {
+                    continue;
+                }
+
+                var def = data.Unit(unit.DefId);
+                members.Add(new FormationLine.Member(id, FormationLine.Firepower(def, data.Weapon(def.WeaponId))));
+                break;
+            }
+        }
+
+        return members;
+    }
+
+    private void RedistributeFormations(
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        CommandBus bus,
+        int localPlayer,
+        bool includeLive,
+        bool peel) {
+        LockArrived(snapshot);
+        var members = SquadMembers(data, snapshot);
+        if (members.Count == 0) {
+            RefreshFormationPaint();
+            return;
+        }
+
+        var live = includeLive && _formWorld.Count > 0
+            ? FormationLine.Paint(_formWorld, _formTipX, _formTipY)
+            : null;
+        if (live is not { Count: >= 2 }) {
+            RefreshFormationPaint();
+            return;
+        }
+
+        var len = FormationLine.ArcLength(live);
+        var grew = _formPlacedLen < 0 || len - _formPlacedLen >= FormationLine.Spacing / 2;
+        if (_formGhosts.Count == 0) {
+            var moving = new List<FormationLine.Member>();
+            foreach (var member in members) {
+                if (!_formLocked.Contains(member.Id)) {
+                    moving.Add(member);
+                }
+            }
+
+            if (moving.Count > 0 && (peel || grew)) {
+                PlaceOnLine(null, live, moving, snapshot, bus, localPlayer);
+                _formPlacedLen = len;
+            }
+
+            RefreshFormationPaint();
+            return;
+        }
+
+        if (peel) {
+            var need = Math.Max(1, members.Count / (_formGhosts.Count + 1));
+            PeelOnto(null, members, snapshot, need);
+        }
+
+        if (peel || grew) {
+            var moving = new List<FormationLine.Member>();
+            foreach (var member in members) {
+                if (_formLocked.Contains(member.Id)) {
+                    continue;
+                }
+
+                if (_formHome.TryGetValue(member.Id, out var home) && home is null) {
+                    moving.Add(member);
+                }
+            }
+
+            if (moving.Count > 0) {
+                PlaceOnLine(null, live, moving, snapshot, bus, localPlayer);
+                _formPlacedLen = len;
+            }
+        }
+
+        RefreshFormationPaint();
+    }
+
+    private void ReleaseFormationSession() {
+        foreach (var stroke in _formGhosts) {
+            stroke.Seated = true;
+        }
+
+        _formSquad.Clear();
+        _formHome.Clear();
+        _formGoal.Clear();
+        _formLocked.Clear();
+    }
+
+    private void TickFormationGhost(SimSnapshot snapshot, float dt) {
+        LockArrived(snapshot);
+        var step = Math.Clamp(dt, 0f, 0.1f);
+        for (var i = _formGhosts.Count - 1; i >= 0; i--) {
+            var stroke = _formGhosts[i];
+            RebuildStrokeSlots(stroke);
+            if (!stroke.Seated) {
+                if (StrokeSeated(stroke, snapshot)) {
+                    stroke.Seated = true;
+                    stroke.Age = 0;
+                }
+
+                continue;
+            }
+
+            stroke.Age += step;
+            if (stroke.Age >= FormationLine.GhostSeconds) {
+                _formGhosts.RemoveAt(i);
+            }
+        }
+
+        if (_formGhosts.Count == 0 && !_formDrawing) {
+            _formSquad.Clear();
+            _formHome.Clear();
+            _formGoal.Clear();
+            _formLocked.Clear();
+        }
+
+        RefreshFormationPaint();
+    }
+
+    private void PeelOnto(FormStroke? target, List<FormationLine.Member> members, SimSnapshot snapshot, int need) {
+        var already = 0;
+        var free = new List<FormationLine.Transit>();
+        foreach (var member in members) {
+            if (_formHome.TryGetValue(member.Id, out var home) && ReferenceEquals(home, target)) {
+                already++;
+                continue;
+            }
+
+            if (_formLocked.Contains(member.Id)) {
+                continue;
+            }
+
+            var (x, y) = UnitPos(snapshot, member.Id);
+            var poly = home?.Poly ?? [];
+            var dist = poly.Count >= 2 ? FormationLine.DistToPoly(x, y, poly) : int.MaxValue;
+            free.Add(new FormationLine.Transit(member.Id, dist));
+        }
+
+        foreach (var id in FormationLine.PeelFarthest(free, Math.Max(0, need - already))) {
+            _formHome[id] = target;
+        }
+    }
+
+    private void PlaceOnLine(
+        FormStroke? home,
+        List<FormationLine.Point> poly,
+        List<FormationLine.Member> members,
+        SimSnapshot snapshot,
+        CommandBus bus,
+        int localPlayer) {
+        var cx = 0L;
+        var cy = 0L;
+        var n = 0;
+        foreach (var member in members) {
+            var (x, y) = UnitPos(snapshot, member.Id);
+            cx += x;
+            cy += y;
+            n++;
+            _formHome[member.Id] = home;
+        }
+
+        var slots = FormationLine.Place(
+            poly,
+            members,
+            n > 0 ? (int)(cx / n) : 0,
+            n > 0 ? (int)(cy / n) : 0);
+        foreach (var slot in slots) {
+            var jumped = !_formGoal.TryGetValue(slot.Id, out var prev)
+                || DistSq(prev.X, prev.Y, slot.X, slot.Y) > 96L * 96;
+            _formGoal[slot.Id] = slot;
+            if (!jumped) {
+                continue;
+            }
+
+            bus.Submit(new GameCommand {
+                Type = CommandType.FormUp,
+                PlayerId = localPlayer,
+                Source = new EntityId(slot.Id),
+                Destination = new FixedVector2(slot.X, slot.Y)
+            });
+        }
+
+        if (home is not null) {
+            RebuildStrokeSlots(home);
+        }
+    }
+
+    private void RebuildStrokeSlots(FormStroke stroke) {
+        stroke.Slots.Clear();
+        foreach (var (id, home) in _formHome) {
+            if (!ReferenceEquals(home, stroke) || !_formGoal.TryGetValue(id, out var slot)) {
+                continue;
+            }
+
+            stroke.Slots.Add(slot);
+        }
+    }
+
+    private void LockArrived(SimSnapshot snapshot) {
+        foreach (var id in _formSquad) {
+            if (_formLocked.Contains(id) || !_formGoal.TryGetValue(id, out var slot)) {
+                continue;
+            }
+
+            var (x, y) = UnitPos(snapshot, id);
+            var dx = x - slot.X;
+            var dy = y - slot.Y;
+            if ((long)dx * dx + (long)dy * dy <= 512L * 512) {
+                _formLocked.Add(id);
+            }
+        }
+    }
+
+    private static long DistSq(int ax, int ay, int bx, int by) {
+        var dx = (long)ax - bx;
+        var dy = (long)ay - by;
+        return dx * dx + dy * dy;
+    }
+
+    private static (int X, int Y) UnitPos(SimSnapshot snapshot, int id) {
+        foreach (var unit in snapshot.Units) {
+            if (unit.Id.Value == id) {
+                return (unit.X, unit.Y);
+            }
+        }
+
+        return (0, 0);
+    }
+
+    private static bool StrokeSeated(FormStroke stroke, SimSnapshot snapshot) {
+        if (stroke.Slots.Count == 0) {
+            return true;
+        }
+
+        foreach (var slot in stroke.Slots) {
+            var found = false;
+            foreach (var unit in snapshot.Units) {
+                if (unit.Id.Value != slot.Id) {
+                    continue;
+                }
+
+                found = true;
+                var dx = unit.X - slot.X;
+                var dy = unit.Y - slot.Y;
+                if ((long)dx * dx + (long)dy * dy > 512L * 512) {
+                    return false;
+                }
+
+                break;
+            }
+
+            if (found) {
+                continue;
+            }
+        }
+
+        return true;
+    }
+
+    private void RefreshFormationPaint() {
+        _formPaint.Clear();
+        foreach (var stroke in _formGhosts) {
+            if (stroke.Poly.Count >= 2 && stroke.Alpha > 0.02f) {
+                _formPaint.Add(new FormationLine.Ghost(stroke.Poly, stroke.Alpha, stroke.Dots));
+            }
+        }
+
+        if (_formStroke && _formWorld.Count > 0) {
+            var live = FormationLine.Paint(_formWorld, _formTipX, _formTipY);
+            FormationLine.FillStamps(live, _formLiveDots, _formCells);
+            _formPaint.Add(new FormationLine.Ghost(live, 1f, _formLiveDots));
+        }
+    }
+
+    private sealed class FormStroke {
+        public List<FormationLine.Point> Poly = [];
+        public List<FormationLine.Stamp> Dots = [];
+        public List<FormationLine.Slot> Slots = [];
+        public float Age;
+        public bool Seated;
+
+        public float Alpha => Seated
+            ? Math.Clamp(1f - Age / FormationLine.GhostSeconds, 0f, 1f)
+            : 1f;
     }
 
     public Rectangle? CurrentBox(int mx, int my) {
@@ -476,6 +904,7 @@ public sealed class RtsInputController {
 
                 break;
             case InputAction.Stop:
+                ReleaseFormationSession();
                 foreach (var id in Selected) {
                     bus.Submit(new GameCommand { Type = CommandType.Stop, PlayerId = localPlayer, Source = new EntityId(id) });
                 }
@@ -488,6 +917,7 @@ public sealed class RtsInputController {
 
                 break;
             case InputAction.Scatter:
+                ReleaseFormationSession();
                 Scatter(data, snapshot, bus, localPlayer, dest);
                 break;
             case InputAction.RepairMode:
@@ -625,6 +1055,15 @@ public sealed class RtsInputController {
             return;
         }
 
+        if (SelectedUnitCount(snapshot) >= FormationLine.MinMembers) {
+            _formDrawing = true;
+            _formStroke = false;
+            _formWorld.Clear();
+            _formPlacedLen = -1;
+            _formOrigin = new Point(mouse.X, mouse.Y);
+            return;
+        }
+
         _boxStart = new Point(mouse.X, mouse.Y);
     }
 
@@ -643,6 +1082,17 @@ public sealed class RtsInputController {
         int worldVw,
         int vh,
         Func<int, bool> friendly) {
+        if (_formDrawing) {
+            SampleForm(camera, mouse, worldVw, vh);
+            var stroke = _formStroke;
+            var poly = stroke ? FormationLine.Paint(_formWorld, _formTipX, _formTipY) : null;
+            CancelFormStroke();
+            if (poly is { Count: >= 2 }) {
+                CommitFormation(data, snapshot, bus, localPlayer, poly);
+                return;
+            }
+        }
+
         if (_lmbConsumed) {
             _boxStart = null;
             _boxDrag = false;
@@ -1003,6 +1453,7 @@ public sealed class RtsInputController {
         FixedVector2 dest,
         int hoverEnemy,
         OrderMode mode) {
+        ReleaseFormationSession();
         EntityId enemy = hoverEnemy >= 0 ? new EntityId(hoverEnemy) : EntityId.None;
         var ore = snapshot.Ore.Any(o => o.TileX == dest.TileX && o.TileY == dest.TileY);
         var attacked = false;

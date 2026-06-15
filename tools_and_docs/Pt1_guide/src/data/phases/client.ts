@@ -136,6 +136,12 @@ export const PHASE_PT03: Phase = {
           "Do not ship remap UI, DualShock/Xbox, or analog camera in Prototype 1.",
           L,
         ),
+        confirm(
+          "pt03-a7",
+          "LMB: empty drag = box select; 2+ selected drag = paint formation (wait until release); click without drag = command.",
+          C,
+          "Locked GDD §2 pillar / §9.1 / §12.5. Drawn formations are the core tactic-assist system — not a debug overlay. Keep them.",
+        ),
       ],
       {
         ascii: [

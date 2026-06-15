@@ -1,5 +1,5 @@
 import type { Phase } from "../../types";
-import { C, H, L, N, read, sub, todo } from "../helpers";
+import { C, H, L, N, confirm, read, sub, todo } from "../helpers";
 
 export const PHASE_PT07: Phase = {
   id: "pt07",
@@ -218,6 +218,12 @@ export const PHASE_PT10: Phase = {
       todo("pt10-l2", "Victory / defeat modal → continue to menu. Surrender from pause.", C),
       todo("pt10-l3", "All GDD default orders from PT-03 work in this match.", C),
       todo("pt10-l4", "Wire HUD view-model to SimSnapshotBridge.", C),
+      confirm(
+        "pt10-l5",
+        "Drawn formation lines work in the match: 2+ selected + LMB drag paints; release FormUp; seated stay; extra strokes peel farthest in-transit only.",
+        C,
+        "GDD §12.5 core tactic-assist pillar. Do not replace this with a click-dump blob.",
+      ),
     ]),
   ],
 };

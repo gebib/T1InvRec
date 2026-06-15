@@ -248,7 +248,8 @@ public sealed partial class MatchPlay : IDisposable {
         var worldVw = Math.Max(64, vw);
         _world.Draw(
             _device, _batch, _loop.Sim.Map, _data, snapshot, _camera,
-            _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId, PanUnbound, ShowCollisionBox);
+            _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId, PanUnbound, ShowCollisionBox,
+            afterGround: batch => DrawFormationLine(batch, worldVw, vh));
         DrawBatch.Begin(_batch);
         var box = _input.CurrentBox(DeviceInput.Mouse().X, DeviceInput.Mouse().Y);
         if (box is { } r) {
@@ -953,17 +954,72 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     private void DrawLine(Vector2 a, Vector2 b, Color color) {
-        if (_batch is null || _pixel is null) {
+        DrawFatLine(a, b, 2f, color);
+    }
+
+    private void DrawFormationLine(SpriteBatch batch, int worldVw, int vh) {
+        if (_pixel is null) {
+            return;
+        }
+
+        var night = 1f - (_world.DayNight.Ambient.R + _world.DayNight.Ambient.G + _world.DayNight.Ambient.B) / (3f * 255f);
+        night = Math.Clamp(night, 0f, 1f);
+        var tiles = FormationLine.StampRadius * 2f / IsometricCamera.WorldPerTile;
+        var size = new Vector2(
+            IsometricCamera.TileWidth * tiles,
+            IsometricCamera.TileHeight * tiles) * _camera.ViewScale;
+        var origin = new Vector2(0.5f, 0.5f);
+        foreach (var stroke in _input.FormationGhosts) {
+            if (stroke.Dots.Count == 0 || stroke.Alpha <= 0.02f) {
+                continue;
+            }
+
+            var ink = (byte)Math.Clamp((int)((220 + 30 * night) * stroke.Alpha), 0, 255);
+            var dark = new Color((byte)8, (byte)7, (byte)5, ink);
+            foreach (var dot in stroke.Dots) {
+                batch.Draw(
+                    _pixel,
+                    _camera.WorldToView(dot.X, dot.Y, worldVw, vh),
+                    null,
+                    dark,
+                    0f,
+                    origin,
+                    size,
+                    SpriteEffects.None,
+                    0f);
+            }
+        }
+    }
+
+    private void DrawFatLine(Vector2 a, Vector2 b, float width, Color color) {
+        if (_batch is null) {
+            return;
+        }
+
+        DrawFatLine(_batch, a, b, width, color);
+    }
+
+    private void DrawFatLine(SpriteBatch batch, Vector2 a, Vector2 b, float width, Color color) {
+        if (_pixel is null) {
             return;
         }
 
         var d = b - a;
         var len = d.Length();
-        if (len < 1f) {
+        if (len < 0.5f) {
             return;
         }
 
-        _batch.Draw(_pixel, a, null, color, MathF.Atan2(d.Y, d.X), Vector2.Zero, new Vector2(len, 2f), SpriteEffects.None, 0f);
+        batch.Draw(
+            _pixel,
+            a,
+            null,
+            color,
+            MathF.Atan2(d.Y, d.X),
+            new Vector2(0f, 0.5f),
+            new Vector2(len, width),
+            SpriteEffects.None,
+            0f);
     }
 
     private void DisposeTextures() {

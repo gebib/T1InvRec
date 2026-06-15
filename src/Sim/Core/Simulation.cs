@@ -165,6 +165,9 @@ public sealed class Simulation {
             case CommandType.Move:
                 IssueMove(command.Source, command.Destination, UnitOrder.Move);
                 break;
+            case CommandType.FormUp:
+                IssueMove(command.Source, command.Destination, UnitOrder.Move, exact: true);
+                break;
             case CommandType.Attack:
                 var unit = Units.Get(command.Source);
                 if (unit is null) {
@@ -215,7 +218,7 @@ public sealed class Simulation {
         }
     }
 
-    private void IssueMove(EntityId id, FixedVector2 dest, UnitOrder order) {
+    private void IssueMove(EntityId id, FixedVector2 dest, UnitOrder order, bool exact = false) {
         var unit = Units.Get(id);
         if (unit is null) {
             return;
@@ -223,12 +226,12 @@ public sealed class Simulation {
 
         unit.Order = order;
         unit.Target = EntityId.None;
-        SetPath(unit, dest);
+        SetPath(unit, dest, exact);
     }
 
-    private void SetPath(UnitState unit, FixedVector2 dest) {
+    private void SetPath(UnitState unit, FixedVector2 dest, bool exact = false) {
         RefreshClaimedSlots(except: unit.Id.Value);
-        var slot = GoalSlots.NextFree(PathGrid, _claimedSlots, dest.TileX, dest.TileY);
+        var slot = exact ? dest : GoalSlots.NextFree(PathGrid, _claimedSlots, dest.TileX, dest.TileY);
         unit.Goal = slot;
         unit.PathIndex = 0;
         unit.StuckTicks = 0;

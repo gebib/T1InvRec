@@ -15,7 +15,7 @@ namespace T1InvRec.Client.Debug;
 public sealed class DebugTerminalOverlay {
     private static readonly Color TitleInk = new(0x9E, 0x9E, 0x8A);
     private static readonly Color Banner = new(148, 168, 184);
-    private static readonly Color Group = new(168, 152, 188);
+    private static readonly Color Group = new(112, 148, 108);
     private static readonly Color HelpMuted = new(102, 120, 133);
     private static readonly Color GhostInk = new(78, 92, 104);
 

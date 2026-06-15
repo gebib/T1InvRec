@@ -219,6 +219,30 @@ public sealed class GameplayCommandTests {
     }
 
     [Fact]
+    public void FormUp_KeepsExactGoals() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var hq = sim.Buildings.FindHq(0);
+        var spawn = FixedVector2.FromTile((hq?.TileX ?? 8) + 6, (hq?.TileY ?? 8) + 1);
+        var a = sim.Units.Create(0, "naaf_ranger_squad", spawn, 80);
+        var b = sim.Units.Create(0, "naaf_ranger_squad", spawn + new FixedVector2(200, 0), 80);
+        var destA = spawn + new FixedVector2(8 * FixedVector2.UnitsPerTile, 0);
+        var destB = spawn + new FixedVector2(10 * FixedVector2.UnitsPerTile, 200);
+        sim.Enqueue(new GameCommand { Type = CommandType.FormUp, PlayerId = 0, Source = a.Id, Destination = destA });
+        sim.Enqueue(new GameCommand { Type = CommandType.FormUp, PlayerId = 0, Source = b.Id, Destination = destB });
+        sim.Step();
+        Assert.Equal(destA, a.Goal);
+        Assert.Equal(destB, b.Goal);
+    }
+
+    [Fact]
     public void Ai_AttacksHumanOnCompetent() {
         var pack = new DataLoader().Load(TestPaths.ContentRoot);
         var map = pack.Registry.Map("hilo_bay");
