@@ -1,3 +1,5 @@
+using T1InvRec.Data.Text;
+
 namespace T1InvRec.UI.Core;
 
 /// <summary>
@@ -23,10 +25,9 @@ public static class UiTextFit {
 
         var n = text.Length;
         while (n > 0 && width(text[..n]) + dotsW > maxWidth) {
-            n--;
+            n = Utf8Text.Retreat(text, n);
         }
 
-        n = LimitUtf16(n, text);
         return n == 0 ? Dots : text[..n] + Dots;
     }
 
@@ -93,9 +94,9 @@ public static class UiTextFit {
         var lo = start;
         var hi = limit;
         while (true) {
-            var mid = AlignDown(text, lo + (hi - lo) / 2);
+            var mid = Utf8Text.AlignDown(text, lo + (hi - lo) / 2);
             if (mid <= lo) {
-                mid = Advance(text, lo);
+                mid = Utf8Text.Advance(text, lo);
             }
 
             if (mid >= hi) {
@@ -109,7 +110,7 @@ public static class UiTextFit {
             }
         }
 
-        return lo == start ? Math.Min(Advance(text, start), limit) : lo;
+        return lo == start ? Math.Min(Utf8Text.Advance(text, start), limit) : lo;
     }
 
     private static int LastSpace(string text, int start, int end) {
@@ -122,39 +123,13 @@ public static class UiTextFit {
         return -1;
     }
 
-    private static int AlignDown(string text, int index) {
-        if (index > 0 && index < text.Length && char.IsLowSurrogate(text[index]) && char.IsHighSurrogate(text[index - 1])) {
-            return index - 1;
-        }
-
-        return index;
-    }
-
-    /// <summary>Next UTF-16 index, keeping surrogate pairs together.</summary>
+    /// <summary>Next grapheme boundary (UTF-16 index).</summary>
     public static int Advance(string text, int index) {
-        if ((uint)index >= (uint)text.Length) {
-            return text.Length;
-        }
-
-        return index + 1 < text.Length && char.IsHighSurrogate(text[index]) && char.IsLowSurrogate(text[index + 1])
-            ? index + 2
-            : index + 1;
+        return Utf8Text.Advance(text, index);
     }
 
     public static int LimitUtf16(int length, string text) {
-        if (length <= 0) {
-            return 0;
-        }
-
-        if (length > text.Length) {
-            return text.Length;
-        }
-
-        if (length > 0 && char.IsHighSurrogate(text[length - 1])) {
-            return length - 1;
-        }
-
-        return length;
+        return Utf8Text.AlignDown(text, Math.Clamp(length, 0, text.Length));
     }
 
     public static List<string> Wrap(string text, float maxWidth, Func<string, float> width) {

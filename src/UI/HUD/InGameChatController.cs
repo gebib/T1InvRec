@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using T1InvRec.Data.Chat;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Text;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Localization;
 using T1InvRec.UI.Widgets;
@@ -40,6 +42,7 @@ public sealed class InGameChatController {
     private readonly UiTextField _field = new();
     private readonly UiTextPick _log = new();
     private readonly ChatFeedFollow _follow = new();
+    private readonly ChatSmileyPicker _smileys = new();
     private UiInputSnapshot _previous;
     private KeyboardState _prevKeys;
     private ChatChannel _laidChannel = ChatChannel.All;
@@ -49,7 +52,8 @@ public sealed class InGameChatController {
         _field.MaxLength = MaxInputLength;
         _field.Wrap = true;
         _field.MinLines = 1;
-        _field.MaxLines = 6;
+        _field.MaxLines = 16;
+        _field.ExpandSmileys = true;
         _field.Submitted += OnSubmit;
     }
 
@@ -129,6 +133,7 @@ public sealed class InGameChatController {
         HoldClosed = true;
         _follow.Reset();
         _log.Doc.ClearSelection();
+        _smileys.Open = false;
         _field.EndEdit();
         _field.Focused = false;
         _field.Text = "";
@@ -164,7 +169,7 @@ public sealed class InGameChatController {
         var name = string.IsNullOrWhiteSpace(SpeakerName) ? "Player" : SpeakerName.Trim();
         var stamp = ChatLinePaint.Stamp(DateTimeOffset.Now);
         var rank = ChatLinePaint.RankToken(SpeakerFaction, SpeakerRank);
-        body = (body ?? "").Trim();
+        body = Utf8Text.ClipChat(body).Trim();
         if (body.Length == 0) {
             return;
         }
@@ -201,18 +206,27 @@ public sealed class InGameChatController {
         _field.Placeholder = UiLocalizationBridge.Get("ui.chat.placeholder");
         _field.Visible = Open;
         _field.Focused = Open;
-        _field.DeferClipboardChords = Open && (_log.Hovered || _log.HasSelection || _log.Doc.Armed);
+        _field.DeferClipboardChords = Open && (_log.Hovered || _log.HasSelection || _log.Doc.Armed || _smileys.Hovered);
         if (Open) {
             var viewBefore = _log.ViewStart;
-            HandlePageScroll(input);
-            _log.Update(context, input, _previous);
-            FollowLive(input, viewBefore);
-            _field.Update(context, input, _previous);
-            if (_field.Hovered && input.PrimaryPressed(_previous)) {
-                _log.Doc.ClearSelection();
+            var pickerAte = _smileys.Update(input, _previous, out var pick);
+            if (pick is not null) {
+                _field.InsertText(pick.Glyph);
             }
 
-            HandleTabs(input);
+            if (!pickerAte) {
+                HandlePageScroll(input);
+                _log.Update(context, input, _previous);
+                FollowLive(input, viewBefore);
+                _field.Update(context, input, _previous);
+                if (_field.Hovered && input.PrimaryPressed(_previous)) {
+                    _log.Doc.ClearSelection();
+                }
+
+                HandleTabs(input);
+            } else {
+                FollowLive(input, viewBefore);
+            }
         } else {
             _follow.Reset();
             _log.ViewStart = ChatFeedFollow.LiveStart(_log.Doc.Lines.Count, _log.MaxVisible);
@@ -243,12 +257,19 @@ public sealed class InGameChatController {
 
         if (Open) {
             _field.Draw(context);
+            _smileys.Draw(context, context.Typeface?.Smileys);
         }
     }
 
     public void AcceptChar(char c) {
         if (Open) {
             _field.AcceptChar(c);
+        }
+    }
+
+    public void AcceptString(string text) {
+        if (Open) {
+            _field.AcceptString(text);
         }
     }
 
@@ -353,20 +374,35 @@ public sealed class InGameChatController {
         width = Math.Min(width, Math.Max(1, pane.Width - pad * 2));
         var x = pane.X + pad;
         var bottom = pane.Bottom - pad;
+        var minY = pane.Y + pad;
         var gap = ChatHudPlace.Px(8, UiScale);
         var tabH = ChatHudPlace.Px(ChatHudPlace.TabHeightDesign, UiScale);
         _field.Scale = scale;
         var minField = ChatHudPlace.FieldHeight(UiScale);
-        _field.Bounds = new Rectangle(x, 0, width, minField);
-        var fieldH = Open ? Math.Max(minField, _field.PreferredHeight(context)) : 0;
+        var reservedAbove = tabH + gap + (int)MathF.Round(ChatHudPlace.MinLogLines * line);
+        var maxFieldH = Math.Max(minField, bottom - minY - reservedAbove);
+        var padY = ChatHudPlace.Px(UiTheme.TextFieldPad, UiScale) * 2;
+        _field.MaxLines = Math.Max(1, (int)MathF.Floor((maxFieldH - padY) / Math.Max(1f, line)));
+        var btn = Open ? minField : 0;
+        var fieldW = Open ? Math.Max(minField, width - gap - btn) : width;
+        _field.Bounds = new Rectangle(x, 0, fieldW, minField);
+        var fieldH = Open ? Math.Clamp(_field.PreferredHeight(context), minField, maxFieldH) : 0;
         var field = Open
-            ? new Rectangle(x, bottom - fieldH, width, fieldH)
+            ? new Rectangle(x, bottom - fieldH, fieldW, fieldH)
             : new Rectangle(x, bottom, width, 0);
         _field.Bounds = field;
+        var button = Open
+            ? new Rectangle(x + fieldW + gap, field.Bottom - btn, btn, btn)
+            : Rectangle.Empty;
+        var panelH = ChatSmileyPicker.PanelHeight(UiScale);
+        var panelY = Open ? Math.Max(minY, field.Y - gap - panelH) : 0;
+        var panel = Open
+            ? new Rectangle(x, panelY, width, Math.Max(1, field.Y - gap - panelY))
+            : Rectangle.Empty;
+        _smileys.Layout(button, _smileys.Open ? panel : Rectangle.Empty);
         var hostH = pane.Height;
         var logH = ChatHudPlace.LogHeight(hostH, UiScale, Open);
         var logY = Open ? field.Y - gap - logH : bottom - logH;
-        var minY = pane.Y + pad;
         if (logY < minY) {
             logH = Math.Max(1, (Open ? field.Y - gap : bottom) - minY);
             logY = minY;
@@ -397,11 +433,18 @@ public sealed class InGameChatController {
         }
 
         if (Open) {
-            HitBounds = new Rectangle(
+            var hit = new Rectangle(
                 x - platePad,
                 log.Y - tabLift,
                 width + platePad * 2,
                 field.Bottom - (log.Y - tabLift) + platePad);
+            if (_smileys.Open && _smileys.PanelBounds.Width > 0) {
+                hit = Rectangle.Union(hit, Rectangle.Union(_smileys.PanelBounds, _smileys.ButtonBounds));
+            } else if (_smileys.ButtonBounds.Width > 0) {
+                hit = Rectangle.Union(hit, _smileys.ButtonBounds);
+            }
+
+            HitBounds = hit;
         } else if (_unread.Count > 0 && _tabHits.Count > 0) {
             var first = _tabHits[0].Bounds;
             var last = _tabHits[^1].Bounds;
@@ -664,7 +707,8 @@ public sealed class InGameChatController {
     }
 
     private static Color Fade(Color color, float t) {
-        return new Color(color.R, color.G, color.B, (byte)Math.Clamp(color.A * t, 0, 255));
+        var a = Math.Clamp(t, 0f, 1f);
+        return new Color(color.R / 255f * a, color.G / 255f * a, color.B / 255f * a, color.A / 255f * a);
     }
 
     private sealed class HudChatEntry {

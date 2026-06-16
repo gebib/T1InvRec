@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Xna.Framework;
@@ -64,12 +65,18 @@ public static class SpriteFontText {
 
         var supported = Glyphs.GetValue(font, f => new HashSet<char>(f.Characters));
         var needsFilter = false;
-        for (var i = 0; i < text.Length; i++) {
-            var character = text[i];
-            if (character is not ('\r' or '\n' or '\t') && !supported.Contains(character)) {
+        for (var i = 0; i < text.Length;) {
+            if (Rune.DecodeFromUtf16(text.AsSpan(i), out var rune, out var consumed) != OperationStatus.Done) {
                 needsFilter = true;
                 break;
             }
+
+            if (!RuneSupported(supported, rune) && rune.Value is not ('\r' or '\n' or '\t')) {
+                needsFilter = true;
+                break;
+            }
+
+            i += Math.Max(1, consumed);
         }
 
         if (!needsFilter) {
@@ -78,15 +85,34 @@ public static class SpriteFontText {
 
         var fallback = ResolveFallback(font, supported);
         var builder = new StringBuilder(text.Length);
-        foreach (var character in text) {
-            if (character is '\r' or '\n' or '\t' || supported.Contains(character)) {
-                builder.Append(character);
+        for (var i = 0; i < text.Length;) {
+            if (Rune.DecodeFromUtf16(text.AsSpan(i), out var rune, out var consumed) != OperationStatus.Done) {
+                builder.Append(fallback);
+                i += Math.Max(1, consumed);
+                continue;
+            }
+
+            if (rune.Value is '\r' or '\n' or '\t' || RuneSupported(supported, rune)) {
+                builder.Append(rune.ToString());
             } else {
                 builder.Append(fallback);
             }
+
+            i += Math.Max(1, consumed);
         }
 
         return builder.ToString();
+    }
+
+    private static bool RuneSupported(HashSet<char> supported, Rune rune) {
+        var s = rune.ToString();
+        foreach (var character in s) {
+            if (!supported.Contains(character)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static char ResolveFallback(SpriteFont font, HashSet<char> supported) {

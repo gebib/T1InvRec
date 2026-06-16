@@ -203,9 +203,18 @@ public sealed class TextEditTests {
         edit.Clear();
         edit.MaxLength = 1;
         edit.Insert(emoji);
-        Assert.Equal("", edit.Text);
-        edit.MaxLength = 2;
+        Assert.Equal(emoji, edit.Text);
+    }
+
+    [Fact]
+    public void Insert_DropsReplacementChar_KeepsEmoji() {
+        var edit = new TextEditBuffer();
+        edit.Insert("a\uFFFDb");
+        Assert.Equal("ab", edit.Text);
+        var emoji = char.ConvertFromUtf32(0x1F600);
+        edit.Clear();
         edit.Insert(emoji);
         Assert.Equal(emoji, edit.Text);
+        Assert.DoesNotContain('\uFFFD', edit.Text);
     }
 }

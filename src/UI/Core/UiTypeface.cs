@@ -2,6 +2,7 @@ using FontStashSharp;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Data.Loading;
+using T1InvRec.Data.Text;
 
 namespace T1InvRec.UI.Core;
 
@@ -9,7 +10,7 @@ namespace T1InvRec.UI.Core;
 ///     Player UI typeface stack via FontStashSharp, rasterized at integer pixel sizes.
 ///     Every bundled TTF is SIL OFL (commercially free). Orbitron Bold is the Latin face.
 ///     Missing glyphs fall through OFL companions (Exo 2, Noto Sans LGC, SC/JP/KR, Arabic,
-///     Hebrew, Thai, Devanagari, Bengali, Tamil, Georgian, Armenian, Ethiopic, Symbols 2).
+///     Hebrew, Thai, Devanagari, Bengali, Tamil, Georgian, Armenian, Ethiopic, Symbols 2, Noto Emoji).
 ///     Metrics are grouped by typeface in <see cref="UiType.Face"/>; per-language knobs live in
 ///     <see cref="UiType.Locale"/>. HarfBuzz shapes Arabic joining and mixed LTR/RTL nicknames and chat.
 /// </summary>
@@ -34,16 +35,23 @@ public sealed class UiTypeface : IDisposable {
         "Fonts/NotoSansGeorgian/NotoSansGeorgian-Bold.ttf",
         "Fonts/NotoSansArmenian/NotoSansArmenian-Bold.ttf",
         "Fonts/NotoSansEthiopic/NotoSansEthiopic-Bold.ttf",
-        "Fonts/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf"
+        "Fonts/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf",
+        "Fonts/NotoEmoji/NotoEmoji-Regular.ttf"
     ];
 
     private readonly FontSystem _fonts;
     private readonly Dictionary<int, SpriteFontBase> _cache = [];
     private readonly Dictionary<(int Px, UiScript Script), (float Top, float Bottom)> _ink = [];
+    private readonly UiColorEmoji _emoji;
+    private readonly UiChatSmileys _smileys;
 
-    private UiTypeface(FontSystem fonts) {
+    private UiTypeface(FontSystem fonts, string contentRoot) {
         _fonts = fonts;
+        _emoji = new UiColorEmoji(contentRoot);
+        _smileys = new UiChatSmileys(contentRoot);
     }
+
+    public UiChatSmileys Smileys => _smileys;
 
     public static int PixelSize(float scale) {
         return PixelSize(scale, scriptEm: 1f);
@@ -77,7 +85,26 @@ public sealed class UiTypeface : IDisposable {
     private static UiScript DetectScript(string text) {
         var cyrillic = false;
         var han = false;
-        foreach (var character in text) {
+        var emoji = false;
+        var symbols = false;
+        var latin = false;
+        foreach (var rune in text.EnumerateRunes()) {
+            var value = rune.Value;
+            if (UiPaintRuns.IsEmoji(value)) {
+                emoji = true;
+                continue;
+            }
+
+            if (UiPaintRuns.IsSymbol(value)) {
+                symbols = true;
+                continue;
+            }
+
+            if (!rune.IsBmp) {
+                continue;
+            }
+
+            var character = (char)value;
             if (IsEthiopic(character)) {
                 return UiScript.Ethiopic;
             }
@@ -102,6 +129,8 @@ public sealed class UiTypeface : IDisposable {
                 han = true;
             } else if (IsCyrillic(character)) {
                 cyrillic = true;
+            } else if (IsLatinLetter(character)) {
+                latin = true;
             }
         }
 
@@ -109,7 +138,19 @@ public sealed class UiTypeface : IDisposable {
             return UiScript.Cjk;
         }
 
-        return cyrillic ? UiScript.Cyrillic : UiScript.Latin;
+        if (cyrillic) {
+            return UiScript.Cyrillic;
+        }
+
+        if (latin) {
+            return UiScript.Latin;
+        }
+
+        if (emoji) {
+            return UiScript.Emoji;
+        }
+
+        return symbols ? UiScript.Symbols : UiScript.Latin;
     }
 
     public static float ScriptSize(string text) {
@@ -174,7 +215,7 @@ public sealed class UiTypeface : IDisposable {
             Add(File.ReadAllBytes(fallback));
         }
 
-        return new UiTypeface(fonts);
+        return new UiTypeface(fonts, root);
     }
 
     /// <summary>
@@ -211,6 +252,8 @@ public sealed class UiTypeface : IDisposable {
             UiScript.Arabic => "غ",
             UiScript.Ethiopic => "ሀ",
             UiScript.Extended => "Αก",
+            UiScript.Emoji => "😀",
+            UiScript.Symbols => "★",
             _ => UiDraw.TextSelectProbe
         };
     }
@@ -220,11 +263,12 @@ public sealed class UiTypeface : IDisposable {
             return Vector2.Zero;
         }
 
-        var font = Font(scale, text);
-        return font.MeasureString(
-            text,
-            characterSpacing: TrackingPixels(scale, text),
-            lineSpacing: ExtraLineSpacing(font, scale, text));
+        var width = 0f;
+        foreach (var run in UiPaintRuns.Of(text)) {
+            width += MeasureRun(run, scale);
+        }
+
+        return new Vector2(width, LineBox(scale, text));
     }
 
     public void Draw(SpriteBatch spriteBatch, string text, Vector2 position, Color color, float scale = 1f) {
@@ -232,18 +276,121 @@ public sealed class UiTypeface : IDisposable {
             return;
         }
 
-        var font = Font(scale, text);
+        var host = ScriptOf(text);
+        HostInk(scale, host, out var hostTop, out var hostBottom);
+        var hostMid = (hostTop + hostBottom) * 0.5f;
+        var x = position.X;
+        foreach (var run in UiPaintRuns.Of(text)) {
+            x += DrawRun(spriteBatch, run, new Vector2(x, position.Y), hostMid, color, scale);
+        }
+    }
+
+    private float MeasureRun(UiPaintRun run, float scale) {
+        if (run.Script == UiScript.Emoji) {
+            var px = PixelSize(scale, Tune(UiScript.Emoji).SizeEm);
+            var width = 0f;
+            var i = 0;
+            while (i < run.Text.Length) {
+                var next = Utf8Text.Advance(run.Text, i);
+                var grapheme = run.Text[i..next];
+                var colorW = _smileys.Measure(grapheme, px);
+                if (colorW < 0.5f) {
+                    colorW = _emoji.Measure(grapheme, px);
+                }
+                width += colorW > 0.5f ? colorW : OutlineWidth(grapheme, scale, UiScript.Emoji);
+                i = next;
+            }
+
+            return width;
+        }
+
+        return OutlineWidth(run.Text, scale, run.Script);
+    }
+
+    private float DrawRun(
+        SpriteBatch spriteBatch,
+        UiPaintRun run,
+        Vector2 origin,
+        float hostMid,
+        Color color,
+        float scale) {
+        if (run.Script == UiScript.Emoji) {
+            return DrawEmojiRun(spriteBatch, run.Text, origin, hostMid, color, scale);
+        }
+
+        HostInk(scale, run.Script, out var top, out var bottom);
+        var y = origin.Y + hostMid - (top + bottom) * 0.5f;
+        var font = Font(scale, Tune(run.Script).SizeEm);
+        var tracking = PixelSize(scale, Tune(run.Script).SizeEm) * Tune(run.Script).TrackingEm;
         spriteBatch.DrawString(
             font,
-            text,
-            UiSnap.Point(position),
+            run.Text,
+            UiSnap.Point(new Vector2(origin.X, y)),
             color,
             rotation: 0f,
             origin: Vector2.Zero,
             scale: null,
             layerDepth: 0f,
-            characterSpacing: TrackingPixels(scale, text),
-            lineSpacing: ExtraLineSpacing(font, scale, text));
+            characterSpacing: tracking,
+            lineSpacing: ExtraLineSpacing(font, scale, run.Text));
+        return font.MeasureString(run.Text, characterSpacing: tracking, lineSpacing: ExtraLineSpacing(font, scale, run.Text)).X;
+    }
+
+    private float DrawEmojiRun(
+        SpriteBatch spriteBatch,
+        string text,
+        Vector2 origin,
+        float hostMid,
+        Color color,
+        float scale) {
+        var px = PixelSize(scale, Tune(UiScript.Emoji).SizeEm);
+        var x = origin.X;
+        var i = 0;
+        while (i < text.Length) {
+            var next = Utf8Text.Advance(text, i);
+            var grapheme = text[i..next];
+            var h = _smileys.Contains(grapheme) ? px : _emoji.CachedHeight(grapheme, px);
+            var y = origin.Y + hostMid - h * 0.5f;
+            if (_smileys.TryDraw(spriteBatch, grapheme, new Vector2(x, y), px, color.A)
+                || _emoji.TryDraw(spriteBatch, grapheme, new Vector2(x, y), px, color.A)) {
+                var width = _smileys.Measure(grapheme, px);
+                x += width > 0.5f ? width : _emoji.CachedWidth(grapheme, px);
+            } else {
+                HostInk(scale, UiScript.Emoji, out var top, out var bottom);
+                var outlineY = origin.Y + hostMid - (top + bottom) * 0.5f;
+                var font = Font(scale, Tune(UiScript.Emoji).SizeEm);
+                var tracking = PixelSize(scale, Tune(UiScript.Emoji).SizeEm) * Tune(UiScript.Emoji).TrackingEm;
+                spriteBatch.DrawString(
+                    font,
+                    grapheme,
+                    UiSnap.Point(new Vector2(x, outlineY)),
+                    color,
+                    rotation: 0f,
+                    origin: Vector2.Zero,
+                    scale: null,
+                    layerDepth: 0f,
+                    characterSpacing: tracking,
+                    lineSpacing: ExtraLineSpacing(font, scale, grapheme));
+                x += font.MeasureString(grapheme, characterSpacing: tracking).X;
+            }
+
+            i = next;
+        }
+
+        return x - origin.X;
+    }
+
+    private float OutlineWidth(string text, float scale, UiScript script) {
+        var font = Font(scale, Tune(script).SizeEm);
+        var tracking = PixelSize(scale, Tune(script).SizeEm) * Tune(script).TrackingEm;
+        return font.MeasureString(
+            text,
+            characterSpacing: tracking,
+            lineSpacing: ExtraLineSpacing(font, scale, text)).X;
+    }
+
+    private void HostInk(float scale, UiScript script, out float top, out float bottom) {
+        InkVertical(scale, InkProbe(script), out top, out bottom);
     }
 
     public SpriteFontBase Font(float scale) {
@@ -263,6 +410,13 @@ public sealed class UiTypeface : IDisposable {
         font = _fonts.GetFont(px);
         _cache[px] = font;
         return font;
+    }
+
+    private static bool IsLatinLetter(char character) {
+        return character is (>= 'A' and <= 'Z')
+            or (>= 'a' and <= 'z')
+            or (>= '0' and <= '9')
+            or (>= '\u00C0' and <= '\u024F');
     }
 
     private static bool IsCyrillic(char character) {
@@ -327,6 +481,8 @@ public sealed class UiTypeface : IDisposable {
     public void Dispose() {
         _cache.Clear();
         _ink.Clear();
+        _emoji.Dispose();
+        _smileys.Dispose();
         _fonts.Dispose();
     }
 }

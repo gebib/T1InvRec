@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Text;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Localization;
 
@@ -608,8 +609,13 @@ public sealed class HudOverlay {
         }
 
         var cut = text;
-        while (cut.Length > 1 && Measure(font, cut + "…", scale).X > maxWidth) {
-            cut = cut[..^1];
+        while (cut.Length > 0 && Measure(font, cut + "…", scale).X > maxWidth) {
+            var next = Utf8Text.Retreat(cut, cut.Length);
+            if (next <= 0) {
+                return "…";
+            }
+
+            cut = cut[..next];
         }
 
         return cut + "…";

@@ -19,8 +19,19 @@ public sealed class DebugRuntimeState {
     public float SimSpeed { get; set; } = 1f;
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
-    /// <summary>When set, the match day/night cycle stays locked at this 24-hour clock hour (0–23).</summary>
-    public int? FrozenHour { get; set; }
+    /// <summary>When set, the match day/night cycle stays locked at this fraction of a day (0–1).</summary>
+    public float? FrozenTimeOfDay { get; set; }
+    /// <summary>Hour part of <see cref="FrozenTimeOfDay"/> for older prefs and tests. Null when the clock is free.</summary>
+    public int? FrozenHour {
+        get => FrozenTimeOfDay is { } time ? DebugDayClock.HourOf(time) : null;
+        set => FrozenTimeOfDay = value is { } hour ? DebugDayClock.AtHour(hour) : null;
+    }
+    /// <summary>Host captures the live clock into <see cref="FrozenTimeOfDay"/> on the next frame.</summary>
+    public bool FreezeDayAtNow { get; set; }
+    /// <summary>Live match clock, 0–1. Used by <c>freeze_the_day true</c>.</summary>
+    public Func<float>? ReadMatchTimeOfDay { get; set; }
+    /// <summary>When true, match simulation holds at the current tick until cleared.</summary>
+    public bool FreezeGame { get; set; }
     /// <summary>When true, draw the iso tile grid overlay. Off by default.</summary>
     public bool ShowTileGrid { get; set; }
     /// <summary>When true, draw unit collision circles and building footprint rectangles.</summary>

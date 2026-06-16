@@ -738,6 +738,10 @@ public sealed class UiNavTests {
         field.AcceptChar(emoji[0]);
         field.AcceptChar(emoji[1]);
         Assert.Equal("h" + emoji, field.Text);
+        field.AcceptString(char.ConvertFromUtf32(0x1F600));
+        Assert.EndsWith(char.ConvertFromUtf32(0x1F600), field.Text);
+        field.AcceptChar('\uFFFD');
+        Assert.DoesNotContain('\uFFFD', field.Text);
     }
 
     [Fact]

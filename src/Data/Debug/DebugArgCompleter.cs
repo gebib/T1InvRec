@@ -64,7 +64,7 @@ public static class DebugArgCompleter {
             "net" => Named(["status", "hash"]),
             "render" => Named(["lod", "bounds", "facings"]),
             "audio" => Named(["listener", "viz", "mute"]),
-            "freeze_hour" => Hours(),
+            "freeze_the_day" => FreezeTheDay(),
             _ => ToggleCommand(name) ? Named(Toggles) : []
         };
     }
@@ -74,7 +74,15 @@ public static class DebugArgCompleter {
             or "mp_intro" or "hide_status" or "show_keys"
             or "tile_grid" or "collision_box" or "debug_hud"
             or "pan_unbound" or "hear_enemy"
-            or "god" or "ai" or "pause";
+            or "god" or "ai" or "pause"
+            or "freeze_the_game";
+    }
+
+    private static List<CompleteItem> FreezeTheDay() {
+        var items = new List<CompleteItem>();
+        items.AddRange(Named(Toggles));
+        items.AddRange(Hours());
+        return items;
     }
 
     private static List<CompleteItem> AutoSkirmish(DebugRuntimeState runtime) {

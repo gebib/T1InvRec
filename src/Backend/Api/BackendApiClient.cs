@@ -1,5 +1,8 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 
 namespace T1InvRec.Backend.Api;
 
@@ -10,7 +13,8 @@ namespace T1InvRec.Backend.Api;
 public sealed class BackendApiClient : IDisposable {
     private static readonly JsonSerializerOptions JsonOptions = new() {
         PropertyNameCaseInsensitive = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
     };
 
     private readonly HttpClient _http;
@@ -22,6 +26,8 @@ public sealed class BackendApiClient : IDisposable {
             BaseAddress = new Uri(BaseUrl + "/"),
             Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.TimeoutSeconds))
         };
+        _http.DefaultRequestHeaders.AcceptCharset.Add(new StringWithQualityHeaderValue("utf-8"));
+        _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 
     public BackendSettings Settings { get; }

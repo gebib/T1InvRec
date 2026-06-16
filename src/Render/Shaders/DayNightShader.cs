@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.Debug;
 
 namespace T1InvRec.Render.Shaders;
 
@@ -16,11 +17,17 @@ public sealed class DayNightCycle {
     public bool Frozen { get; private set; }
     public int? FrozenHour { get; private set; }
 
-    public void FreezeAtHour(int hour) {
-        var h = Math.Clamp(hour, 0, 23);
+    public void FreezeAtHour(int hour) => FreezeAt(DebugDayClock.AtHour(hour));
+
+    public void FreezeAt(float timeOfDay) {
         Frozen = true;
-        FrozenHour = h;
-        TimeOfDay = h / 24f;
+        TimeOfDay = DebugDayClock.Wrap(timeOfDay);
+        FrozenHour = DebugDayClock.HourOf(TimeOfDay);
+    }
+
+    public void Unfreeze() {
+        Frozen = false;
+        FrozenHour = null;
     }
 
     public void Update(float dt, float speed = 1f) {
@@ -29,23 +36,10 @@ public sealed class DayNightCycle {
         }
 
         var scale = speed <= 0f ? 0f : speed;
-        TimeOfDay = (TimeOfDay + dt * scale / (MinutesPerCycle * 60f)) % 1f;
-        if (TimeOfDay < 0f) {
-            TimeOfDay += 1f;
-        }
+        TimeOfDay = DebugDayClock.Wrap(TimeOfDay + dt * scale / (MinutesPerCycle * 60f));
     }
 
-    public string ClockText {
-        get {
-            var total = (int)MathF.Floor(TimeOfDay * 24f * 60f);
-            if (total < 0) {
-                total = 0;
-            }
-
-            total %= 24 * 60;
-            return (total / 60).ToString("00") + ":" + (total % 60).ToString("00");
-        }
-    }
+    public string ClockText => DebugDayClock.Format(TimeOfDay);
 
     public Color Ambient {
         get {

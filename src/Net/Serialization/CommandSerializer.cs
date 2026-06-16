@@ -22,7 +22,7 @@ public sealed class CommandSerializer {
         w.Write(command.Target.Value);
         w.Write(command.Destination.X);
         w.Write(command.Destination.Y);
-        w.Write(command.DefId ?? "");
+        Utf8Wire.Write(w, command.DefId ?? "");
         return ms.ToArray();
     }
 
@@ -40,7 +40,7 @@ public sealed class CommandSerializer {
             Source = new EntityId(r.ReadInt32()),
             Target = new EntityId(r.ReadInt32()),
             Destination = new FixedVector2(r.ReadInt32(), r.ReadInt32()),
-            DefId = r.ReadString()
+            DefId = Utf8Wire.Read(r)
         };
     }
 
@@ -52,6 +52,6 @@ public sealed class CommandSerializer {
         w.Write(command.Target.Value);
         w.Write(command.Destination.X);
         w.Write(command.Destination.Y);
-        w.Write(command.DefId ?? "");
+        Utf8Wire.Write(w, command.DefId ?? "");
     }
 }

@@ -13,11 +13,10 @@ namespace T1InvRec.Client.Debug;
 ///     Opens centered on the 1920×1080 plate; drag can leave that plate when the client is larger.
 /// </summary>
 public sealed class DebugTerminalOverlay {
-    private static readonly Color TitleInk = new(0x9E, 0x9E, 0x8A);
-    private static readonly Color Banner = new(148, 168, 184);
-    private static readonly Color Group = new(112, 148, 108);
-    private static readonly Color HelpMuted = new(102, 120, 133);
-    private static readonly Color GhostInk = new(78, 92, 104);
+    private static readonly Color TitleInk = new(0xE0, 0xDC, 0xB8);
+    private static readonly Color Banner = new(196, 220, 236);
+    private static readonly Color HelpMuted = new(156, 178, 192);
+    private static readonly Color GhostInk = new(132, 150, 164);
 
     private double _progressClock;
     private KeyboardState _previousKeyboard;
@@ -202,7 +201,7 @@ public sealed class DebugTerminalOverlay {
         var y = (float)logTop;
         for (var i = start; i < end; i++) {
             var entry = lines[i];
-            DrawLogLine(context, font, entry, panel.X + pad, y);
+            DrawLogLine(context, font, entry, panel, pad, y);
             y += CodeFont.LineHeight;
         }
 
@@ -228,12 +227,17 @@ public sealed class DebugTerminalOverlay {
         var hint = Session.SuggestionHint;
         var rest = Session.RemainingPlaceholders;
         var promptWidth = font.Measure(prompt).X;
-        float selX0 = 0f, selX1 = 0f;
+        foreach (var (x0, x1) in ParamWashes(font, origin.X + promptWidth, line, rest)) {
+            UiDraw.TextSelection(
+                context,
+                UiSnap.Rect(UiDraw.TextSelectSpan(x0, x1, origin.Y, CodeFont.LineHeight, font.InkTop, font.InkBottom)));
+        }
+
         if (Session.HasSelection) {
             var sel0 = Session.SelectionStart;
             var sel1 = sel0 + Session.SelectionLength;
-            selX0 = origin.X + font.Measure(prompt + line[..sel0]).X;
-            selX1 = origin.X + font.Measure(prompt + line[..sel1]).X;
+            var selX0 = origin.X + font.Measure(prompt + line[..sel0]).X;
+            var selX1 = origin.X + font.Measure(prompt + line[..sel1]).X;
             UiDraw.TextSelection(context, UiSnap.Rect(UiDraw.TextSelectSpan(selX0, selX1, origin.Y, CodeFont.LineHeight, font.InkTop, font.InkBottom)));
         }
 
@@ -274,16 +278,6 @@ public sealed class DebugTerminalOverlay {
             DrawLine(context, font, " ", x, origin.Y, GhostInk);
         } else if (hint.Length > 0) {
             DrawLine(context, font, "  → " + hint, x, origin.Y, GhostInk);
-        }
-
-        if (Session.HasSelection) {
-            DrawLine(
-                context,
-                font,
-                line[Session.SelectionStart..(Session.SelectionStart + Session.SelectionLength)],
-                selX0,
-                origin.Y,
-                UiTheme.TextSelectInk);
         }
 
         var caretOn = ((int)(_caretSeconds * 2.4) % 2) == 0;
@@ -693,7 +687,7 @@ public sealed class DebugTerminalOverlay {
             DebugLogKind.Output => Rgb(style.Output),
             DebugLogKind.Error => Rgb(style.Error),
             DebugLogKind.Banner => Banner,
-            DebugLogKind.Group => Group,
+            DebugLogKind.Group => Rgb(DebugGroupPalette.Style(null).Ink),
             DebugLogKind.Command => Rgb(style.Command),
             _ => HelpMuted
         };
@@ -706,9 +700,9 @@ public sealed class DebugTerminalOverlay {
     private Color HintInk() {
         var frame = Session.Runtime.Style.Frame;
         return new Color(
-            (byte)Math.Min(255, frame.R + 68),
-            (byte)Math.Min(255, frame.G + 68),
-            (byte)Math.Min(255, frame.B + 68));
+            (byte)Math.Min(255, frame.R + 108),
+            (byte)Math.Min(255, frame.G + 108),
+            (byte)Math.Min(255, frame.B + 108));
     }
 
     private Color RuleInk() {
@@ -723,7 +717,22 @@ public sealed class DebugTerminalOverlay {
         return new Color(rgb.R, rgb.G, rgb.B, alpha);
     }
 
-    private void DrawLogLine(UiContext context, CodeFont font, DebugLogLine entry, float x, float y) {
+    private void DrawLogLine(UiContext context, CodeFont font, DebugLogLine entry, Rectangle panel, float pad, float y) {
+        var x = panel.X + pad;
+        if (entry.Kind == DebugLogKind.Group) {
+            var group = DebugGroupPalette.Style(entry.Text);
+            var overflow = UiDraw.Overflows(Session.Scrollback.Count, _visibleLines);
+            var gutter = UiDraw.CodeScrollGutter(overflow);
+            var row = UiSnap.Rect(new Rectangle(
+                panel.X + 1,
+                (int)y,
+                Math.Max(0, panel.Width - 2 - gutter),
+                (int)CodeFont.LineHeight));
+            UiDraw.Fill(context, row, Rgb(group.Fill, group.FillAlpha));
+            DrawLine(context, font, entry.Text, x, y, Rgb(group.Ink));
+            return;
+        }
+
         if (entry.Kind == DebugLogKind.Command) {
             var tab = entry.Text.IndexOf('\t');
             if (tab >= 0) {
@@ -747,5 +756,50 @@ public sealed class DebugTerminalOverlay {
 
     private static void DrawLine(UiContext context, CodeFont font, string text, float x, float y, Color color) {
         font.Draw(context.SpriteBatch, text, new Vector2(x, y), color);
+    }
+
+    /// <summary>
+    ///     Olive plates under unedited parameter slots (camelCase names still in the line,
+    ///     and trailing ghosts). A slot drops the wash as soon as the player types a real value.
+    /// </summary>
+    private List<(float X0, float X1)> ParamWashes(
+        CodeFont font,
+        float x,
+        string line,
+        IReadOnlyList<DebugCommandParam> rest) {
+        var washes = new List<(float X0, float X1)>();
+        foreach (var (text, _, placeholder) in Session.InputPaint) {
+            var width = font.Measure(text).X;
+            if (placeholder && width > 0.5f) {
+                washes.Add((x, x + width));
+            }
+
+            x += width;
+        }
+
+        if (Session.SuggestionSuffix.Length > 0) {
+            x += font.Measure(Session.SuggestionSuffix).X;
+        }
+
+        if (rest.Count == 0) {
+            return washes;
+        }
+
+        var first = true;
+        foreach (var param in rest) {
+            if (!first || line.Length == 0 || !char.IsWhiteSpace(line[^1])) {
+                x += font.Measure(" ").X;
+            }
+
+            first = false;
+            var width = font.Measure(param.Name).X;
+            if (width > 0.5f) {
+                washes.Add((x, x + width));
+            }
+
+            x += width;
+        }
+
+        return washes;
     }
 }

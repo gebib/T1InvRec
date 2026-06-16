@@ -6,9 +6,10 @@ public sealed class UiDrawChromeTests {
     [Fact]
     public void SelectionAndWash_ComeFromThemeTokens() {
         Assert.Equal(UiTheme.TextSelect, UiTheme.OrangeGlow);
-        Assert.Equal(UiTheme.Orange.R, UiTheme.TextSelect.R);
-        Assert.True(UiTheme.TextSelect.A >= 140);
-        Assert.Equal(UiTheme.CyanSoft, UiTheme.TextSelectEdge);
+        Assert.True(UiTheme.TextSelect.G > UiTheme.TextSelect.R, "selection is olive, not orange");
+        Assert.True(UiTheme.TextSelect.G > UiTheme.TextSelect.B);
+        Assert.InRange(UiTheme.TextSelect.A, 80, 150);
+        Assert.Equal(0, UiTheme.TextSelectEdge.A);
         Assert.Equal(UiTheme.Ink, UiTheme.TextSelectInk);
         Assert.Equal(UiTheme.CyanSoft, UiTheme.Caret);
         Assert.Equal(36, UiTheme.FocusWash.A);

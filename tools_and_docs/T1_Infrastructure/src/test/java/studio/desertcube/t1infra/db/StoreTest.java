@@ -43,4 +43,17 @@ class StoreTest {
         assertEquals(Boolean.TRUE, lobby.get("ok"));
         assertEquals(1, store.listLobbies(null).size());
     }
+
+    @Test
+    void chatRoundTrip_keepsFourByteEmoji() {
+        InfraProperties props = new InfraProperties();
+        props.setDbPath(tmp.resolve("t1-utf8.sqlite3").toString());
+        store = new Store(props, new RequestLog());
+        String star = new String(Character.toChars(0x1F31F));
+        store.addChat(1, null, null, null, "global", star + star);
+        var rows = store.listChat(1, null, null, null, "global");
+        assertEquals(1, rows.size());
+        assertEquals(star + star, rows.get(0).get("text"));
+        assertEquals("utf8mb4", store.textEncoding());
+    }
 }

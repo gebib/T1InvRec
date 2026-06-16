@@ -98,6 +98,8 @@ public sealed class DebugCommandParamTests {
         var paint = DebugCommandParams.Paint("spawn defId intNumber", spawn);
         Assert.Contains(paint, part => part.Placeholder && part.Required && part.Text == "defId");
         Assert.Contains(paint, part => part.Placeholder && !part.Required && part.Text == "intNumber");
+        var edited = DebugCommandParams.Paint("spawn light_tank 4", spawn);
+        Assert.DoesNotContain(edited, part => part.Placeholder);
     }
 
     [Fact]

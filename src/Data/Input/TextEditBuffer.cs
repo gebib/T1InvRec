@@ -1,3 +1,6 @@
+using T1InvRec.Data.Chat;
+using T1InvRec.Data.Text;
+
 namespace T1InvRec.Data.Input;
 
 /// <summary>
@@ -35,10 +38,7 @@ public sealed class TextEditBuffer {
     }
 
     public void SetText(string text, int? caret = null) {
-        _text = text ?? "";
-        if (_text.Length > MaxLength) {
-            _text = _text[..MaxLength];
-        }
+        _text = Utf8Text.ClipGraphemes(Utf8Text.Sanitize(text, keepPendingHighSurrogate: true), MaxLength);
 
         var pos = caret ?? _text.Length;
         _caret = Math.Clamp(pos, 0, _text.Length);
@@ -64,8 +64,8 @@ public sealed class TextEditBuffer {
 
     private void Insert(string text, bool coalesceTyping) {
         text ??= "";
-        if (text.Length > MaxLength + 8) {
-            text = LimitUtf16(text, MaxLength + 8);
+        if (Utf8Text.GraphemeCount(text) > MaxLength + 8) {
+            text = Utf8Text.ClipGraphemes(text, MaxLength + 8);
         }
 
         text = FilterTypable(text);
@@ -73,21 +73,23 @@ public sealed class TextEditBuffer {
             return;
         }
 
-        var recoverable = HasSelection ? SelectionLength : 0;
-        var remaining = MaxLength - _text.Length + recoverable;
-        if (remaining <= 0) {
+        var recoverable = HasSelection ? Utf8Text.GraphemeCount(SelectedText) : 0;
+        var remaining = MaxLength - Utf8Text.GraphemeCount(_text) + recoverable;
+        var completesSurrogate = CompletesPendingSurrogate(text);
+        if (remaining <= 0 && !completesSurrogate) {
             return;
         }
 
         Capture(coalesceTyping);
         DeleteSelection();
-        remaining = MaxLength - _text.Length;
-        if (remaining <= 0) {
+        remaining = MaxLength - Utf8Text.GraphemeCount(_text);
+        completesSurrogate = CompletesPendingSurrogate(text);
+        if (remaining <= 0 && !completesSurrogate) {
             return;
         }
 
-        if (text.Length > remaining) {
-            text = LimitUtf16(text, remaining);
+        if (!completesSurrogate && Utf8Text.GraphemeCount(text) > remaining) {
+            text = Utf8Text.ClipGraphemes(text, remaining);
             if (text.Length == 0) {
                 return;
             }
@@ -95,6 +97,23 @@ public sealed class TextEditBuffer {
 
         _text = _text.Insert(_caret, text);
         _caret += text.Length;
+        _anchor = _caret;
+    }
+
+    public void ApplySmileys() {
+        var catalog = ChatSmileyCatalog.Current;
+        if (catalog.Items.Count == 0) {
+            return;
+        }
+
+        var (next, caret) = ChatSmileyShortcuts.Apply(_text, _caret, catalog);
+        if (next == _text && caret == _caret) {
+            return;
+        }
+
+        Capture(coalesceTyping: false);
+        _text = Utf8Text.ClipGraphemes(Utf8Text.Sanitize(next, keepPendingHighSurrogate: true), MaxLength);
+        _caret = Math.Clamp(caret, 0, _text.Length);
         _anchor = _caret;
     }
 
@@ -115,6 +134,10 @@ public sealed class TextEditBuffer {
                 continue;
             }
 
+            if (character == '\uFFFD') {
+                continue;
+            }
+
             if (character == '\n' || !char.IsControl(character)) {
                 builder.Append(character);
             }
@@ -124,20 +147,14 @@ public sealed class TextEditBuffer {
     }
 
     public static string LimitUtf16(string text, int maxLength) {
-        if (string.IsNullOrEmpty(text) || maxLength <= 0) {
-            return "";
-        }
+        return Utf8Text.ClipGraphemes(text, maxLength);
+    }
 
-        if (text.Length <= maxLength) {
-            return text;
-        }
-
-        var n = maxLength;
-        if (char.IsHighSurrogate(text[n - 1])) {
-            n--;
-        }
-
-        return n <= 0 ? "" : text[..n];
+    private bool CompletesPendingSurrogate(string text) {
+        return text.Length > 0
+            && char.IsLowSurrogate(text[0])
+            && _caret > 0
+            && char.IsHighSurrogate(_text[_caret - 1]);
     }
 
     public void ReplaceRange(int start, int length, string replacement) {
@@ -150,9 +167,7 @@ public sealed class TextEditBuffer {
 
         Capture(coalesceTyping: false);
         _text = _text.Remove(start, length).Insert(start, replacement);
-        if (_text.Length > MaxLength) {
-            _text = LimitUtf16(_text, MaxLength);
-        }
+        _text = Utf8Text.ClipGraphemes(Utf8Text.Sanitize(_text, keepPendingHighSurrogate: true), MaxLength);
 
         _caret = Math.Clamp(start + replacement.Length, 0, _text.Length);
         _anchor = _caret;
@@ -271,7 +286,7 @@ public sealed class TextEditBuffer {
         }
 
         Capture(false);
-        var from = Step(_caret, -1);
+        var from = Utf8Text.Retreat(_text, _caret);
         _text = _text.Remove(from, _caret - from);
         _caret = from;
         _anchor = _caret;
@@ -289,7 +304,7 @@ public sealed class TextEditBuffer {
         }
 
         Capture(false);
-        var to = Step(_caret, 1);
+        var to = Utf8Text.Advance(_text, _caret);
         _text = _text.Remove(_caret, to - _caret);
         _anchor = _caret;
     }
@@ -412,27 +427,7 @@ public sealed class TextEditBuffer {
             return;
         }
 
-        SetCaret(Step(_caret, delta), extend);
-    }
-
-    private int Step(int from, int delta) {
-        if (delta < 0) {
-            if (from <= 0) {
-                return 0;
-            }
-
-            return from >= 2 && char.IsLowSurrogate(_text[from - 1]) && char.IsHighSurrogate(_text[from - 2])
-                ? from - 2
-                : from - 1;
-        }
-
-        if (from >= _text.Length) {
-            return _text.Length;
-        }
-
-        return from + 1 < _text.Length && char.IsHighSurrogate(_text[from]) && char.IsLowSurrogate(_text[from + 1])
-            ? from + 2
-            : from + 1;
+        SetCaret(delta < 0 ? Utf8Text.Retreat(_text, _caret) : Utf8Text.Advance(_text, _caret), extend);
     }
 
     internal static bool IsWordChar(char c) {

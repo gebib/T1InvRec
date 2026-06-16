@@ -1,3 +1,5 @@
+using T1InvRec.Data.Chat;
+using T1InvRec.Tests;
 using T1InvRec.UI.HUD;
 
 namespace T1InvRec.Tests.UI;
@@ -76,5 +78,25 @@ public sealed class InGameChatTests {
         chat.OpenTeam();
         Assert.Equal("still typing", chat.Field.Text);
         Assert.Equal(ChatChannel.Team, chat.Channel);
+    }
+
+    [Fact]
+    public void Composer_WrapsAndGrowsUntilTheLimit() {
+        var chat = new InGameChatController();
+        Assert.True(chat.Field.Wrap);
+        Assert.True(chat.Field.MaxLines > 1);
+        Assert.Equal(1, chat.Field.MinLines);
+        Assert.Equal(InGameChatController.MaxInputLength, chat.Field.MaxLength);
+        Assert.True(chat.Field.ExpandSmileys);
+    }
+
+    [Fact]
+    public void Composer_TypedEmoticonBecomesSmiley() {
+        ChatSmileyCatalog.Load(TestPaths.ContentRoot);
+        var chat = new InGameChatController();
+        chat.OpenAll();
+        chat.Field.BeginEdit(gateChars: false);
+        chat.Field.AcceptString(":)");
+        Assert.Equal("😊", chat.Field.Text);
     }
 }

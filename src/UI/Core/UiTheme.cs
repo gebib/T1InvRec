@@ -18,13 +18,13 @@ public static class UiTheme {
     public static readonly Color Orange = new(232, 110, 56);
     public static readonly Color Ink = new(13, 31, 45);
     /// <summary>
-    ///     Selected-text plate. Amber so it reads on cyan chat and steel labels.
-    ///     Pair with <see cref="TextSelectEdge"/> and <see cref="TextSelectInk"/>.
+    ///     Selected-text plate. Dark olive wash so chat ink and color emoji stay readable.
+    ///     No rim — a second edge looked like a halo on pictographs.
     /// </summary>
-    public static readonly Color TextSelect = Alpha(Orange, 168);
-    /// <summary>1px cyan rim on the selection plate (hover language on an amber fill).</summary>
-    public static readonly Color TextSelectEdge = CyanSoft;
-    /// <summary>Glyphs drawn on the selection plate.</summary>
+    public static readonly Color TextSelect = new(42, 62, 46, 112);
+    /// <summary>Unused rim token; kept so call sites compile. Selection is fill-only.</summary>
+    public static readonly Color TextSelectEdge = new(42, 62, 46, 0);
+    /// <summary>Glyphs keep their own color on the selection plate (do not redraw).</summary>
     public static readonly Color TextSelectInk = Ink;
     /// <summary>Same wash as <see cref="TextSelect"/> (legacy name).</summary>
     public static readonly Color OrangeGlow = TextSelect;

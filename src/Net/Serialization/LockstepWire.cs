@@ -46,10 +46,10 @@ public static class LockstepWire {
         using var ms = new MemoryStream();
         using var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true);
         w.Write(KindHandshake);
-        w.Write(msg.MapId);
+        Utf8Wire.Write(w, msg.MapId);
         w.Write(msg.Seed);
-        w.Write(msg.DataHash);
-        w.Write(msg.SimHash);
+        Utf8Wire.Write(w, msg.DataHash);
+        Utf8Wire.Write(w, msg.SimHash);
         w.Write(msg.Ranked);
         w.Write(msg.AssignedPlayerId);
         w.Write(msg.DelayTicks);
@@ -85,10 +85,10 @@ public static class LockstepWire {
                 return true;
             case KindHandshake:
                 handshake = new HandshakeMessage {
-                    MapId = r.ReadString(),
+                    MapId = Utf8Wire.Read(r),
                     Seed = r.ReadInt32(),
-                    DataHash = r.ReadString(),
-                    SimHash = r.ReadString(),
+                    DataHash = Utf8Wire.Read(r),
+                    SimHash = Utf8Wire.Read(r),
                     Ranked = r.ReadBoolean(),
                     AssignedPlayerId = r.ReadInt32(),
                     DelayTicks = r.ReadInt32()

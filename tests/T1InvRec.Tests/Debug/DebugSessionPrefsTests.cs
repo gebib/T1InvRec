@@ -40,6 +40,7 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(8f, dest.SimSpeed);
         Assert.Equal(-2, dest.DayNightCycleSpeed);
         Assert.Equal(18, dest.FrozenHour);
+        Assert.Equal(DebugDayClock.AtHour(18), dest.FrozenTimeOfDay);
         Assert.True(dest.AutoSkirmish);
         Assert.Equal(7, dest.AutoSkirmishDifficulty);
         Assert.False(dest.AutoSkirmishCycleMaps);
@@ -98,6 +99,41 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(DebugTerminalStyle.DefaultOutput, runtime.Style.Output);
         Assert.Equal(DebugTerminalStyle.DefaultError, runtime.Style.Error);
         Assert.Equal(DebugTerminalStyle.DefaultCommand, runtime.Style.Command);
+    }
+
+    [Fact]
+    public void ApplyTo_UpgradesDullTerminalPalette() {
+        var runtime = new DebugRuntimeState();
+        var prefs = new DebugSessionPrefs {
+            Input = DebugTerminalStyle.DullInput.ToHex(),
+            Output = DebugTerminalStyle.DullOutput.ToHex(),
+            Error = DebugTerminalStyle.DullError.ToHex(),
+            Command = DebugTerminalStyle.DullCommand.ToHex()
+        };
+        prefs.ApplyTo(runtime);
+        Assert.Equal(DebugTerminalStyle.DefaultInput, runtime.Style.Input);
+        Assert.Equal(DebugTerminalStyle.DefaultOutput, runtime.Style.Output);
+        Assert.Equal(DebugTerminalStyle.DefaultError, runtime.Style.Error);
+        Assert.Equal(DebugTerminalStyle.DefaultCommand, runtime.Style.Command);
+    }
+
+    [Fact]
+    public void ApplyTo_LegacyFrozenHour_LocksClock() {
+        var runtime = new DebugRuntimeState();
+        var prefs = new DebugSessionPrefs { FrozenHour = 7 };
+        prefs.ApplyTo(runtime);
+        Assert.Equal(7, runtime.FrozenHour);
+        Assert.Equal(DebugDayClock.AtHour(7), runtime.FrozenTimeOfDay);
+    }
+
+    [Fact]
+    public void ApplyTo_FrozenTimeOfDay_KeepsMinutes() {
+        var source = new DebugRuntimeState {
+            FrozenTimeOfDay = DebugDayClock.AtHourMinute(7, 30)
+        };
+        var dest = new DebugRuntimeState();
+        DebugSessionPrefs.FromRuntime(source).ApplyTo(dest);
+        Assert.Equal(7 * 60 + 30, DebugDayClock.MinutesOf(dest.FrozenTimeOfDay!.Value));
     }
 
     [Fact]

@@ -205,6 +205,9 @@ public sealed class UiEngineTests {
         Assert.True(face.Measure("שלום", UiType.Caption).X > 12);
         Assert.True(face.Measure("สวัสดี", UiType.Caption).X > 12);
         Assert.True(face.Measure("नमस्ते", UiType.Caption).X > 12);
+        var emoji = char.ConvertFromUtf32(0x1F31F);
+        Assert.True(face.Measure(emoji, UiType.Caption).X > 8, "Noto Emoji fallback must draw 4-byte emoji");
+        Assert.Equal(UiScript.Emoji, UiTypeface.ScriptOf(emoji));
         Assert.Equal(UiScript.Extended, UiTypeface.ScriptOf("Γεια"));
         Assert.Equal(UiScript.Extended, UiTypeface.ScriptOf("สวัสดี"));
         Assert.Equal(UiScript.Japanese, UiTypeface.ScriptOf("こんにちは"));
@@ -263,5 +266,32 @@ public sealed class UiEngineTests {
             var ofl = Directory.GetFiles(dir, "OFL.txt").Concat(Directory.GetFiles(dir, "LICENSE.md")).Any();
             Assert.True(ofl, $"missing SIL OFL file next to {dir}");
         }
+    }
+
+    [Fact]
+    public void PaintRuns_KeepLatinSeparateFromEmojiAndSymbols() {
+        var star = char.ConvertFromUtf32(0x1F31F);
+        var runs = UiPaintRuns.Of("Hi " + star + " ∑");
+        Assert.Contains(runs, r => r.Script == UiScript.Latin && r.Text.Contains("Hi", StringComparison.Ordinal));
+        Assert.Contains(runs, r => r.Script == UiScript.Emoji);
+        Assert.Contains(runs, r => r.Script == UiScript.Symbols);
+        Assert.Equal(UiScript.Latin, UiTypeface.ScriptOf("Hi " + star));
+        Assert.Equal(UiScript.Emoji, UiTypeface.ScriptOf(star));
+        Assert.Equal(UiScript.Symbols, UiTypeface.ScriptOf("∑∞"));
+        Assert.True(UiTypeface.PixelSize(UiType.Caption, UiType.Face.Symbols.SizeEm)
+                    > UiTypeface.PixelSize(UiType.Caption));
+        Assert.True(UiTypeface.PixelSize(UiType.Caption, UiType.Face.Emoji.SizeEm)
+                    > UiTypeface.PixelSize(UiType.Caption));
+        Assert.Equal(
+            UiTypeface.LineBox(UiType.Caption),
+            UiTypeface.LineBox(UiType.Caption, star),
+            1);
+        Assert.True(UiColorEmoji.FontFileExists(TestPaths.ContentRoot));
+        Assert.True(
+            UiColorEmoji.SampleHasChromaticInk("😀", 64, TestPaths.ContentRoot),
+            "color emoji face must keep native palette (not grey outlines)");
+        Assert.True(
+            UiColorEmoji.SampleOpaqueToneCount("😀", 64, TestPaths.ContentRoot) >= 24,
+            "COLR faces should paint lighting, not a flat fill");
     }
 }

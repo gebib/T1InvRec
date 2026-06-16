@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/v1")
+@RequestMapping(path = "/v1", produces = "application/json;charset=UTF-8")
 public class StudioApiController {
     public static final String VERSION = "0.3.0";
 

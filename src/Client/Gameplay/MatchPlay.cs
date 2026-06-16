@@ -155,7 +155,11 @@ public sealed partial class MatchPlay : IDisposable {
         _audio.PlayMusic("menu");
     }
 
-    public void Update(GameTime gameTime, bool playable, IReadOnlyList<InputEvent>? events = null) {
+    public void Update(
+        GameTime gameTime,
+        bool playable,
+        IReadOnlyList<InputEvent>? events = null,
+        bool acceptInput = true) {
         if (_loop.Sim is null || _data is null || _device is null) {
             return;
         }
@@ -166,12 +170,13 @@ public sealed partial class MatchPlay : IDisposable {
         _hud.Time = (float)gameTime.TotalGameTime.TotalSeconds;
         var worldVw = Math.Max(64, vw);
         _audio.SetWorldView(worldVw, vh, _camera.ViewScale);
-        ApplyClock(FrozenHour, (float)gameTime.ElapsedGameTime.TotalSeconds, DayNightSpeed);
+        var runSim = playable && !FreezeGame;
+        ApplyClock(FrozenTimeOfDay, FreezeGame ? 0f : (float)gameTime.ElapsedGameTime.TotalSeconds, DayNightSpeed);
         _matchTime = gameTime.TotalGameTime.TotalSeconds;
 
         var mouse = DeviceInput.Mouse();
         var tick0 = _loop.Sim.Tick;
-        if (playable) {
+        if (runSim) {
             _loop.Pump(gameTime.ElapsedGameTime.TotalSeconds * _speed, (kind, x, y, playerId) => {
                 if (AudioManager.IsBaseControl(kind) && !HearEnemyBaseControl && !IsFriendly(playerId)) {
                     return;
@@ -189,13 +194,15 @@ public sealed partial class MatchPlay : IDisposable {
             }
         }
 
-        _debugSimSteps = playable ? _loop.Sim.Tick - tick0 : 0;
+        _debugSimSteps = runSim ? _loop.Sim.Tick - tick0 : 0;
 
         _hud.Layout(vw, vh, UiScale);
 
-        if (playable) {
+        if (runSim) {
             if (_loop.Snapshot is { } live) {
-                if (!InputListen.WindowActive) {
+                if (!acceptInput) {
+                    _cursor.Kind = RtsCursorKind.Default;
+                } else if (!InputListen.WindowActive) {
                     _input.ResetPointer();
                     _hud.ResetPointer();
                 } else {
@@ -337,7 +344,9 @@ public sealed partial class MatchPlay : IDisposable {
         _cursor.Draw(batch, _textures);
     }
 
-    public int? FrozenHour { get; set; }
+    public float? FrozenTimeOfDay { get; set; }
+    public bool FreezeGame { get; set; }
+    public float TimeOfDay => _world.DayNight.TimeOfDay;
     public float GameSpeed {
         get => _speed;
         set => _speed = Math.Clamp(value, 0f, 20f);
@@ -452,7 +461,8 @@ public sealed partial class MatchPlay : IDisposable {
             MapH = _loop.Sim.Map.Height,
             Fog = _fog,
             Clock = _world.DayNight.ClockText,
-            FrozenHour = FrozenHour,
+            DayFrozen = FrozenTimeOfDay is not null,
+            GameFrozen = FreezeGame,
             Winner = winner,
             LocalWon = winner == p,
             PlaceMode = _input.PlaceDefId,
@@ -466,12 +476,13 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     /// <summary>Locks or advances the day/night cycle. Uses real time and its own speed, never sim speed.</summary>
-    public void ApplyClock(int? frozenHour, float dt = 0f, float dayNightSpeed = 1f) {
-        if (frozenHour is { } hour) {
-            _world.DayNight.FreezeAtHour(hour);
+    public void ApplyClock(float? frozenTimeOfDay, float dt = 0f, float dayNightSpeed = 1f) {
+        if (frozenTimeOfDay is { } time) {
+            _world.DayNight.FreezeAt(time);
             return;
         }
 
+        _world.DayNight.Unfreeze();
         if (dt > 0f) {
             _world.DayNight.Update(dt, dayNightSpeed);
         }

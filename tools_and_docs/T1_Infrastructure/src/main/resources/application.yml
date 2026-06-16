@@ -1,6 +1,11 @@
 server:
   address: 0.0.0.0
   port: 5055
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
 
 spring:
   application:
@@ -8,6 +13,8 @@ spring:
   main:
     headless: false
     banner-mode: console
+  jackson:
+    default-property-inclusion: non_null
 
 t1infra:
   expected-data-hash: "8b30ef9bea1dad5d1942ec8f708c3089e14e5de8605434d75ce9ec6fdfbeff9e"

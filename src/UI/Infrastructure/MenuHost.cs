@@ -298,6 +298,22 @@ public sealed class MenuHost {
         }
     }
 
+    public void AcceptText(string text) {
+        if (string.IsNullOrEmpty(text)) {
+            return;
+        }
+
+        var field = TypeField();
+        if (field is null) {
+            return;
+        }
+
+        field.AcceptString(text);
+        if (field.Editing) {
+            Focus(field);
+        }
+    }
+
     private UiTextField? TypeField() {
         if (FocusedField is { Editing: true }) {
             return FocusedField;

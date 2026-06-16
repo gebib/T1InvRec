@@ -7,6 +7,7 @@
         <PackageReference Include="FontStashSharp.MonoGame" Version="1.5.6" />
         <PackageReference Include="FontStashSharp.TextShapers.HarfBuzz" Version="1.2.6" />
         <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+        <PackageReference Include="SkiaSharp" Version="2.88.9" />
         <ProjectReference Include="..\Data\Data.csproj" />
     </ItemGroup>
 </Project>

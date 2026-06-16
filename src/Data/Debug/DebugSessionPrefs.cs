@@ -15,6 +15,7 @@ public sealed class DebugSessionPrefs {
     public bool HearEnemyBaseControl { get; set; }
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
+    public float? FrozenTimeOfDay { get; set; }
     public int? FrozenHour { get; set; }
     public bool AutoSkirmish { get; set; }
     public int AutoSkirmishDifficulty { get; set; } = 2;
@@ -43,6 +44,7 @@ public sealed class DebugSessionPrefs {
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
             GameSpeedSetting = runtime.GameSpeedSetting,
             DayNightCycleSpeed = runtime.DayNightCycleSpeed,
+            FrozenTimeOfDay = runtime.FrozenTimeOfDay,
             FrozenHour = runtime.FrozenHour,
             AutoSkirmish = runtime.AutoSkirmish,
             AutoSkirmishDifficulty = runtime.AutoSkirmishDifficulty,
@@ -71,7 +73,13 @@ public sealed class DebugSessionPrefs {
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;
         runtime.GameSpeedSetting = Math.Clamp(GameSpeedSetting, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.DayNightCycleSpeed = Math.Clamp(DayNightCycleSpeed, DebugTimeScale.Min, DebugTimeScale.Max);
-        runtime.FrozenHour = FrozenHour is { } hour ? Math.Clamp(hour, 0, 23) : null;
+        if (FrozenTimeOfDay is { } time) {
+            runtime.FrozenTimeOfDay = DebugDayClock.Wrap(time);
+        } else if (FrozenHour is { } hour) {
+            runtime.FrozenTimeOfDay = DebugDayClock.AtHour(hour);
+        } else {
+            runtime.FrozenTimeOfDay = null;
+        }
         runtime.AutoSkirmish = AutoSkirmish;
         runtime.AutoSkirmishDifficulty = AiDifficultyCatalog.ClampLevel(AutoSkirmishDifficulty);
         runtime.AutoSkirmishCycleMaps = AutoSkirmishCycleMaps;
@@ -93,23 +101,35 @@ public sealed class DebugSessionPrefs {
         }
 
         if (DebugRgb.TryParse(Input, out var input)) {
-            style.Input = DebugTerminalStyle.UpgradeLegacy(
-                input, DebugTerminalStyle.LegacyInput, DebugTerminalStyle.DefaultInput);
+            style.Input = DebugTerminalStyle.UpgradeFactory(
+                input,
+                DebugTerminalStyle.LegacyInput,
+                DebugTerminalStyle.DullInput,
+                DebugTerminalStyle.DefaultInput);
         }
 
         if (DebugRgb.TryParse(Output, out var output)) {
-            style.Output = DebugTerminalStyle.UpgradeLegacy(
-                output, DebugTerminalStyle.LegacyOutput, DebugTerminalStyle.DefaultOutput);
+            style.Output = DebugTerminalStyle.UpgradeFactory(
+                output,
+                DebugTerminalStyle.LegacyOutput,
+                DebugTerminalStyle.DullOutput,
+                DebugTerminalStyle.DefaultOutput);
         }
 
         if (DebugRgb.TryParse(Error, out var error)) {
-            style.Error = DebugTerminalStyle.UpgradeLegacy(
-                error, DebugTerminalStyle.LegacyError, DebugTerminalStyle.DefaultError);
+            style.Error = DebugTerminalStyle.UpgradeFactory(
+                error,
+                DebugTerminalStyle.LegacyError,
+                DebugTerminalStyle.DullError,
+                DebugTerminalStyle.DefaultError);
         }
 
         if (DebugRgb.TryParse(Command, out var command)) {
-            style.Command = DebugTerminalStyle.UpgradeLegacy(
-                command, DebugTerminalStyle.LegacyCommand, DebugTerminalStyle.DefaultCommand);
+            style.Command = DebugTerminalStyle.UpgradeFactory(
+                command,
+                DebugTerminalStyle.LegacyCommand,
+                DebugTerminalStyle.DullCommand,
+                DebugTerminalStyle.DefaultCommand);
         }
 
         style.WindowWidth = Math.Clamp(WindowWidth, DebugTerminalWindow.MinWidth, DebugTerminalWindow.MaxWidth);

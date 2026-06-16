@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Text;
 using T1InvRec.UI.Widgets;
 
 namespace T1InvRec.UI.Core;
@@ -210,12 +211,9 @@ public sealed class UiTextPick {
         });
     }
 
-    /// <summary>Navy glyphs on the selection plate so cyan/steel chat still reads.</summary>
+    /// <summary>Selection is a wash only. Redrawing glyphs doubled emoji and made a halo.</summary>
     public void DrawSelectedInk(UiContext context) {
-        EachVisibleSlice(context, (slice, x0, _, drawY) => {
-            var pos = new Vector2(x0, drawY);
-            DrawSlice(context, slice, pos, UiTheme.TextSelectInk);
-        });
+        _ = context;
     }
 
     public void DrawLines(UiContext context, Color color) {
@@ -269,6 +267,8 @@ public sealed class UiTextPick {
             var text = Doc.Line(i);
             var startCol = i == from.Line ? from.Col : 0;
             var endCol = i == to.Line ? to.Col : text.Length;
+            startCol = Utf8Text.AlignDown(text, startCol);
+            endCol = Utf8Text.AlignEnd(text, endCol);
             startCol = Math.Clamp(startCol, 0, text.Length);
             endCol = Math.Clamp(endCol, 0, text.Length);
             if (endCol <= startCol) {
@@ -347,14 +347,18 @@ public sealed class UiTextPick {
         }
 
         var best = 0;
-        for (var i = 1; i <= text.Length; i++) {
-            var width = measure(text[..i]);
+        var i = 0;
+        while (i < text.Length) {
+            var next = Utf8Text.Advance(text, i);
+            var width = measure(text[..next]);
             if (width <= localX) {
-                best = i;
-            } else {
-                var prev = measure(text[..(i - 1)]);
-                return localX - prev < width - localX ? i - 1 : i;
+                best = next;
+                i = next;
+                continue;
             }
+
+            var prev = i == 0 ? 0f : measure(text[..i]);
+            return localX - prev < width - localX ? i : next;
         }
 
         return best;

@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import studio.desertcube.t1infra.config.InfraProperties;
 import studio.desertcube.t1infra.log.RequestLog;
 import studio.desertcube.t1infra.seed.SeedCatalog;
+import studio.desertcube.t1infra.text.UnicodeText;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +22,7 @@ import java.util.Map;
 
 @Component
 public class Store {
+    /** SQLite TEXT is UTF-8, including 4-byte emoji (utf8mb4 equivalent). */
     private static final String SCHEMA = """
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS accounts (
@@ -209,6 +211,7 @@ public class Store {
                 st.execute("PRAGMA foreign_keys = ON");
                 st.execute("PRAGMA journal_mode=WAL");
                 st.execute("PRAGMA synchronous=NORMAL");
+                st.execute("PRAGMA encoding = 'UTF-8'");
             }
             conn.setAutoCommit(false);
             try (Statement st = conn.createStatement()) {
@@ -256,6 +259,7 @@ public class Store {
         exec("INSERT OR IGNORE INTO meta(key, value) VALUES ('expected_data_hash', ?)", props.getExpectedDataHash());
         exec("UPDATE meta SET value = ? WHERE key = 'expected_data_hash'", props.getExpectedDataHash());
         exec("INSERT OR IGNORE INTO meta(key, value) VALUES ('season', 'dev-season-1')");
+        exec("INSERT OR IGNORE INTO meta(key, value) VALUES ('text_encoding', ?)", UnicodeText.ENCODING_NAME);
     }
 
     private void ensureColumn(String table, String name, String decl) {
@@ -324,6 +328,11 @@ public class Store {
     public synchronized String expectedDataHash() {
         var rows = query("SELECT value FROM meta WHERE key = 'expected_data_hash'");
         return rows.isEmpty() ? props.getExpectedDataHash() : str(rows.get(0).get("value"));
+    }
+
+    public synchronized String textEncoding() {
+        var rows = query("SELECT value FROM meta WHERE key = 'text_encoding'");
+        return rows.isEmpty() ? UnicodeText.ENCODING_NAME : str(rows.get(0).get("value"));
     }
 
     public synchronized int accountCount() {
@@ -1024,7 +1033,7 @@ public class Store {
     }
 
     public synchronized Map<String, Object> addChat(int fromId, Integer toId, String lobbyId, String matchId, String channel, String text) {
-        String clipped = text == null ? "" : text.substring(0, Math.min(text.length(), 512));
+        String clipped = UnicodeText.clipChat(text);
         String ch = channel;
         if (ch == null || ch.isBlank()) {
             if (lobbyId != null && !lobbyId.isBlank()) {

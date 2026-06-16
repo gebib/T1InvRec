@@ -137,6 +137,26 @@ public static class UiType {
             public const float LineHeightEm = SampleLineHeight / SampleSize;
         }
 
+        /// <summary>
+        ///     Color emoji (Segoe / Noto COLR) and Noto Emoji outline fallback.
+        ///     SizeEm matches Orbitron cap height; line box stays the Latin chat row.
+        /// </summary>
+        public static class Emoji {
+            public const float SizeEm = 1.5f;
+            public const float TrackingEm = 0.02f;
+            public const float LineHeightEm = SampleLineHeight / (SampleSize * SizeEm);
+        }
+
+        /// <summary>
+        ///     Noto Sans Symbols 2 — arrows, math, geometric, dingbats.
+        ///     Regular-weight symbols look tiny next to Orbitron Bold at the same px.
+        /// </summary>
+        public static class Symbols {
+            public const float SizeEm = 1.48f;
+            public const float TrackingEm = 0.04f;
+            public const float LineHeightEm = SampleLineHeight / (SampleSize * SizeEm);
+        }
+
         public static UiTypeTune Of(UiScript script) {
             return script switch {
                 UiScript.Ethiopic => Tune(NotoSansEthiopic.SizeEm, NotoSansEthiopic.TrackingEm, NotoSansEthiopic.LineHeightEm),
@@ -146,6 +166,8 @@ public static class UiType {
                 UiScript.Cjk => Tune(NotoSansSc.SizeEm, NotoSansSc.TrackingEm, NotoSansSc.LineHeightEm),
                 UiScript.Cyrillic => Tune(Exo2.SizeEm, Exo2.TrackingEm, Exo2.LineHeightEm),
                 UiScript.Extended => Tune(NotoSans.SizeEm, NotoSans.TrackingEm, NotoSans.LineHeightEm),
+                UiScript.Emoji => Tune(Emoji.SizeEm, Emoji.TrackingEm, Emoji.LineHeightEm),
+                UiScript.Symbols => Tune(Symbols.SizeEm, Symbols.TrackingEm, Symbols.LineHeightEm),
                 _ => Tune(Orbitron.SizeEm, Orbitron.TrackingEm, Orbitron.LineHeightEm)
             };
         }
@@ -324,7 +346,9 @@ public enum UiScript {
     Hangul,
     Arabic,
     Ethiopic,
-    Extended
+    Extended,
+    Emoji,
+    Symbols
 }
 
 /// <summary>Resolved size / tracking / leading. Tune <see cref="UiType.Face"/> or <see cref="UiType.Locale"/>.</summary>

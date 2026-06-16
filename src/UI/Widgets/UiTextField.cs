@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Text;
 using T1InvRec.UI.Core;
 
 namespace T1InvRec.UI.Widgets;
@@ -74,6 +75,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
     public bool HasSelection => _edit.HasSelection;
     public bool CanTypeToEdit => Visible && Focused;
     public static UiTextField? TypeTarget { get; private set; }
+    public bool ExpandSmileys { get; set; }
     public event Action<string>? Submitted;
 
     public void BeginEdit() {
@@ -100,6 +102,10 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
     }
 
     public void AcceptChar(char c) {
+        if (c == '\uFFFD') {
+            return;
+        }
+
         if (char.IsHighSurrogate(c)) {
             _pendingHigh = c;
             return;
@@ -137,6 +143,33 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         TypePair(c.ToString());
     }
 
+    public void InsertText(string text) {
+        if (string.IsNullOrEmpty(text)) {
+            return;
+        }
+
+        TypePair(text);
+    }
+
+    public void AcceptString(string text) {
+        if (string.IsNullOrEmpty(text)) {
+            return;
+        }
+
+        var i = 0;
+        while (i < text.Length) {
+            var next = Utf8Text.Advance(text, i);
+            var grapheme = text[i..next];
+            if (grapheme.Length == 1) {
+                AcceptChar(grapheme[0]);
+            } else {
+                TypePair(grapheme);
+            }
+
+            i = next;
+        }
+    }
+
     public static bool IsTypable(char c) {
         return c == '\n' || !char.IsControl(c);
     }
@@ -154,10 +187,17 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
 
         if (text.Length == 1) {
             _edit.Insert(text[0]);
-            return;
+        } else {
+            _edit.Insert(text);
         }
 
-        _edit.Insert(text);
+        ExpandNow();
+    }
+
+    private void ExpandNow() {
+        if (ExpandSmileys) {
+            _edit.ApplySmileys();
+        }
     }
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
@@ -237,6 +277,8 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
 
             _edit.Apply(action);
         }
+
+        ExpandNow();
     }
 
     public override void Draw(UiContext context) {
@@ -255,7 +297,8 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         float inkTop = 0f, inkBottom = lineH;
         context.Typeface?.InkVertical(Scale, shown, out inkTop, out inkBottom);
         var origin = AlignFieldText(Bounds, 0, lineH, centerX: false);
-        if (!Wrap) {
+        var singleLine = !Wrap || spans.Count <= 1;
+        if (singleLine) {
             origin.Y = MathF.Round(UiDraw.AlignInk(origin.Y, lineH, inkTop, inkBottom));
         } else {
             origin.Y = Bounds.Y + FieldPadY();
@@ -272,10 +315,6 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
             var slice = shown.Substring(spans[i].Start, spans[i].Length);
             var y = origin.Y + (i - _viewLine) * lineH;
             UiDraw.Text(context, slice, new Vector2(origin.X, y), color, Scale);
-        }
-
-        if (Editing && _edit.HasSelection && !empty) {
-            DrawWrappedSelectedInk(context, spans, origin.X, origin.Y, lineH);
         }
 
         if (Editing && (int)(context.MenuTime * 2) % 2 == 0) {
@@ -457,8 +496,9 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         float lineH,
         float inkTop,
         float inkBottom) {
-        var from = _edit.SelectionStart;
-        var to = from + _edit.SelectionLength;
+        var text = _edit.Text;
+        var from = Utf8Text.AlignDown(text, _edit.SelectionStart);
+        var to = Utf8Text.AlignEnd(text, _edit.SelectionStart + _edit.SelectionLength);
         var visible = VisibleLineCount(spans.Count);
         var last = Math.Min(spans.Count, _viewLine + visible);
         for (var i = _viewLine; i < last; i++) {
@@ -468,34 +508,10 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
                 continue;
             }
 
-            var line = _edit.Text;
-            var x0 = originX + UiDraw.Measure(context, line.Substring(spans[i].Start, a - spans[i].Start), Scale).X;
-            var x1 = originX + UiDraw.Measure(context, line.Substring(spans[i].Start, b - spans[i].Start), Scale).X;
+            var x0 = originX + UiDraw.Measure(context, text.Substring(spans[i].Start, a - spans[i].Start), Scale).X;
+            var x1 = originX + UiDraw.Measure(context, text.Substring(spans[i].Start, b - spans[i].Start), Scale).X;
             var y = originY + (i - _viewLine) * lineH;
             UiDraw.TextSelection(context, UiDraw.TextSelectSpan(x0, x1, y, lineH, inkTop, inkBottom));
-        }
-    }
-
-    private void DrawWrappedSelectedInk(
-        UiContext context,
-        List<(int Start, int Length)> spans,
-        float originX,
-        float originY,
-        float lineH) {
-        var from = _edit.SelectionStart;
-        var to = from + _edit.SelectionLength;
-        var visible = VisibleLineCount(spans.Count);
-        var last = Math.Min(spans.Count, _viewLine + visible);
-        for (var i = _viewLine; i < last; i++) {
-            var a = Math.Max(from, spans[i].Start);
-            var b = Math.Min(to, spans[i].Start + spans[i].Length);
-            if (b <= a) {
-                continue;
-            }
-
-            var x0 = originX + UiDraw.Measure(context, _edit.Text.Substring(spans[i].Start, a - spans[i].Start), Scale).X;
-            var y = originY + (i - _viewLine) * lineH;
-            UiDraw.Text(context, _edit.Text[a..b], new Vector2(x0, y), UiTheme.TextSelectInk, Scale);
         }
     }
 

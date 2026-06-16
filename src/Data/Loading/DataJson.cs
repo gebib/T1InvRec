@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -13,7 +14,7 @@ internal static class DataJson {
     };
 
     public static T Required<T>(string path) {
-        var json = File.ReadAllText(path);
+        var json = File.ReadAllText(path, Encoding.UTF8);
         var value = JsonSerializer.Deserialize<T>(json, Options);
         if (value is null) {
             throw new InvalidDataException($"Failed to deserialize {path}");

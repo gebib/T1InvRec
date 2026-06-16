@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.Text;
 
 namespace T1InvRec.UI.Core;
 
@@ -73,10 +74,10 @@ public static class ChatLinePaint {
         var end = start + Math.Max(0, length);
         foreach (var run in runs) {
             var runEnd = cursor + run.Text.Length;
-            var a = Math.Max(start, cursor);
-            var b = Math.Min(end, runEnd);
+            var a = Utf8Text.AlignDown(run.Text, Math.Max(start, cursor) - cursor);
+            var b = Utf8Text.AlignDown(run.Text, Math.Min(end, runEnd) - cursor);
             if (b > a) {
-                sliced.Add(new UiGlyphRun(run.Text[(a - cursor)..(b - cursor)], run.Color));
+                sliced.Add(new UiGlyphRun(run.Text[a..b], run.Color));
             }
 
             cursor = runEnd;

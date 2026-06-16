@@ -154,8 +154,9 @@ public sealed class PlayDebugOverlay {
         }
 
         var fog = info.Fog ? "FOG ON" : "fog off";
-        var freeze = info.FrozenHour is { } hour ? $" freeze {hour:00}h" : "";
-        Add($"MAP   {info.MapId}  {info.MapW}x{info.MapH} tiles  {info.MapW * WorldMetrics.MetersPerTile}×{info.MapH * WorldMetrics.MetersPerTile} m  {fog}  {info.Clock}{freeze}", World);
+        var freeze = info.DayFrozen ? " day-freeze" : "";
+        var sim = info.GameFrozen ? " sim-freeze" : "";
+        Add($"MAP   {info.MapId}  {info.MapW}x{info.MapH} tiles  {info.MapW * WorldMetrics.MetersPerTile}×{info.MapH * WorldMetrics.MetersPerTile} m  {fog}  {info.Clock}{freeze}{sim}", World);
 
         var matchAi = info.MatchAiDifficulty >= 0
             ? AiDifficultyCatalog.DebugLabel(info.MatchAiDifficulty)
@@ -230,7 +231,8 @@ public sealed class MatchDebugInfo {
     public int MapH { get; init; }
     public bool Fog { get; init; }
     public string Clock { get; init; } = "";
-    public int? FrozenHour { get; init; }
+    public bool DayFrozen { get; init; }
+    public bool GameFrozen { get; init; }
     public int Winner { get; init; } = -1;
     public bool LocalWon { get; init; }
     public string? PlaceMode { get; init; }

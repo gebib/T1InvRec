@@ -2,6 +2,7 @@ using System.Text.Json;
 using T1InvRec.Backend;
 using T1InvRec.Backend.Api;
 using T1InvRec.Data.Menus;
+using T1InvRec.Data.Text;
 using T1InvRec.UI.Infrastructure;
 
 namespace T1InvRec.Client.Services;
@@ -200,7 +201,7 @@ public sealed class StudioMenuClient : IStudioMenuClient {
     }
 
     public async Task SendChatAsync(int? peerId, string text) {
-        await _backend.PostJsonAsync("v1/chat", new { fromId = AccountId, toId = peerId, text }).ConfigureAwait(false);
+        await _backend.PostJsonAsync("v1/chat", new { fromId = AccountId, toId = peerId, text = Utf8Text.ClipChat(text) }).ConfigureAwait(false);
     }
 
     public Task<IReadOnlyList<MenuChatLine>> FetchLobbyChatAsync(string lobbyId) {
@@ -212,11 +213,11 @@ public sealed class StudioMenuClient : IStudioMenuClient {
     }
 
     public async Task SendLobbyChatAsync(string lobbyId, string text) {
-        await _backend.PostJsonAsync("v1/chat", new { fromId = AccountId, lobbyId, text }).ConfigureAwait(false);
+        await _backend.PostJsonAsync("v1/chat", new { fromId = AccountId, lobbyId, text = Utf8Text.ClipChat(text) }).ConfigureAwait(false);
     }
 
     public async Task SendChannelChatAsync(string channel, string text) {
-        await _backend.PostJsonAsync("v1/chat", new { fromId = AccountId, channel, text }).ConfigureAwait(false);
+        await _backend.PostJsonAsync("v1/chat", new { fromId = AccountId, channel, text = Utf8Text.ClipChat(text) }).ConfigureAwait(false);
     }
 
     public async Task SetBlockAsync(int targetId, bool blocked) {
