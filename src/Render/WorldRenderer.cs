@@ -51,7 +51,7 @@ public sealed class WorldRenderer {
         bool showMapBounds = false,
         bool collisionBoxes = false,
         Action<SpriteBatch>? afterGround = null) {
-        device.Clear(Color.Lerp(new Color(10, 14, 22), DayNight.Ambient, 0.15f));
+        device.Clear(Color.Lerp(new Color(4, 6, 14), DayNightCycle.Albedo(DayNight.Ambient), 0.5f));
         DrawBatch.Begin(spriteBatch);
         _terrain.Draw(spriteBatch, map, snapshot, camera, textures, pixel, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         _fog.Draw(spriteBatch, pixel, map, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);

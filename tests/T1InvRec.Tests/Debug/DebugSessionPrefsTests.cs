@@ -14,10 +14,10 @@ public sealed class DebugSessionPrefsTests {
             HearEnemyBaseControl = true,
             GameSpeedSetting = 8,
             DayNightCycleSpeed = -2,
-            FrozenHour = 18,
             AutoSkirmish = true
         };
         source.AutoSkirmishDifficulty = 7;
+        source.AutoSkirmishPlayerCount = 6;
         source.AutoSkirmishCycleMaps = false;
         source.AutoSkirmishMapId = "Sk_1v1_hilo";
         source.AutoSkirmishCycleIndex = 3;
@@ -39,10 +39,9 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(8, dest.GameSpeedSetting);
         Assert.Equal(8f, dest.SimSpeed);
         Assert.Equal(-2, dest.DayNightCycleSpeed);
-        Assert.Equal(18, dest.FrozenHour);
-        Assert.Equal(DebugDayClock.AtHour(18), dest.FrozenTimeOfDay);
         Assert.True(dest.AutoSkirmish);
         Assert.Equal(7, dest.AutoSkirmishDifficulty);
+        Assert.Equal(6, dest.AutoSkirmishPlayerCount);
         Assert.False(dest.AutoSkirmishCycleMaps);
         Assert.Equal("Sk_1v1_hilo", dest.AutoSkirmishMapId);
         Assert.Equal(3, dest.AutoSkirmishCycleIndex);
@@ -115,25 +114,6 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(DebugTerminalStyle.DefaultOutput, runtime.Style.Output);
         Assert.Equal(DebugTerminalStyle.DefaultError, runtime.Style.Error);
         Assert.Equal(DebugTerminalStyle.DefaultCommand, runtime.Style.Command);
-    }
-
-    [Fact]
-    public void ApplyTo_LegacyFrozenHour_LocksClock() {
-        var runtime = new DebugRuntimeState();
-        var prefs = new DebugSessionPrefs { FrozenHour = 7 };
-        prefs.ApplyTo(runtime);
-        Assert.Equal(7, runtime.FrozenHour);
-        Assert.Equal(DebugDayClock.AtHour(7), runtime.FrozenTimeOfDay);
-    }
-
-    [Fact]
-    public void ApplyTo_FrozenTimeOfDay_KeepsMinutes() {
-        var source = new DebugRuntimeState {
-            FrozenTimeOfDay = DebugDayClock.AtHourMinute(7, 30)
-        };
-        var dest = new DebugRuntimeState();
-        DebugSessionPrefs.FromRuntime(source).ApplyTo(dest);
-        Assert.Equal(7 * 60 + 30, DebugDayClock.MinutesOf(dest.FrozenTimeOfDay!.Value));
     }
 
     [Fact]

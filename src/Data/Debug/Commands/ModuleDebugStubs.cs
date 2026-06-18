@@ -72,34 +72,32 @@ public static class OutcomeDebugCommands {
 }
 
 public static class TimeDebugCommands {
-    private const string FreezeTheDayUsage = "usage: freeze_the_day [timeOrEnabled]   (true | false | 0–23 | HH:MM)";
-
     public static void Register(DebugCommandRegistry registry) {
-        registry.Register("game_speed", "game_speed <intSpeed>", "Sets sim speed (-10..20, 1 = normal). Independent of day/night.", "Time", SetGameSpeed, "set_game_speed", "speed");
-        registry.Register("day_night_speed", "day_night_speed <intSpeed>", "Sets day/night speed (-10..20). Independent of sim speed.", "Time", SetDayNightSpeed, "set_day_night_cycle_speed");
-        registry.Register("pause", "pause [isEnabled]", "Pauses or resumes the match. Not implemented yet.", "Time", ctx => {
-            if (!ctx.RequireMatch("pause")) {
-                return;
-            }
-
-            ctx.NotImplementedYet("pause");
-        });
         registry.Register(
-            "freeze_the_day",
-            "freeze_the_day [timeOrEnabled]",
-            "Locks the day/night clock at a time, at now (true), or resumes from here (false).",
+            "game_speed",
+            "game_speed <intSpeed>",
+            "Sets match sim speed (-10..20, 1 = normal). Does not change the clock.",
             "Time",
-            FreezeTheDay,
-            "freeze_hour",
-            "freeze_time_at",
-            "freeze_day");
+            SetGameSpeed,
+            "speed");
+        registry.Register(
+            "day_night_speed",
+            "day_night_speed <intSpeed>",
+            "Sets how fast the clock and lighting run together (-10..20, 1 = normal).",
+            "Time",
+            SetDayNightSpeed);
+        registry.Register(
+            "time_of_day",
+            "time_of_day [HH | HH:MM]",
+            "Jumps the clock and lighting to that time. The cycle keeps running.",
+            "Time",
+            SetTimeOfDay);
         registry.Register(
             "freeze_the_game",
             "freeze_the_game [isEnabled]",
-            "Freezes all match simulation at this frame. false resumes from the same tick.",
+            "Holds sim, clock, and day/night at this frame. false resumes from here.",
             "Time",
-            FreezeTheGame,
-            "freeze_game");
+            FreezeTheGame);
     }
 
     private static void SetGameSpeed(DebugCommandContext ctx) {
@@ -111,6 +109,26 @@ public static class TimeDebugCommands {
 
     private static void SetDayNightSpeed(DebugCommandContext ctx) {
         SetScale(ctx, "day_night_speed", get: () => ctx.Runtime.DayNightCycleSpeed, set: v => ctx.Runtime.DayNightCycleSpeed = v);
+    }
+
+    private static void SetTimeOfDay(DebugCommandContext ctx) {
+        if (!ctx.RequireMatch("time_of_day")) {
+            return;
+        }
+
+        if (ctx.Args.Count == 0) {
+            ctx.Print("time_of_day: " + DebugDayClock.Format(ctx.Runtime.TimeOfDay));
+            return;
+        }
+
+        if (!DebugDayClock.TryParse(ctx.Args[0], out var time)) {
+            ctx.PrintError("usage: time_of_day [HH | HH:MM]");
+            return;
+        }
+
+        ctx.Runtime.JumpTimeOfDay = time;
+        ctx.Runtime.TimeOfDay = time;
+        ctx.Print("time_of_day: " + DebugDayClock.Format(time));
     }
 
     private static void SetScale(DebugCommandContext ctx, string name, Func<int> get, Action<int> set) {
@@ -130,58 +148,6 @@ public static class TimeDebugCommands {
 
         set(setting);
         ctx.Print(name + ": " + DebugTimeScale.Format(setting));
-    }
-
-    private static void FreezeTheDay(DebugCommandContext ctx) {
-        if (!ctx.RequireMatch("freeze_the_day")) {
-            return;
-        }
-
-        if (ctx.Args.Count == 0) {
-            if (ctx.Runtime.FrozenTimeOfDay is { } locked) {
-                ctx.Print("freeze_the_day: " + DebugDayClock.Format(locked) + " (cycle stopped)");
-                return;
-            }
-
-            ctx.Print("freeze_the_day: false");
-            return;
-        }
-
-        var token = ctx.Args[0];
-        var toggle = DebugLineParser.ParseOnOff(token);
-        if (toggle == false) {
-            ctx.Runtime.FrozenTimeOfDay = null;
-            ctx.Runtime.FreezeDayAtNow = false;
-            ctx.Print("freeze_the_day: false (cycle continues)");
-            return;
-        }
-
-        if (toggle == true) {
-            LockDayAtNow(ctx);
-            return;
-        }
-
-        if (!DebugDayClock.TryParse(token, out var time)) {
-            ctx.PrintError(FreezeTheDayUsage);
-            return;
-        }
-
-        ctx.Runtime.FreezeDayAtNow = false;
-        ctx.Runtime.FrozenTimeOfDay = time;
-        ctx.Print("freeze_the_day: " + DebugDayClock.Format(time) + " (cycle stopped)");
-    }
-
-    private static void LockDayAtNow(DebugCommandContext ctx) {
-        if (ctx.Runtime.ReadMatchTimeOfDay is { } read) {
-            var now = DebugDayClock.Wrap(read());
-            ctx.Runtime.FrozenTimeOfDay = now;
-            ctx.Runtime.FreezeDayAtNow = false;
-            ctx.Print("freeze_the_day: true " + DebugDayClock.Format(now) + " (cycle stopped)");
-            return;
-        }
-
-        ctx.Runtime.FreezeDayAtNow = true;
-        ctx.Print("freeze_the_day: true (locking current clock)");
     }
 
     private static void FreezeTheGame(DebugCommandContext ctx) {

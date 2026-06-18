@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using T1InvRec.Data.Chat;
 using T1InvRec.Tests;
 using T1InvRec.UI.HUD;
@@ -98,5 +99,65 @@ public sealed class InGameChatTests {
         chat.Field.BeginEdit(gateChars: false);
         chat.Field.AcceptString(":)");
         Assert.Equal("😊", chat.Field.Text);
+    }
+
+    [Fact]
+    public void Composer_NamedSmileyWaitsForTab() {
+        ChatSmileyCatalog.Load(TestPaths.ContentRoot);
+        var chat = new InGameChatController();
+        chat.OpenAll();
+        chat.Field.BeginEdit(gateChars: false);
+        chat.Field.AcceptString(":smi");
+        Assert.Equal(":smi", chat.Field.Text);
+        Assert.True(chat.Field.HasSmileySuggestion);
+        Assert.Equal("le:", chat.Field.SmileySuggestionSuffix);
+        Assert.True(chat.Field.AcceptSmileySuggestion());
+        Assert.Equal("😊", chat.Field.Text);
+        Assert.False(chat.Field.HasSmileySuggestion);
+
+        chat.Field.Text = ":smile:";
+        Assert.Equal(":smile:", chat.Field.Text);
+        Assert.True(chat.Field.AcceptSmileySuggestion());
+        Assert.Equal("😊", chat.Field.Text);
+    }
+
+    [Fact]
+    public void Send_PostsAndClosesComposer() {
+        var chat = new InGameChatController();
+        chat.OpenAll();
+        chat.Field.Text = "hello all";
+        chat.Send();
+        Assert.False(chat.Open);
+        Assert.True(chat.HoldClosed);
+        Assert.Contains(chat.Lines, line => line.Contains("hello all", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Send_EmptyClosesWithoutPosting() {
+        var chat = new InGameChatController();
+        chat.OpenAll();
+        chat.Send();
+        Assert.False(chat.Open);
+        Assert.Empty(chat.Lines);
+    }
+
+    [Fact]
+    public void SmileyPicker_ShowsScrollBarWhenCategoryOverflows() {
+        ChatSmileyCatalog.Load(TestPaths.ContentRoot);
+        var picker = new ChatSmileyPicker { Open = true, Category = "faces" };
+        picker.Layout(new Rectangle(0, 400, 40, 40), new Rectangle(0, 0, 320, ChatSmileyPicker.PanelHeight(1f)));
+        Assert.True(picker.Overflows);
+        Assert.True(picker.ScrollTrack.Width > 0);
+        Assert.True(picker.ScrollTrack.Height > 0);
+        Assert.True(picker.ScrollTrack.Right <= picker.PanelBounds.Right);
+    }
+
+    [Fact]
+    public void SmileyPicker_HidesScrollBarWhenCategoryFits() {
+        ChatSmileyCatalog.Load(TestPaths.ContentRoot);
+        var picker = new ChatSmileyPicker { Open = true, Category = "hearts" };
+        picker.Layout(new Rectangle(0, 400, 40, 40), new Rectangle(0, 0, 320, ChatSmileyPicker.PanelHeight(1f)));
+        Assert.False(picker.Overflows);
+        Assert.Equal(0, picker.ScrollTrack.Width);
     }
 }

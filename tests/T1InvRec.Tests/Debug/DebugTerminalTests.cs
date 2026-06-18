@@ -21,7 +21,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "freeze_the_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "pan_unbound", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "end_mission" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "pan_unbound", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "end_mission" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -45,10 +45,15 @@ public sealed class DebugTerminalTests {
         Assert.Contains("start_skirmish", help, StringComparison.Ordinal);
         Assert.Contains("Starts a default local skirmish", help, StringComparison.Ordinal);
         Assert.Contains("auto_skirmish", help, StringComparison.Ordinal);
-        Assert.Contains("auto_skirmish [isEnabled] [aiDifficultyLevel] [map]", help, StringComparison.Ordinal);
+        Assert.Contains("auto_skirmish [isEnabled] [aiDifficultyLevel] [map] [numberOfTeams]", help, StringComparison.Ordinal);
         Assert.Contains("list_maps", help, StringComparison.Ordinal);
         Assert.Contains("spawn_infantry <intNumber>", help, StringComparison.Ordinal);
         Assert.Contains("spawn_vehicle <intNumber>", help, StringComparison.Ordinal);
+        Assert.Contains("Does not change the clock.", help, StringComparison.Ordinal);
+        Assert.Contains("clock and lighting run together", help, StringComparison.Ordinal);
+        Assert.Contains("time_of_day [HH | HH:MM]", help, StringComparison.Ordinal);
+        Assert.Contains("Jumps the clock and lighting", help, StringComparison.Ordinal);
+        Assert.DoesNotContain("freeze_the_day", help, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -138,7 +143,11 @@ public sealed class DebugTerminalTests {
         match.InsertText("spawn_infantry 60001");
         match.Submit();
         Assert.Contains(match.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("0..60000", StringComparison.Ordinal));
+            line.Kind == DebugLogKind.Error && line.Text.Contains("-60000..60000", StringComparison.Ordinal));
+
+        match.InsertText("spawn_infantry -4");
+        match.Submit();
+        Assert.Equal(-4, count);
     }
 
     [Fact]
@@ -177,9 +186,23 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void AutoSkirmis_RejectsBadDifficulty() {
+    public void AutoSkirmis_EightIsTeamCount() {
         var session = CreateSession();
         session.InsertText("auto_skirmish true 8");
+        session.Submit();
+        Assert.True(session.Runtime.AutoSkirmish);
+        Assert.Equal(8, session.Runtime.AutoSkirmishPlayerCount);
+        Assert.Equal(2, session.Runtime.AutoSkirmishDifficulty);
+        session.InsertText("auto_skirmish 3 6");
+        session.Submit();
+        Assert.Equal(3, session.Runtime.AutoSkirmishDifficulty);
+        Assert.Equal(6, session.Runtime.AutoSkirmishPlayerCount);
+    }
+
+    [Fact]
+    public void AutoSkirmis_RejectsBadDifficulty() {
+        var session = CreateSession();
+        session.InsertText("auto_skirmish true 9");
         session.Submit();
         Assert.False(session.Runtime.AutoSkirmish);
         Assert.Equal(2, session.Runtime.AutoSkirmishDifficulty);
@@ -518,6 +541,33 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
+    public void TimeOfDay_InMatch_JumpsClockAndKeepsCycle() {
+        var session = CreateSession(inMatch: true);
+        session.InsertText("time_of_day 22:15");
+        session.Submit();
+        Assert.Equal(DebugDayClock.AtHourMinute(22, 15), session.Runtime.JumpTimeOfDay);
+        Assert.Equal("22:15", DebugDayClock.Format(session.Runtime.TimeOfDay));
+        session.InsertText("time_of_day");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("22:15", StringComparison.Ordinal));
+        session.InsertText("time_of_day 25");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: time_of_day", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TimeOfDay_NeedsMatch() {
+        var session = CreateSession();
+        session.InsertText("time_of_day 12");
+        session.Submit();
+        Assert.Null(session.Runtime.JumpTimeOfDay);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("needs a match", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void ActivateTileGrid_TogglesFlag() {
         var session = CreateSession();
         Assert.False(session.Runtime.ShowTileGrid);
@@ -605,74 +655,15 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void FreezeTheDay_InMatch_LocksTimeOrNowOrResumes() {
+    public void RemovedTimeCommands_AreUnknown() {
         var session = CreateSession(inMatch: true);
-        session.Runtime.ReadMatchTimeOfDay = () => DebugDayClock.AtHourMinute(14, 32);
-        session.InsertText("freeze_hour 18");
-        session.Submit();
-        Assert.Equal(18, session.Runtime.FrozenHour);
-        Assert.Equal(DebugDayClock.AtHour(18), session.Runtime.FrozenTimeOfDay);
-        Assert.Contains(session.Scrollback, line =>
-            line.Kind != DebugLogKind.Error && line.Text.Contains("18:00", StringComparison.Ordinal));
-
-        session.InsertText("freeze_the_day 7:30");
-        session.Submit();
-        Assert.Equal(7, session.Runtime.FrozenHour);
-        Assert.Equal(7 * 60 + 30, DebugDayClock.MinutesOf(session.Runtime.FrozenTimeOfDay!.Value));
-        Assert.Contains(session.Scrollback, line =>
-            line.Kind != DebugLogKind.Error && line.Text.Contains("07:30", StringComparison.Ordinal));
-
-        session.InsertText("freeze_the_day true");
-        session.Submit();
-        Assert.Equal(14 * 60 + 32, DebugDayClock.MinutesOf(session.Runtime.FrozenTimeOfDay!.Value));
-        Assert.False(session.Runtime.FreezeDayAtNow);
-
-        session.InsertText("freeze_the_day false");
-        session.Submit();
-        Assert.Null(session.Runtime.FrozenTimeOfDay);
-        Assert.Null(session.Runtime.FrozenHour);
-        Assert.Contains(session.Scrollback, line =>
-            line.Kind != DebugLogKind.Error && line.Text.Contains("cycle continues", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public void FreezeTheDay_TrueWithoutClock_MarksCapture() {
-        var session = CreateSession(inMatch: true);
-        session.InsertText("freeze_the_day true");
-        session.Submit();
-        Assert.True(session.Runtime.FreezeDayAtNow);
-        Assert.Null(session.Runtime.FrozenTimeOfDay);
-        Assert.Contains(session.Scrollback, line =>
-            line.Kind != DebugLogKind.Error && line.Text.Contains("locking current clock", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public void FreezeTheDay_ZeroIsMidnight_NotOff() {
-        var session = CreateSession(inMatch: true);
-        session.InsertText("freeze_the_day 0");
-        session.Submit();
-        Assert.Equal(0, session.Runtime.FrozenHour);
-        Assert.Equal(0f, session.Runtime.FrozenTimeOfDay);
-        session.InsertText("freeze_the_day 1");
-        session.Submit();
-        Assert.Equal(1, session.Runtime.FrozenHour);
-    }
-
-    [Fact]
-    public void FreezeTheDay_RejectsBadHour_AndNeedsMatch() {
-        var menu = CreateSession();
-        menu.InsertText("freeze_hour 12");
-        menu.Submit();
-        Assert.Null(menu.Runtime.FrozenHour);
-        Assert.Contains(menu.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("needs a match", StringComparison.OrdinalIgnoreCase));
-
-        var match = CreateSession(inMatch: true);
-        match.InsertText("freeze_the_day 24");
-        match.Submit();
-        Assert.Null(match.Runtime.FrozenTimeOfDay);
-        Assert.Contains(match.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: freeze_the_day", StringComparison.OrdinalIgnoreCase));
+        foreach (var name in new[] { "freeze_the_day", "freeze_hour", "pause" }) {
+            session.InsertText(name);
+            session.Submit();
+            Assert.Contains(session.Scrollback, line =>
+                line.Kind == DebugLogKind.Error
+                && line.Text.Contains("unknown command: " + name, StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     [Fact]

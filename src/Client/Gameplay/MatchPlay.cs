@@ -119,6 +119,7 @@ public sealed partial class MatchPlay : IDisposable {
                 Faction = slot.Faction == FactionId.None ? FactionId.NAAF : slot.Faction,
                 IsHuman = slot.Kind == MatchSlotKind.Human,
                 SpawnSlot = slot.Position >= 0 ? slot.Position : i,
+                Team = slot.Team,
                 Difficulty = slot.Difficulty
             });
         }
@@ -142,6 +143,15 @@ public sealed partial class MatchPlay : IDisposable {
             StartingCredits = startingCredits,
             Players = players
         });
+        if (_loop.Sim is { } sim) {
+            for (var i = 0; i < occupied.Count; i++) {
+                for (var j = i + 1; j < occupied.Count; j++) {
+                    if (occupied[i].Team >= 1 && occupied[i].Team == occupied[j].Team) {
+                        sim.SetAlly(i, j, true);
+                    }
+                }
+            }
+        }
         _commands.Bind(_loop.Session);
         FocusLocalHq(resetZoom: true);
         _audio.PlayMusic("skirmish");
@@ -171,7 +181,8 @@ public sealed partial class MatchPlay : IDisposable {
         var worldVw = Math.Max(64, vw);
         _audio.SetWorldView(worldVw, vh, _camera.ViewScale);
         var runSim = playable && !FreezeGame;
-        ApplyClock(FrozenTimeOfDay, FreezeGame ? 0f : (float)gameTime.ElapsedGameTime.TotalSeconds, DayNightSpeed);
+        var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        ApplyClock(elapsed, DayNightCycle.ScaledStep(1f, DayNightSpeed, hold: !runSim));
         _matchTime = gameTime.TotalGameTime.TotalSeconds;
 
         var mouse = DeviceInput.Mouse();
@@ -221,6 +232,10 @@ public sealed partial class MatchPlay : IDisposable {
                     _cursor.Kind = _input.Cursor;
                     _cursor.PlaceSpriteKey = PlaceSpriteKey;
                     _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed, mouse.RightButton == ButtonState.Pressed);
+                }
+
+                if (_loop.Sim is null) {
+                    return;
                 }
 
                 if (_input.HoveredId != _hoverNameId) {
@@ -344,9 +359,9 @@ public sealed partial class MatchPlay : IDisposable {
         _cursor.Draw(batch, _textures);
     }
 
-    public float? FrozenTimeOfDay { get; set; }
     public bool FreezeGame { get; set; }
     public float TimeOfDay => _world.DayNight.TimeOfDay;
+    public void SetTimeOfDay(float timeOfDay) => _world.DayNight.SetTime(timeOfDay);
     public float GameSpeed {
         get => _speed;
         set => _speed = Math.Clamp(value, 0f, 20f);
@@ -365,6 +380,8 @@ public sealed partial class MatchPlay : IDisposable {
         var worldVw = Math.Max(64, vw);
         var look = _camera.ScreenToTile(worldVw / 2, vh / 2, worldVw, vh);
         var unitsMine = 0;
+        var infantryAll = 0;
+        var vehiclesAll = 0;
         var bldMine = 0;
         var credits = 0;
         var ore = 0;
@@ -399,6 +416,12 @@ public sealed partial class MatchPlay : IDisposable {
                 if (unit.PlayerId == p) {
                     unitsMine++;
                 }
+
+                if (_data is not null && _data.TryGetUnit(unit.DefId, out var def) && def.SidebarTab == "infantry") {
+                    infantryAll++;
+                } else {
+                    vehiclesAll++;
+                }
             }
 
             foreach (var building in snap.Buildings) {
@@ -425,6 +448,16 @@ public sealed partial class MatchPlay : IDisposable {
         var aiSlot = _loop.Sim.Players.FirstOrDefault(slot => !slot.IsHuman);
         var matchAi = aiSlot is null ? -1 : (int)aiSlot.Difficulty;
 
+        var team1 = 0;
+        var team2 = 0;
+        foreach (var slot in _loop.Sim.Players) {
+            if (slot.Team == 2) {
+                team2++;
+            } else if (slot.Team == 1) {
+                team1++;
+            }
+        }
+
         return new MatchDebugInfo {
             Tick = _loop.Sim.Tick,
             SimSteps = _debugSimSteps,
@@ -448,6 +481,8 @@ public sealed partial class MatchPlay : IDisposable {
             LowPower = powerIn < powerOut,
             UnitsMine = unitsMine,
             UnitsAll = snap?.Units.Count ?? 0,
+            InfantryAll = infantryAll,
+            VehiclesAll = vehiclesAll,
             BuildingsMine = bldMine,
             BuildingsAll = snap?.Buildings.Count ?? 0,
             Selection = _input.Selected.Count,
@@ -461,7 +496,7 @@ public sealed partial class MatchPlay : IDisposable {
             MapH = _loop.Sim.Map.Height,
             Fog = _fog,
             Clock = _world.DayNight.ClockText,
-            DayFrozen = FrozenTimeOfDay is not null,
+            DayNightSpeed = DayNightSpeed,
             GameFrozen = FreezeGame,
             Winner = winner,
             LocalWon = winner == p,
@@ -471,17 +506,17 @@ public sealed partial class MatchPlay : IDisposable {
             MatchAiDifficulty = matchAi,
             AutoSkirmish = AutoSkirmish,
             AutoSkirmishDifficulty = AutoSkirmishDifficulty,
-            AutoSkirmishMapLabel = AutoSkirmishMapLabel
+            AutoSkirmishMapLabel = AutoSkirmishMapLabel,
+            Team1Count = team1,
+            Team2Count = team2
         };
     }
 
-    /// <summary>Locks or advances the day/night cycle. Uses real time and its own speed, never sim speed.</summary>
-    public void ApplyClock(float? frozenTimeOfDay, float dt = 0f, float dayNightSpeed = 1f) {
-        if (frozenTimeOfDay is { } time) {
-            _world.DayNight.FreezeAt(time);
-            return;
-        }
-
+    /// <summary>
+    ///     Advances the in-game clock and lighting together. Pass 0 speed to hold
+    ///     (<c>freeze_the_game</c>).
+    /// </summary>
+    public void ApplyClock(float dt = 0f, float dayNightSpeed = 1f) {
         _world.DayNight.Unfreeze();
         if (dt > 0f) {
             _world.DayNight.Update(dt, dayNightSpeed);

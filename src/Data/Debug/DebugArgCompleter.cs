@@ -60,11 +60,11 @@ public static class DebugArgCompleter {
             "set_rank" => Ranks(),
             "spawn" => SpawnDefs(runtime),
             "give" => Named(Resources),
+            "time_of_day" => Hours(),
             "auto_skirmish" => AutoSkirmish(runtime),
             "net" => Named(["status", "hash"]),
             "render" => Named(["lod", "bounds", "facings"]),
             "audio" => Named(["listener", "viz", "mute"]),
-            "freeze_the_day" => FreezeTheDay(),
             _ => ToggleCommand(name) ? Named(Toggles) : []
         };
     }
@@ -74,22 +74,15 @@ public static class DebugArgCompleter {
             or "mp_intro" or "hide_status" or "show_keys"
             or "tile_grid" or "collision_box" or "debug_hud"
             or "pan_unbound" or "hear_enemy"
-            or "god" or "ai" or "pause"
+            or "god" or "ai"
             or "freeze_the_game";
-    }
-
-    private static List<CompleteItem> FreezeTheDay() {
-        var items = new List<CompleteItem>();
-        items.AddRange(Named(Toggles));
-        items.AddRange(Hours());
-        return items;
     }
 
     private static List<CompleteItem> AutoSkirmish(DebugRuntimeState runtime) {
         var items = new List<CompleteItem>();
         items.AddRange(Named(Toggles));
         items.AddRange(Named(CycleTokens));
-        for (var i = 0; i <= 7; i++) {
+        for (var i = 0; i <= 8; i++) {
             items.Add(new CompleteItem(i.ToString()));
         }
 
@@ -109,15 +102,6 @@ public static class DebugArgCompleter {
 
         foreach (var id in assets.Buildings) {
             items.Add(new CompleteItem(id));
-        }
-
-        return items;
-    }
-
-    private static List<CompleteItem> Hours() {
-        var items = new List<CompleteItem>(24);
-        for (var i = 0; i < 24; i++) {
-            items.Add(new CompleteItem(i.ToString()));
         }
 
         return items;
@@ -158,6 +142,15 @@ public static class DebugArgCompleter {
 
         foreach (var id in assets.Weapons) {
             items.Add(new CompleteItem(id));
+        }
+
+        return items;
+    }
+
+    private static List<CompleteItem> Hours() {
+        var items = new List<CompleteItem>(24);
+        for (var h = 0; h < 24; h++) {
+            items.Add(new CompleteItem(h.ToString("00")));
         }
 
         return items;

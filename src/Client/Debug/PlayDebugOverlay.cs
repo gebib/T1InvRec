@@ -3,14 +3,13 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Client.Gameplay;
 using T1InvRec.Data.Menus;
-using T1InvRec.Data.World;
 using T1InvRec.UI.Core;
 
 namespace T1InvRec.Client.Debug;
 
 /// <summary>
-///     Top-left live gameplay overlay. Lines are color-coded by topic
-///     (render, CPU/sim, memory, economy, player, world).
+///     Live gameplay overlay clipped to the inner blue playable rect.
+///     Left stack is color-coded by topic; rules are dark gray section breaks.
 /// </summary>
 public sealed class PlayDebugOverlay {
     private static readonly Color Render = new(255, 78, 68);
@@ -23,6 +22,12 @@ public sealed class PlayDebugOverlay {
     private static readonly Color Header = new(210, 216, 222);
     private static readonly Color Shadow = new(0, 0, 0, 200);
     private static readonly Color Panel = new(8, 10, 12, 170);
+    private static readonly Color Rule = new(90, 92, 96);
+    private static readonly RasterizerState ClipRaster = new() {
+        CullMode = CullMode.None,
+        ScissorTestEnable = true
+    };
+    private const int DividerHeight = 5;
 
     private readonly Stopwatch _update = new();
     private readonly Stopwatch _draw = new();
@@ -84,92 +89,94 @@ public sealed class PlayDebugOverlay {
 
     public void Draw(SpriteBatch batch, Texture2D pixel, CodeFont font, MatchPlay match, Rectangle viewport) {
         _rows.Clear();
-        BuildRows(match.CaptureDebug());
+        var info = match.CaptureDebug();
+        BuildRows(info);
 
         var pad = 8;
         var x = viewport.X + pad;
         var y = viewport.Y + pad;
         var lineH = (int)CodeFont.LineHeight;
         var maxW = 0f;
+        var contentH = 0;
         foreach (var row in _rows) {
-            maxW = MathF.Max(maxW, font.Measure(row.Text).X);
+            if (!row.Divider) {
+                maxW = MathF.Max(maxW, font.Measure(row.Text).X);
+            }
+
+            contentH += row.Height > 0 ? row.Height : lineH;
         }
 
-        var panel = new Rectangle(x - 4, y - 4, (int)MathF.Ceiling(maxW) + 12, _rows.Count * lineH + 8);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UiBatch.Sampler);
+        var panel = new Rectangle(x - 4, y - 4, (int)MathF.Ceiling(maxW) + 12, contentH + 8);
+        var device = batch.GraphicsDevice;
+        var clip = Rectangle.Intersect(viewport, device.Viewport.Bounds);
+        if (clip.Width < 1 || clip.Height < 1) {
+            return;
+        }
+
+        var prevScissor = device.ScissorRectangle;
+        device.ScissorRectangle = clip;
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UiBatch.Sampler, DepthStencilState.None, ClipRaster);
         batch.Draw(pixel, panel, Panel);
-        for (var i = 0; i < _rows.Count; i++) {
-            var row = _rows[i];
-            var top = y + i * lineH;
-            font.Draw(batch, row.Text, new Vector2(x + 1, top + 1), Shadow);
-            font.Draw(batch, row.Text, new Vector2(x, top), row.Color);
+        var top = y;
+        foreach (var row in _rows) {
+            var height = row.Height > 0 ? row.Height : lineH;
+            if (row.Divider) {
+                var lineY = top + height / 2;
+                var inset = 6;
+                var ruleW = Math.Max(1, (int)MathF.Ceiling(maxW) - inset * 2);
+                batch.Draw(pixel, new Rectangle(x + inset, lineY, ruleW, 1), Rule);
+            } else {
+                font.Draw(batch, row.Text, new Vector2(x + 1, top + 1), Shadow);
+                font.Draw(batch, row.Text, new Vector2(x, top), row.Color);
+            }
+
+            top += height;
         }
 
         batch.End();
+        device.ScissorRectangle = prevScissor;
     }
 
     private void BuildRows(MatchDebugInfo info) {
         Add("DEBUG", Header);
-        Add($"FPS   {_fps,5:0.0}  average: {_avgFps.Value:0.0}    {_frameMs,5:0.0} ms/f  average: {_avgFrameMs.Value:0.0}", Render);
-        Add($"DRAW  {_drawMs,5:0.0} ms  average: {_avgDrawMs.Value:0.0}", Render);
-        Add($"GPU   {_drawCount} draws  average: {_avgDraws.Value:0}    {_spriteCount} sprites  average: {_avgSprites.Value:0}", Render);
-        Add($"CAM   z {info.Zoom:0.00}  look {info.LookX},{info.LookY}  hover {info.HoverX},{info.HoverY}", Render);
-        Add($"VIEW  {info.ViewportW}x{info.ViewportH}  world {info.WorldViewW}x{info.ViewportH}  ui {info.UiScale:0.00}", Render);
-
+        RuleOff();
+        Add($"FPS   {_fps,5:0.0}  {_frameMs,5:0.0} ms/f  draw {_drawMs,4:0.0}  {_spriteCount} spr", Render);
+        RuleOff();
         _avgSimSteps.Push(info.SimSteps);
-        Add($"UPD   {_updateMs,5:0.0} ms  average: {_avgUpdateMs.Value:0.0}", Cpu);
-        Add($"SIM   t {info.Tick}  +{info.SimSteps}/{info.TickRateHz}Hz  average: {_avgSimSteps.Value:0.0}  x{info.GameSpeed:0.00}", Cpu);
-
+        Add($"SIM   t {info.Tick}  +{info.SimSteps}/{info.TickRateHz}Hz  x{info.GameSpeed:0.00}  upd {_updateMs,4:0.0} ms", Cpu);
+        var day = info.GameFrozen ? "day-hold" : $"day x{info.DayNightSpeed:0.00}";
+        var simHold = info.GameFrozen ? "sim-freeze" : "running";
+        Add($"TIME  {info.Clock}  {simHold}  {day}", World);
+        RuleOff();
         Add($"GC    {_mem / (1024f * 1024f):0.0} MB   gen0 {_gc0}", Memory);
-
+        RuleOff();
+        Add($"UNITS {info.UnitsAll}", Player);
+        Add($"INF   {info.InfantryAll}", Player);
+        Add($"VEH   {info.VehiclesAll}", Player);
+        RuleOff();
+        Add($"U     {info.UnitsMine}/{info.UnitsAll}  b {info.BuildingsMine}/{info.BuildingsAll}  sel {info.Selection}  P{info.LocalPlayer} {info.Faction}", Player);
         if (info.Winner >= 0) {
             Add(info.LocalWon ? "OUTCOME  WIN" : "OUTCOME  LOSS  P" + info.Winner, Outcome);
         }
 
-        var spare = info.PowerIn - info.PowerOut;
-        Add(info.LowPower
-            ? $"PWR   LOW  {info.PowerIn}/{info.PowerOut}"
-            : $"PWR   {info.PowerIn}/{info.PowerOut}  +{spare}", Economy);
-        Add($"CASH  ${info.Credits}   ore {info.Ore}", Economy);
-
-        Add($"YOU   P{info.LocalPlayer} {info.Faction}  u {info.UnitsMine}/{info.UnitsAll}  b {info.BuildingsMine}/{info.BuildingsAll}  sel {info.Selection}", Player);
-        if (info.HoveredId >= 0) {
-            Add($"HOVER id {info.HoveredId}", Player);
-        }
-
-        if (info.QueueCount > 0) {
-            var job = info.FrontJob ?? "?";
-            var state = info.FrontReady ? "READY" : info.FrontStandby ? "STANDBY" : "run";
-            Add($"PROD  {info.QueueCount}  {job}  {state}", Player);
-        } else {
-            Add("PROD  idle", Player);
-        }
-
-        if (info.PlaceMode is { } place) {
-            Add("MODE  PLACE " + place, Player);
-        } else if (info.Repair) {
-            Add("MODE  REPAIR", Player);
-        } else if (info.Sell) {
-            Add("MODE  SELL", Player);
-        }
-
+        RuleOff();
         var fog = info.Fog ? "FOG ON" : "fog off";
-        var freeze = info.DayFrozen ? " day-freeze" : "";
-        var sim = info.GameFrozen ? " sim-freeze" : "";
-        Add($"MAP   {info.MapId}  {info.MapW}x{info.MapH} tiles  {info.MapW * WorldMetrics.MetersPerTile}×{info.MapH * WorldMetrics.MetersPerTile} m  {fog}  {info.Clock}{freeze}{sim}", World);
-
-        var matchAi = info.MatchAiDifficulty >= 0
-            ? AiDifficultyCatalog.DebugLabel(info.MatchAiDifficulty)
-            : "none";
-        Add($"AI    match {matchAi}", Player);
-        Add($"AUTO  skirmis {(info.AutoSkirmish ? "on" : "off")}  {AiDifficultyCatalog.DebugLabel(info.AutoSkirmishDifficulty)}  {info.AutoSkirmishMapLabel}", Player);
+        Add($"MAP   {info.MapId}  {info.MapW}x{info.MapH}  {fog}", World);
+        var split = info.Team1Count > 0 && info.Team2Count > 0
+            ? info.Team1Count + "v" + info.Team2Count
+            : "";
+        Add($"AUTO  {(info.AutoSkirmish ? "on" : "off")}  AI {AiDifficultyCatalog.DebugLabel(info.AutoSkirmishDifficulty)}  {split}  {info.AutoSkirmishMapLabel}", Player);
     }
 
     private void Add(string text, Color color) {
-        _rows.Add(new Row(text, color));
+        _rows.Add(new Row(text, color, 0, false));
     }
 
-    private readonly record struct Row(string Text, Color Color);
+    private void RuleOff() {
+        _rows.Add(new Row("", Color.Transparent, DividerHeight, true));
+    }
+
+    private readonly record struct Row(string Text, Color Color, int Height, bool Divider);
 
     private sealed class RollingAvg {
         private readonly float[] _samples = new float[90];
@@ -218,6 +225,8 @@ public sealed class MatchDebugInfo {
     public bool LowPower { get; init; }
     public int UnitsMine { get; init; }
     public int UnitsAll { get; init; }
+    public int InfantryAll { get; init; }
+    public int VehiclesAll { get; init; }
     public int BuildingsMine { get; init; }
     public int BuildingsAll { get; init; }
     public int Selection { get; init; }
@@ -231,7 +240,7 @@ public sealed class MatchDebugInfo {
     public int MapH { get; init; }
     public bool Fog { get; init; }
     public string Clock { get; init; } = "";
-    public bool DayFrozen { get; init; }
+    public float DayNightSpeed { get; init; } = 1f;
     public bool GameFrozen { get; init; }
     public int Winner { get; init; } = -1;
     public bool LocalWon { get; init; }
@@ -242,4 +251,6 @@ public sealed class MatchDebugInfo {
     public bool AutoSkirmish { get; init; }
     public int AutoSkirmishDifficulty { get; init; } = 2;
     public string AutoSkirmishMapLabel { get; init; } = "";
+    public int Team1Count { get; init; }
+    public int Team2Count { get; init; }
 }

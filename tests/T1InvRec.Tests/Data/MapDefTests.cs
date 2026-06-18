@@ -61,6 +61,50 @@ public sealed class MapDefTests {
     }
 
     [Fact]
+    public void HiloBay_CentralLakeOpenPadsAndRoads() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        Assert.Equal('W', map.TileAt(64, 64));
+        Assert.Equal('W', map.TileAt(60, 64));
+        Assert.Equal('W', map.TileAt(64, 70));
+
+        var ringTrees = 0;
+        for (var y = 0; y < map.Height; y++) {
+            for (var x = 0; x < map.Width; x++) {
+                if (map.TileAt(x, y) != 'T') {
+                    continue;
+                }
+
+                var dx = x + 0.5f - 64f;
+                var dy = y + 0.5f - 64f;
+                var d = MathF.Sqrt(dx * dx + dy * dy);
+                if (d is >= 17f and <= 27f) {
+                    ringTrees++;
+                }
+            }
+        }
+
+        Assert.True(ringTrees >= 80, "lake should be ringed with trees");
+
+        foreach (var spawn in map.Spawns) {
+            Assert.Equal('G', map.TileAt(spawn.X, spawn.Y));
+            var trees = 0;
+            for (var dy = -4; dy <= 4; dy++) {
+                for (var dx = -4; dx <= 4; dx++) {
+                    if (map.TileAt(spawn.X + dx, spawn.Y + dy) == 'T') {
+                        trees++;
+                    }
+                }
+            }
+
+            Assert.Equal(0, trees);
+        }
+
+        var toward = map.TileAt(22, 22);
+        Assert.True(toward is 'D' or 'G', "road from the NW pad toward the lake");
+    }
+
+    [Fact]
     public void WaterAndDirtCells_StampIrregularShapes() {
         var map = new MapDef {
             Width = 12,

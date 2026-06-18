@@ -117,6 +117,18 @@ public sealed class TextEditBuffer {
         _anchor = _caret;
     }
 
+    public bool AcceptSmileySuggestion() {
+        if (!ChatSmileyShortcuts.TryAccept(_text, _caret, out var next, out var caret)) {
+            return false;
+        }
+
+        Capture(coalesceTyping: false);
+        _text = Utf8Text.ClipGraphemes(Utf8Text.Sanitize(next, keepPendingHighSurrogate: true), MaxLength);
+        _caret = Math.Clamp(caret, 0, _text.Length);
+        _anchor = _caret;
+        return true;
+    }
+
     /// <summary>Keeps newlines and every non-control code unit, including surrogates and symbols.</summary>
     public static string FilterTypable(string text) {
         if (string.IsNullOrEmpty(text)) {

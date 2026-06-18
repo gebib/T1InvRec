@@ -13,6 +13,9 @@ public sealed class ChatSmileyTests {
         Assert.True(catalog.Items.Count >= 40);
         Assert.Contains("faces", catalog.Categories);
         Assert.Contains(catalog.Items, item => item.Shortcut == ":)");
+        Assert.Equal(":)", catalog.Items.First(item => item.Id == "smile").PickerShortcut);
+        Assert.True(catalog.Items.First(item => item.Id == "heart_eyes").PickerShortcut.Length
+                    <= catalog.Items.First(item => item.Id == "heart_eyes").Shortcut.Length);
         Assert.True(catalog.TryGetByGlyph("😊", out var smile));
         Assert.Equal("smile", smile.Id);
     }
@@ -27,7 +30,31 @@ public sealed class ChatSmileyTests {
         Assert.Equal("😉", ChatSmileyShortcuts.Expand(";)", catalog));
         Assert.Equal("❤️", ChatSmileyShortcuts.Expand("<3", catalog));
         Assert.Equal("hi 😊", ChatSmileyShortcuts.Expand("hi :)", catalog));
-        Assert.Equal("😊", ChatSmileyShortcuts.Expand(":smile:", catalog));
+        Assert.Equal(":smile:", ChatSmileyShortcuts.Expand(":smile:", catalog));
+        Assert.Equal(":smile: 😊", ChatSmileyShortcuts.Expand(":smile: :)", catalog));
+    }
+
+    [Fact]
+    public void NamedCodes_StayText_UntilTabAccepts() {
+        var catalog = ChatSmileyCatalog.Current;
+        Assert.True(ChatSmileyShortcuts.IsNamedCode(":smile:"));
+        Assert.False(ChatSmileyShortcuts.IsNamedCode(":v:"));
+        Assert.False(ChatSmileyShortcuts.IsNamedCode(":)"));
+        Assert.Equal(":smile:", ChatSmileyShortcuts.Expand(":smile:", catalog));
+
+        Assert.True(ChatSmileyShortcuts.TrySuggest(":smi", 4, out var hit, catalog));
+        Assert.Equal(":smile:", hit.Shortcut);
+        Assert.Equal("le:", hit.Suffix);
+        Assert.Equal("😊", hit.Glyph);
+
+        Assert.True(ChatSmileyShortcuts.TryAccept("say :smi", "say :smi".Length, out var next, out var caret, catalog));
+        Assert.Equal("say 😊", next);
+        Assert.Equal("say 😊".Length, caret);
+
+        Assert.True(ChatSmileyShortcuts.TryAccept(":smile:", 7, out var full, out _, catalog));
+        Assert.Equal("😊", full);
+        Assert.False(ChatSmileyShortcuts.TrySuggest("hello", 5, out _, catalog));
+        Assert.False(ChatSmileyShortcuts.TrySuggest(":", 1, out _, catalog));
     }
 
     [Fact]

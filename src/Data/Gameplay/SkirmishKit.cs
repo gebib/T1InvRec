@@ -190,6 +190,18 @@ public static class SkirmishKit {
         };
     }
 
+    /// <summary>
+    ///     Debug spawn_infantry / spawn_vehicle pick: infantry squad or the basic tank,
+    ///     not the first sidebar slot (that is the ore miner on the vehicles tab).
+    /// </summary>
+    public static UnitDef? DebugSpawnUnit(DefinitionRegistry data, FactionId faction, string tab) {
+        return tab switch {
+            "infantry" => FirstOf(data, faction, "infantry"),
+            "vehicles" => FirstOf(data, faction, "vehicle"),
+            _ => null
+        };
+    }
+
     public static UnitDef? FirstOf(DefinitionRegistry data, FactionId faction, string category) {
         return data.UnitsFor(faction).FirstOrDefault(u => string.Equals(u.Category, category, StringComparison.OrdinalIgnoreCase));
     }

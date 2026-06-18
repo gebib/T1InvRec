@@ -73,4 +73,14 @@ public sealed class GameplayOptionsTests {
         Assert.Equal(1, GameplayOptions.ClampSpeed(1));
         Assert.Equal(-3, GameplayOptions.ClampSpeed(-3));
     }
+
+    [Fact]
+    public void ClampDayHour_HoursOnly_UnknownBecomesTen() {
+        Assert.DoesNotContain(-1, GameplayOptions.DayHours);
+        Assert.Equal(10, GameplayOptions.ClampDayHour(-1));
+        Assert.Equal(10, GameplayOptions.ClampDayHour(99));
+        Assert.Equal(0, GameplayOptions.ClampDayHour(0));
+        Assert.Equal(22, GameplayOptions.ClampDayHour(22));
+        Assert.Equal(10, GameplayOptions.ClampDayHour(10));
+    }
 }

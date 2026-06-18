@@ -2,16 +2,28 @@ using Microsoft.Xna.Framework;
 using T1InvRec.Data.Chat;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Localization;
+using T1InvRec.UI.Widgets;
 
 namespace T1InvRec.UI.HUD;
 
 /// <summary>In-match smiley button + categorized popup above the composer.</summary>
 public sealed class ChatSmileyPicker {
     public const int PanelRows = 3;
+    public const int CellHeight = 54;
+    public const int MinCell = 56;
+    /// <summary>Picker hints sit under the icon; typeface will not go below 14px, so clip to the cell.</summary>
+    public const float ShortcutScale = UiType.Caption * 0.55f;
 
     private readonly List<(ChatSmileyItem Item, Rectangle Bounds)> _cells = [];
     private readonly List<(string Category, Rectangle Bounds)> _tabs = [];
+    private readonly UiScrollBar _bar = new() {
+        Chrome = UiDraw.ScrollChrome.Code,
+        ApplyWheel = false,
+        WheelStep = 1
+    };
     private int _scroll;
+    private int _visibleRows = PanelRows;
+    private int _totalRows;
 
     public bool Open { get; set; }
 
@@ -20,6 +32,10 @@ public sealed class ChatSmileyPicker {
     public Rectangle ButtonBounds { get; set; }
 
     public Rectangle PanelBounds { get; set; }
+
+    public Rectangle ScrollTrack => _bar.Track;
+
+    public bool Overflows => UiDraw.Overflows(_totalRows, _visibleRows);
 
     public bool Hovered { get; private set; }
 
@@ -32,6 +48,9 @@ public sealed class ChatSmileyPicker {
         PanelBounds = panel;
         _tabs.Clear();
         _cells.Clear();
+        _totalRows = 0;
+        _visibleRows = PanelRows;
+        _bar.Track = Rectangle.Empty;
         var catalog = ChatSmileyCatalog.Current;
         if (catalog.Items.Count == 0 || panel.Width < 32) {
             return;
@@ -60,30 +79,52 @@ public sealed class ChatSmileyPicker {
 
         var items = catalog.InCategory(Category);
         var gridTop = tabY + tabH + 6;
-        var grid = new Rectangle(panel.X + pad, gridTop, panel.Width - pad * 2, Math.Max(1, panel.Bottom - pad - gridTop));
-        const int minCell = 56;
-        var cols = Math.Max(3, grid.Width / minCell);
+        var innerH = Math.Max(1, panel.Bottom - pad - gridTop);
+        var innerW = Math.Max(1, panel.Width - pad * 2);
+        _visibleRows = Math.Max(1, innerH / CellHeight);
+        var cols = Math.Max(3, innerW / MinCell);
+        _totalRows = Math.Max(0, (int)MathF.Ceiling(items.Count / (float)cols));
+        if (UiDraw.Overflows(_totalRows, _visibleRows)) {
+            innerW = Math.Max(1, innerW - UiDraw.CodeScrollGutter(overflow: true));
+            cols = Math.Max(3, innerW / MinCell);
+            _totalRows = Math.Max(0, (int)MathF.Ceiling(items.Count / (float)cols));
+            _bar.Track = new Rectangle(
+                panel.Right - UiDraw.CodeScrollInset - UiDraw.ScrollWidth,
+                gridTop,
+                UiDraw.ScrollWidth,
+                innerH);
+        }
+
+        var grid = new Rectangle(panel.X + pad, gridTop, innerW, innerH);
         var cellW = grid.Width / cols;
-        var cellH = 54;
-        var rows = Math.Max(1, grid.Height / cellH);
-        var visible = cols * rows;
-        var maxScroll = Math.Max(0, (int)MathF.Ceiling(items.Count / (float)cols) - rows);
-        _scroll = Math.Clamp(_scroll, 0, maxScroll);
+        _scroll = Math.Clamp(_scroll, 0, Math.Max(0, _totalRows - _visibleRows));
+
+        var visible = cols * _visibleRows;
         var start = _scroll * cols;
         var last = Math.Min(items.Count, start + visible);
         for (var i = start; i < last; i++) {
             var slot = i - start;
             var col = slot % cols;
             var row = slot / cols;
-            _cells.Add((items[i], new Rectangle(grid.X + col * cellW, grid.Y + row * cellH, cellW, cellH)));
+            _cells.Add((items[i], new Rectangle(grid.X + col * cellW, grid.Y + row * CellHeight, cellW, CellHeight)));
         }
     }
 
     public bool Update(UiInputSnapshot input, UiInputSnapshot previous, out ChatSmileyItem? pick) {
         pick = null;
         Hovered = Blocks(input.DesignPosition);
+        if (Open && Overflows) {
+            _scroll = _bar.Update(_scroll, _visibleRows, _totalRows, input, previous);
+            if (_bar.Busy || (_bar.Track.Contains(input.DesignPosition) && (input.PrimaryDown || input.PrimaryPressed(previous)))) {
+                return true;
+            }
+        }
+
         if (Open && PanelBounds.Contains(input.DesignPosition) && input.WheelDelta != 0) {
-            _scroll -= Math.Sign(input.WheelDelta);
+            _scroll = Math.Clamp(
+                _scroll - Math.Sign(input.WheelDelta),
+                0,
+                Math.Max(0, _totalRows - _visibleRows));
             return true;
         }
 
@@ -150,8 +191,7 @@ public sealed class ChatSmileyPicker {
                 tabScale);
         }
 
-        var icon = 28;
-        var labelScale = UiType.Caption * 0.72f;
+        var icon = 26;
         foreach (var (item, bounds) in _cells) {
             var iconDest = new Rectangle(
                 bounds.X + (bounds.Width - icon) / 2,
@@ -162,15 +202,21 @@ public sealed class ChatSmileyPicker {
                 UiDraw.Text(context, item.Glyph, new Vector2(iconDest.X, iconDest.Y), UiTheme.Text, UiType.Caption);
             }
 
-            var label = item.Shortcut;
-            var width = UiDraw.Measure(context, label, labelScale).X;
-            var lx = bounds.X + (bounds.Width - width) * 0.5f;
-            UiDraw.Text(
-                context,
-                label,
-                new Vector2(MathF.Round(lx), iconDest.Bottom + 1),
-                UiTheme.TextMuted,
-                labelScale);
+            var labelBox = new Rectangle(
+                bounds.X + 3,
+                iconDest.Bottom + 1,
+                Math.Max(1, bounds.Width - 6),
+                Math.Max(1, bounds.Bottom - iconDest.Bottom - 3));
+            var label = UiDraw.FitDots(context, item.PickerShortcut, labelBox.Width, ShortcutScale);
+            if (string.IsNullOrEmpty(label)) {
+                continue;
+            }
+
+            UiDraw.TextCentered(context, label, labelBox, UiTheme.TextMuted, ShortcutScale);
+        }
+
+        if (Overflows) {
+            _bar.Draw(context, _scroll, _visibleRows, _totalRows);
         }
     }
 
@@ -199,6 +245,6 @@ public sealed class ChatSmileyPicker {
     }
 
     public static int PanelHeight(float uiScale) {
-        return ChatHudPlace.Px(22 + 6 + PanelRows * 54 + 12, uiScale);
+        return ChatHudPlace.Px(22 + 6 + PanelRows * CellHeight + 12, uiScale);
     }
 }

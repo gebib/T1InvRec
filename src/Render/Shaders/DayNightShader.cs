@@ -25,9 +25,27 @@ public sealed class DayNightCycle {
         FrozenHour = DebugDayClock.HourOf(TimeOfDay);
     }
 
+    public void SetTime(float timeOfDay) {
+        Frozen = false;
+        FrozenHour = null;
+        TimeOfDay = DebugDayClock.Wrap(timeOfDay);
+    }
+
     public void Unfreeze() {
         Frozen = false;
         FrozenHour = null;
+    }
+
+    /// <summary>
+    ///     Real-time seconds the clock and lighting should advance from
+    ///     <c>day_night_speed</c>. <c>freeze_the_game</c> holds both at zero.
+    /// </summary>
+    public static float ScaledStep(float realSeconds, float speed, bool hold) {
+        if (hold || realSeconds <= 0f) {
+            return 0f;
+        }
+
+        return realSeconds * (speed <= 0f ? 0f : speed);
     }
 
     public void Update(float dt, float speed = 1f) {
@@ -44,30 +62,44 @@ public sealed class DayNightCycle {
     public Color Ambient {
         get {
             var t = TimeOfDay;
-            // Night stays a blue mood, not a blackout — sprites and trees must stay readable.
-            var night = new Color(88, 102, 158);
-            var dawn = new Color(255, 214, 168);
+            var night = new Color(6, 8, 16);
+            var dawn = new Color(255, 186, 128);
             var noon = Color.White;
-            var dusk = new Color(255, 156, 96);
-            if (t < 0.25f) {
-                return Color.Lerp(night, dawn, t / 0.25f);
+            var dusk = new Color(255, 118, 64);
+            const float nightEnd = 5f / 24f;
+            const float dawnEnd = 7f / 24f;
+            const float noonAt = 12f / 24f;
+            const float duskStart = 18f / 24f;
+            const float nightStart = 21f / 24f;
+            if (t < nightEnd || t >= nightStart) {
+                return night;
             }
 
-            if (t < 0.5f) {
-                return Color.Lerp(dawn, noon, (t - 0.25f) / 0.25f);
+            if (t < dawnEnd) {
+                return Color.Lerp(night, dawn, (t - nightEnd) / (dawnEnd - nightEnd));
             }
 
-            if (t < 0.75f) {
-                return Color.Lerp(noon, dusk, (t - 0.5f) / 0.25f);
+            if (t < noonAt) {
+                return Color.Lerp(dawn, noon, (t - dawnEnd) / (noonAt - dawnEnd));
             }
 
-            return Color.Lerp(dusk, night, (t - 0.75f) / 0.25f);
+            if (t < duskStart) {
+                return Color.Lerp(noon, dusk, (t - noonAt) / (duskStart - noonAt));
+            }
+
+            return Color.Lerp(dusk, night, (t - duskStart) / (nightStart - duskStart));
         }
     }
 
-    /// <summary>Soft lighting for full-color art. Night tints; it does not multiply the sprite to black.</summary>
+    /// <summary>
+    ///     How hard the clock multiplies the world. Near 1 so night is sky-glow
+    ///     silhouettes, not a blue wash. Local lights come later.
+    /// </summary>
+    public const float LightMix = 0.97f;
+
+    /// <summary>Clock lighting. Night darkens the art; it does not disable the light pass.</summary>
     public static Color Albedo(Color ambient) {
-        return Color.Lerp(Color.White, ambient, 0.38f);
+        return Color.Lerp(Color.White, ambient, LightMix);
     }
 
     public Vector2 ShadowOffset {

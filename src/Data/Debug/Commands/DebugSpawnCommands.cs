@@ -10,13 +10,13 @@ public static class DebugSpawnCommands {
         registry.Register(
             "spawn_infantry",
             "spawn_infantry <intNumber>",
-            "Spawns n (0.." + MaxCount + ") of the first infantry-tab unit near the local HQ, on the side toward the enemy.",
+            "Spawns n of the first infantry-tab unit near the local HQ (enemy-facing). Negative n removes that many of the same unit, newest first.",
             "DEBUG",
             ctx => Spawn(ctx, "infantry"));
         registry.Register(
             "spawn_vehicle",
             "spawn_vehicle <intNumber>",
-            "Spawns n (0.." + MaxCount + ") of the first vehicle-tab unit near the local HQ, on the side toward the enemy.",
+            "Spawns n tanks near the local HQ (enemy-facing). Negative n removes that many of the same tank, newest first.",
             "DEBUG",
             ctx => Spawn(ctx, "vehicles"));
     }
@@ -27,8 +27,8 @@ public static class DebugSpawnCommands {
         }
 
         var name = tab == "infantry" ? "spawn_infantry" : "spawn_vehicle";
-        if (ctx.Args.Count != 1 || !int.TryParse(ctx.Args[0], out var count) || count < 0 || count > MaxCount) {
-            ctx.PrintError("usage: " + name + " <intNumber> (0.." + MaxCount + ")");
+        if (ctx.Args.Count != 1 || !int.TryParse(ctx.Args[0], out var count) || count < -MaxCount || count > MaxCount) {
+            ctx.PrintError("usage: " + name + " <intNumber> (-" + MaxCount + ".." + MaxCount + ")");
             return;
         }
 

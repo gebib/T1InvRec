@@ -221,6 +221,11 @@ public sealed class MenuHost {
 
     public void OpenSkirmishSetup(FactionId faction) {
         SkirmishMapCatalog.Apply(Skirmish, SkirmishMapCatalog.Find(Skirmish.MapId, Pack));
+        if (Skirmish.Slots.Count == 0) {
+            OpenRoot();
+            return;
+        }
+
         Skirmish.Slots[0].Faction = faction;
         Skirmish.Slots[0].ColorIndex = SlotPalette.DefaultIndex(faction);
         for (var i = 1; i < Skirmish.Slots.Count; i++) {
@@ -631,7 +636,7 @@ public sealed class MenuHost {
             case BattleReturn.SkirmishSetup:
                 OpenSinglePlayer();
                 OpenSkirmish();
-                OpenSkirmishSetup(Skirmish.Slots[0].Faction);
+                OpenSkirmishSetup(Skirmish.Slots.Count > 0 ? Skirmish.Slots[0].Faction : FactionId.NAAF);
                 break;
             case BattleReturn.MissionList:
                 OpenSinglePlayer();

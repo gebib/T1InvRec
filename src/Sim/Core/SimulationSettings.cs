@@ -14,6 +14,7 @@ public sealed class SimPlayerSlot {
     public FactionId Faction { get; init; } = FactionId.NAAF;
     public bool IsHuman { get; init; }
     public int SpawnSlot { get; init; }
+    public int Team { get; init; }
     public AiDifficulty Difficulty { get; init; } = AiDifficulty.Competent;
 }
 

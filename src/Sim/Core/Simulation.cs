@@ -1072,7 +1072,11 @@ public sealed class Simulation {
         }
 
         var alive = players.Where(p => Units.CountFor(p) > 0 || Buildings.CountFor(p) > 0).ToArray();
-        if (alive.Length == 1) {
+        if (alive.Length == 0) {
+            return;
+        }
+
+        if (alive.All(p => Allied(alive[0], p))) {
             WinnerPlayerId = alive[0];
         }
     }

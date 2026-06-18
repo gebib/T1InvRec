@@ -11,6 +11,7 @@ using T1InvRec.Client.Saving;
 using T1InvRec.Client.Services;
 using T1InvRec.Data.Campaign;
 using T1InvRec.Data.Debug;
+using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Layout;
@@ -59,6 +60,7 @@ public class Game1 : Game {
     private readonly RtsCursor _shellCursor = new();
     private Dictionary<string, Texture2D> _cursorTextures = new(StringComparer.OrdinalIgnoreCase);
     private SpriteFont _uiFont = null!;
+    private bool _leaveBattlePending;
 
     public Game1() : this(ClientLaunchOptions.Parse([])) {
     }
@@ -123,7 +125,7 @@ public class Game1 : Game {
         if (_pack is not null) {
             _match.Load(GraphicsDevice, _spriteBatch, _pixel, _uiFont, typeface, _pack);
             _match.TeamColor.Effect = TryLoadEffect(TeamColorPass.ContentName);
-            _match.ReturnedToMenu += ExitBattleToMenu;
+            _match.ReturnedToMenu += RequestLeaveBattle;
         }
 
         WireMenuHost();
@@ -133,10 +135,9 @@ public class Game1 : Game {
             _match.PlayMenuMusic();
         }
 
+        _ui.LoadPrimaryScreen();
         if (_terminal.Session.Runtime.AutoSkirmish) {
             StartQuickySkirmish();
-        } else {
-            _ui.LoadPrimaryScreen();
         }
 
         LoadCursors();
@@ -157,7 +158,7 @@ public class Game1 : Game {
         UnwireMenuHost();
         _display.ResolutionChanged -= OnResolutionChanged;
         _editor.Dispose();
-        _match.ReturnedToMenu -= ExitBattleToMenu;
+        _match.ReturnedToMenu -= RequestLeaveBattle;
         _match.Dispose();
         foreach (var tex in _cursorTextures.Values) {
             tex.Dispose();
@@ -261,15 +262,15 @@ public class Game1 : Game {
 
         if (_shell.InMatch) {
             var runtime = _terminal.Session.Runtime;
-            if (runtime.FreezeDayAtNow) {
-                runtime.FrozenTimeOfDay = _match.TimeOfDay;
-                runtime.FreezeDayAtNow = false;
-            }
-
-            _match.FrozenTimeOfDay = runtime.FrozenTimeOfDay;
             _match.FreezeGame = runtime.FreezeGame;
             _match.GameSpeed = MatchGameSpeed();
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
+            if (runtime.JumpTimeOfDay is { } jump) {
+                _match.SetTimeOfDay(jump);
+                runtime.JumpTimeOfDay = null;
+            }
+
+            runtime.TimeOfDay = _match.TimeOfDay;
             _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
             _match.ShowCollisionBox = _terminal.Session.Runtime.ShowCollisionBox;
             _match.ShowDebugInfo = _terminal.Session.Runtime.ShowDebugInfo;
@@ -299,24 +300,28 @@ public class Game1 : Game {
 
             _match.ChatBlock = _chat.HitBounds;
             _match.Update(gameTime, playable, events, acceptInput);
-            var vp = GraphicsDevice.Viewport;
-            _ui.UpdateInGameChat(
-                _chat,
-                gameTime,
-                _match.LocalFaction,
-                vp.Width,
-                vp.Height,
-                _match.UiScale,
-                _match.Hud.SidebarWidth,
-                _match.ChatSafeArea());
-            if (_chat.HoldClosed && DeviceInput.Keyboard().IsKeyUp(Keys.Enter)) {
-                _chat.ReleaseHoldClosed();
-            }
+            if (!_leaveBattlePending) {
+                var vp = GraphicsDevice.Viewport;
+                _ui.UpdateInGameChat(
+                    _chat,
+                    gameTime,
+                    _match.LocalFaction,
+                    vp.Width,
+                    vp.Height,
+                    _match.UiScale,
+                    _match.Hud.SidebarWidth,
+                    _match.ChatSafeArea());
+                if (_chat.HoldClosed && DeviceInput.Keyboard().IsKeyUp(Keys.Enter)) {
+                    _chat.ReleaseHoldClosed();
+                }
 
-            if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
-                _input.Stack.TryPop(InputContext.Text);
+                if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
+                    _input.Stack.TryPop(InputContext.Text);
+                }
             }
         }
+
+        FlushLeaveBattle();
 
         var customCursor = IsActive && !UiCursor.WantText && _cursorTextures.ContainsKey("cursor_default");
         IsMouseVisible = !customCursor;
@@ -358,7 +363,9 @@ public class Game1 : Game {
         _debugHud.EndDraw(GraphicsDevice);
         if (_shell.ShowsWorld && _match.ShowDebugInfo && _codeFont is { } debugFont) {
             var vp = GraphicsDevice.Viewport;
-            _debugHud.Draw(_spriteBatch, _pixel, debugFont, _match, new Rectangle(vp.X, vp.Y, vp.Width, vp.Height));
+            var safe = _match.ChatSafeArea();
+            safe.Offset(vp.X, vp.Y);
+            _debugHud.Draw(_spriteBatch, _pixel, debugFont, _match, safe);
         }
 
         if (_input.Stack.TerminalOpen) {
@@ -450,7 +457,21 @@ public class Game1 : Game {
         ApplyInputBase();
     }
 
+    private void RequestLeaveBattle() {
+        _leaveBattlePending = true;
+    }
+
+    private void FlushLeaveBattle() {
+        if (!_leaveBattlePending) {
+            return;
+        }
+
+        _leaveBattlePending = false;
+        ExitBattleToMenu();
+    }
+
     private void ExitBattleToMenu() {
+        _leaveBattlePending = false;
         _match.Stop();
         _chat.Clear();
         _ui.ExitPause();
@@ -524,7 +545,7 @@ public class Game1 : Game {
             _shell.ResumeGameplay();
             ApplyInputBase();
         };
-        host.ExitToMenuFromPause += ExitBattleToMenu;
+        host.ExitToMenuFromPause += RequestLeaveBattle;
     }
 
     private void UnwireMenuHost() {
@@ -546,6 +567,7 @@ public class Game1 : Game {
             launch.Setup.GameSpeed = GameplayOptions.SpeedMultiplier(_prefs.Prefs.DefaultGameSpeed);
             _match.ApplyAudioPrefs(_prefs.Prefs);
             _match.Start(launch, _prefs.Prefs.StartingCredits);
+            _match.SetTimeOfDay(DebugDayClock.AtHour(GameplayOptions.ClampDayHour(_prefs.Prefs.DayNightHour)));
         }
 
         _chat.Clear();
@@ -569,19 +591,21 @@ public class Game1 : Game {
         var runtime = _terminal.Session.Runtime;
         var maps = AutoSkirmishMaps.ForRuntime(runtime);
         var chosen = AutoSkirmishMaps.TakeForLaunch(runtime, maps);
+        var difficulty = AiDifficultyCatalog.FromLevel(runtime.AutoSkirmishDifficulty);
         setup.MapId = chosen.Id;
         setup.ResizeSlots(Math.Max(2, chosen.PlayerSlots));
-        MatchSlotRules.Repair(setup);
-        var difficulty = AiDifficultyCatalog.FromLevel(runtime.AutoSkirmishDifficulty);
-        if (setup.Slots.Count > 1) {
-            setup.Slots[1].Kind = MatchSlotKind.Ai;
-            setup.Slots[1].Difficulty = difficulty;
-        }
-
+        MapDef? map = null;
+        _pack?.Registry.TryGetMap(chosen.Id, out map);
+        AutoSkirmishLayout.Apply(
+            setup,
+            runtime.AutoSkirmishPlayerCount,
+            map,
+            difficulty);
         AutoSkirmishColors.ApplyForLaunch(setup, runtime);
         runtime.PersistSession?.Invoke();
         if (_ui.Host is { } host) {
             host.Launch(setup);
+            host.BattleReturn = BattleReturn.Root;
             return;
         }
 
@@ -670,8 +694,7 @@ public class Game1 : Game {
             SpawnSidebarUnits = (tab, count) => DebugMatchHooks.SpawnSidebar(_match, tab, count),
             BeginSpawnWork = (tab, count) => DebugMatchHooks.BeginSpawnWork(_match, tab, count),
             ListMaps = () => AutoSkirmishMaps.All(_pack),
-            Assets = () => _pack is null ? DebugAssetIndex.FromMaps(AutoSkirmishMaps.All()) : DebugAssetIndex.FromPack(_pack),
-            ReadMatchTimeOfDay = () => _match.TimeOfDay
+            Assets = () => _pack is null ? DebugAssetIndex.FromMaps(AutoSkirmishMaps.All()) : DebugAssetIndex.FromPack(_pack)
         };
 
         if (_debugPrefs.CreatedNew) {

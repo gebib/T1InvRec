@@ -30,11 +30,12 @@ public sealed class DebugCommandParamTests {
     [Fact]
     public void FromUsage_AutoSkirmish_CamelSlots() {
         var parms = DebugCommandParams.FromUsage(DebugPlayCommands.AutoUsage);
-        Assert.True(parms.Count >= 3);
+        Assert.True(parms.Count >= 4);
         Assert.Equal("isEnabled", parms[0].Name);
         Assert.False(parms[0].Required);
         Assert.Equal("aiDifficultyLevel", parms[1].Name);
         Assert.Equal("map", parms[2].Name);
+        Assert.Equal("numberOfTeams", parms[3].Name);
     }
 
     [Fact]
@@ -78,7 +79,7 @@ public sealed class DebugCommandParamTests {
         session.ApplyEdit(T1InvRec.Data.Input.TextEditAction.Backspace);
         session.InsertText("auto_skirmis");
         Assert.True(session.TabComplete());
-        Assert.Equal("auto_skirmis isEnabled aiDifficultyLevel map", session.InputLine);
+        Assert.Equal("auto_skirmis isEnabled aiDifficultyLevel map numberOfTeams", session.InputLine);
     }
 
     [Fact]

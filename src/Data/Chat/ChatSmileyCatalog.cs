@@ -18,6 +18,25 @@ public sealed class ChatSmileyItem {
 
     [JsonIgnore]
     public string Shortcut => Shortcuts.Count > 0 ? Shortcuts[0] : "";
+
+    /// <summary>Shortest typed token, used under picker icons so labels stay inside the cell.</summary>
+    [JsonIgnore]
+    public string PickerShortcut {
+        get {
+            string? best = null;
+            foreach (var item in Shortcuts) {
+                if (string.IsNullOrEmpty(item)) {
+                    continue;
+                }
+
+                if (best is null || item.Length < best.Length) {
+                    best = item;
+                }
+            }
+
+            return best ?? "";
+        }
+    }
 }
 
 /// <summary>Shipped chat smiley list. Picker, shortcuts, and atlas frames share these ids.</summary>

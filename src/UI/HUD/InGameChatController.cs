@@ -43,6 +43,11 @@ public sealed class InGameChatController {
     private readonly UiTextPick _log = new();
     private readonly ChatFeedFollow _follow = new();
     private readonly ChatSmileyPicker _smileys = new();
+    private readonly UiButton _send = new() {
+        UseAtlas = true,
+        Style = UiButtonStyle.Compact,
+        ActivateOnConfirm = false
+    };
     private UiInputSnapshot _previous;
     private KeyboardState _prevKeys;
     private ChatChannel _laidChannel = ChatChannel.All;
@@ -55,6 +60,7 @@ public sealed class InGameChatController {
         _field.MaxLines = 16;
         _field.ExpandSmileys = true;
         _field.Submitted += OnSubmit;
+        _send.Clicked += Send;
     }
 
     public bool Open { get; private set; }
@@ -88,6 +94,8 @@ public sealed class InGameChatController {
     public Rectangle SafeArea { get; set; }
 
     public Rectangle HitBounds { get; private set; }
+
+    public Rectangle SendBounds { get; private set; }
 
     public bool BlocksPointer(Point screen) {
         return HitBounds.Width > 0 && HitBounds.Contains(screen);
@@ -142,6 +150,11 @@ public sealed class InGameChatController {
 
     public void ReleaseHoldClosed() {
         HoldClosed = false;
+    }
+
+    /// <summary>Same path as Enter in the composer: empty closes, otherwise posts and closes.</summary>
+    public void Send() {
+        OnSubmit(_field.Text);
     }
 
     public void Clear() {
@@ -214,7 +227,16 @@ public sealed class InGameChatController {
                 _field.InsertText(pick.Glyph);
             }
 
-            if (!pickerAte) {
+            _send.Visible = SendBounds.Width > 0;
+            _send.Bounds = SendBounds;
+            _send.Update(context, input, _previous);
+            _field.DeferClipboardChords = _field.DeferClipboardChords || _send.Hovered;
+
+            if (pickerAte) {
+                FollowLive(input, viewBefore);
+            } else if (_send.Hovered) {
+                FollowLive(input, viewBefore);
+            } else {
                 HandlePageScroll(input);
                 _log.Update(context, input, _previous);
                 FollowLive(input, viewBefore);
@@ -224,10 +246,9 @@ public sealed class InGameChatController {
                 }
 
                 HandleTabs(input);
-            } else {
-                FollowLive(input, viewBefore);
             }
         } else {
+            _send.Visible = false;
             _follow.Reset();
             _log.ViewStart = ChatFeedFollow.LiveStart(_log.Doc.Lines.Count, _log.MaxVisible);
             HandleTabs(input);
@@ -257,6 +278,7 @@ public sealed class InGameChatController {
 
         if (Open) {
             _field.Draw(context);
+            DrawSend(context);
             _smileys.Draw(context, context.Typeface?.Smileys);
         }
     }
@@ -295,6 +317,10 @@ public sealed class InGameChatController {
     private void HandleTabs(UiInputSnapshot input) {
         var keys = DeviceInput.Keyboard();
         if (Open && keys.IsKeyDown(Keys.Tab) && _prevKeys.IsKeyUp(Keys.Tab)) {
+            if (_field.AcceptSmileySuggestion()) {
+                return;
+            }
+
             CycleTab(keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift));
             return;
         }
@@ -384,7 +410,18 @@ public sealed class InGameChatController {
         var padY = ChatHudPlace.Px(UiTheme.TextFieldPad, UiScale) * 2;
         _field.MaxLines = Math.Max(1, (int)MathF.Floor((maxFieldH - padY) / Math.Max(1f, line)));
         var btn = Open ? minField : 0;
-        var fieldW = Open ? Math.Max(minField, width - gap - btn) : width;
+        var sendLabel = SendLabel();
+        var sendW = 0;
+        if (Open) {
+            var sendPad = ChatHudPlace.Px(18, UiScale);
+            sendW = Math.Max(
+                minField,
+                (int)MathF.Ceiling(UiDraw.Measure(context, sendLabel, scale).X) + sendPad);
+            sendW = Math.Min(sendW, Math.Max(minField, width / 3));
+        }
+
+        var actions = Open ? gap + btn + gap + sendW : 0;
+        var fieldW = Open ? Math.Max(minField, width - actions) : width;
         _field.Bounds = new Rectangle(x, 0, fieldW, minField);
         var fieldH = Open ? Math.Clamp(_field.PreferredHeight(context), minField, maxFieldH) : 0;
         var field = Open
@@ -393,6 +430,9 @@ public sealed class InGameChatController {
         _field.Bounds = field;
         var button = Open
             ? new Rectangle(x + fieldW + gap, field.Bottom - btn, btn, btn)
+            : Rectangle.Empty;
+        SendBounds = Open
+            ? new Rectangle(button.Right + gap, field.Bottom - btn, sendW, btn)
             : Rectangle.Empty;
         var panelH = ChatSmileyPicker.PanelHeight(UiScale);
         var panelY = Open ? Math.Max(minY, field.Y - gap - panelH) : 0;
@@ -442,6 +482,10 @@ public sealed class InGameChatController {
                 hit = Rectangle.Union(hit, Rectangle.Union(_smileys.PanelBounds, _smileys.ButtonBounds));
             } else if (_smileys.ButtonBounds.Width > 0) {
                 hit = Rectangle.Union(hit, _smileys.ButtonBounds);
+            }
+
+            if (SendBounds.Width > 0) {
+                hit = Rectangle.Union(hit, SendBounds);
             }
 
             HitBounds = hit;
@@ -641,6 +685,23 @@ public sealed class InGameChatController {
         if (wasPinned && !_follow.Pinned) {
             _log.Doc.ClearSelection();
         }
+    }
+
+    private void DrawSend(UiContext context) {
+        if (SendBounds.Width <= 0) {
+            return;
+        }
+
+        _send.Visible = true;
+        _send.Bounds = SendBounds;
+        _send.Draw(context);
+        var label = SendLabel();
+        var color = _send.Hovered ? UiTheme.CyanSoft : UiTheme.Text;
+        UiDraw.TextCenteredInk(context, label, SendBounds, color, ChatHudPlace.TypeScale(UiScale));
+    }
+
+    private static string SendLabel() {
+        return UiLocalizationBridge.Get("ui.chat.send").ToUpperInvariant();
     }
 
     private void DrawPlate(UiContext context) {

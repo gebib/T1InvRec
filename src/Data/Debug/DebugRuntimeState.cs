@@ -19,17 +19,10 @@ public sealed class DebugRuntimeState {
     public float SimSpeed { get; set; } = 1f;
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
-    /// <summary>When set, the match day/night cycle stays locked at this fraction of a day (0–1).</summary>
-    public float? FrozenTimeOfDay { get; set; }
-    /// <summary>Hour part of <see cref="FrozenTimeOfDay"/> for older prefs and tests. Null when the clock is free.</summary>
-    public int? FrozenHour {
-        get => FrozenTimeOfDay is { } time ? DebugDayClock.HourOf(time) : null;
-        set => FrozenTimeOfDay = value is { } hour ? DebugDayClock.AtHour(hour) : null;
-    }
-    /// <summary>Host captures the live clock into <see cref="FrozenTimeOfDay"/> on the next frame.</summary>
-    public bool FreezeDayAtNow { get; set; }
-    /// <summary>Live match clock, 0–1. Used by <c>freeze_the_day true</c>.</summary>
-    public Func<float>? ReadMatchTimeOfDay { get; set; }
+    /// <summary>Live match clock, 0–1. Lighting always follows this.</summary>
+    public float TimeOfDay { get; set; } = 0.35f;
+    /// <summary>Host jumps the match clock to this value once, then clears it.</summary>
+    public float? JumpTimeOfDay { get; set; }
     /// <summary>When true, match simulation holds at the current tick until cleared.</summary>
     public bool FreezeGame { get; set; }
     /// <summary>When true, draw the iso tile grid overlay. Off by default.</summary>
@@ -48,6 +41,8 @@ public sealed class DebugRuntimeState {
     public bool AutoSkirmish { get; set; }
     /// <summary>AI opponent level for auto/quicky skirmish: 0 Cannon Fodder … 7 Extinction Event.</summary>
     public int AutoSkirmishDifficulty { get; set; } = 2;
+    /// <summary>Occupied players for auto-skirmish (2–8), always split into two teams.</summary>
+    public int AutoSkirmishPlayerCount { get; set; } = AutoSkirmishLayout.MinPlayers;
     /// <summary>When true (default), each launch uses the next map in alphabetical order.</summary>
     public bool AutoSkirmishCycleMaps { get; set; } = true;
     /// <summary>Pinned map id when not cycling.</summary>

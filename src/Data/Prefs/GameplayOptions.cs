@@ -10,7 +10,7 @@ public static class GameplayOptions {
     public static readonly int[] SuperWeaponLevels = [0, 1, 2, 3];
     public static readonly int[] StartingCredits = [5000, 10000, 20000, 50000];
     public static readonly int[] StartingCounts = [0, 5, 10, 15, 20];
-    public static readonly int[] DayHours = [-1, 6, 8, 10, 12, 14, 16, 18, 22];
+    public static readonly int[] DayHours = [0, 6, 8, 10, 12, 14, 16, 18, 22];
 
     public static readonly VictoryCondition[] Victories = [
         VictoryCondition.Annihilation,
@@ -21,6 +21,11 @@ public static class GameplayOptions {
     public static int IndexOf(int[] values, int value, int fallback = 0) {
         var i = Array.IndexOf(values, value);
         return i < 0 ? fallback : i;
+    }
+
+    public static int ClampDayHour(int hour) {
+        var i = Array.IndexOf(DayHours, hour);
+        return i < 0 ? 10 : DayHours[i];
     }
 
     public static int ClampSpeed(int value) {

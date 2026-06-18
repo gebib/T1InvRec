@@ -637,8 +637,7 @@ public sealed class OptionsScreen : UiScreen {
     }
 
     private string[] DayHourLabels() {
-        return GameplayOptions.DayHours.Select(h =>
-            h < 0 ? _host.T("ui.common.off") : h.ToString()).ToArray();
+        return GameplayOptions.DayHours.Select(h => h.ToString("00") + ":00").ToArray();
     }
 
     private void SyncGameFromPrefs() {
@@ -653,7 +652,10 @@ public sealed class OptionsScreen : UiScreen {
         _credits.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCredits, prefs.StartingCredits, 1);
         _vehicles.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingVehicles, 1);
         _infantry.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingInfantry, 2);
-        _dayNight.Index = GameplayOptions.IndexOf(GameplayOptions.DayHours, prefs.DayNightHour, 3);
+        _dayNight.Index = GameplayOptions.IndexOf(
+            GameplayOptions.DayHours,
+            GameplayOptions.ClampDayHour(prefs.DayNightHour),
+            3);
         _syncing = false;
     }
 

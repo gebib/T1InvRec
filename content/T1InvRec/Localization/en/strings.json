@@ -489,7 +489,7 @@
         "ui.lobby.map": "Map",
         "ui.lobby.waiting": "Waiting for host",
         "ui.chat.placeholder": "Type message…",
-        "ui.chat.send": "Send",
+        "ui.chat.send": "SEND",
         "ui.chat.smileys": "Smileys",
         "ui.chat.smileys.faces": "Faces",
         "ui.chat.smileys.gestures": "Gestures",

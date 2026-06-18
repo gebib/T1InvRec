@@ -119,4 +119,12 @@ public sealed class DebugArgCompleterTests {
         Assert.True(session.TabComplete());
         Assert.StartsWith("set_rank Cadet", session.InputLine, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void TabComplete_FillsTimeOfDayHour() {
+        var session = Session();
+        session.InsertText("time_of_day 22");
+        Assert.True(session.TabComplete());
+        Assert.Equal("time_of_day 22 ", session.InputLine);
+    }
 }

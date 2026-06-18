@@ -6,7 +6,7 @@ namespace T1InvRec.Data.Debug.Commands;
 ///     Testing shortcuts. Listed under <c>[DEBUG]</c> in the terminal help.
 /// </summary>
 public static class DebugPlayCommands {
-    public const string AutoUsage = "auto_skirmish [isEnabled] [aiDifficultyLevel] [map]";
+    public const string AutoUsage = "auto_skirmish [isEnabled] [aiDifficultyLevel] [map] [numberOfTeams]";
 
     public static void Register(DebugCommandRegistry registry) {
         registry.Register(
@@ -19,7 +19,7 @@ public static class DebugPlayCommands {
         registry.Register(
             "auto_skirmish",
             AutoUsage,
-            "When true, skip the menu and launch a skirmish. Args can be in any order: on/off, AI 0-7, cycle maps alphabetically, or a map from list_maps. No map name means cycle.",
+            "When true, skip the menu and launch a skirmish. Args: on/off, AI 0-7, cycle|<map>, then numberOfTeams 2-8 (always two alliances, split onto the farthest pads).",
             "DEBUG",
             AutoSkirmis,
             "auto_skirmis");
@@ -55,7 +55,7 @@ public static class DebugPlayCommands {
         }
 
         bool? toggle = null;
-        int? level = null;
+        var ints = new List<int>();
         bool? cycle = null;
         ListedMapInfo? pinned = null;
         foreach (var arg in ctx.Args) {
@@ -65,13 +65,8 @@ public static class DebugPlayCommands {
                 continue;
             }
 
-            if (int.TryParse(arg.Trim(), out _)) {
-                if (!AiDifficultyCatalog.TryParseLevel(arg, out var parsedLevel)) {
-                    ctx.PrintError("usage: " + AutoUsage + "   (true|false, AI 0-7, cycle|<map>)");
-                    return;
-                }
-
-                level = parsedLevel;
+            if (int.TryParse(arg.Trim(), out var parsedInt)) {
+                ints.Add(parsedInt);
                 continue;
             }
 
@@ -90,8 +85,17 @@ public static class DebugPlayCommands {
             cycle = false;
         }
 
+        if (!TryAssignInts(ints, out var level, out var teams, out var intError)) {
+            ctx.PrintError(intError + "   usage: " + AutoUsage);
+            return;
+        }
+
         if (level is { } nextLevel) {
             ctx.Runtime.AutoSkirmishDifficulty = nextLevel;
+        }
+
+        if (teams is { } nextTeams) {
+            ctx.Runtime.AutoSkirmishPlayerCount = AutoSkirmishLayout.ClampPlayers(nextTeams);
         }
 
         if (cycle is true) {
@@ -105,7 +109,9 @@ public static class DebugPlayCommands {
         if (toggle is { } on) {
             ctx.Runtime.AutoSkirmish = on;
             var label = AiDifficultyCatalog.DebugLabel(ctx.Runtime.AutoSkirmishDifficulty);
-            var mapStatus = AutoSkirmishMaps.Status(ctx.Runtime, maps) + "  " + AutoSkirmishColors.Status(ctx.Runtime);
+            var mapStatus = AutoSkirmishMaps.Status(ctx.Runtime, maps)
+                            + "  " + AutoSkirmishColors.Status(ctx.Runtime)
+                            + "  " + AutoSkirmishLayout.Status(ctx.Runtime.AutoSkirmishPlayerCount);
             if (on && !ctx.Runtime.InMatch) {
                 ctx.Runtime.QuickySkirmishRequested = true;
                 ctx.Runtime.CloseOverlayRequested = true;
@@ -126,7 +132,8 @@ public static class DebugPlayCommands {
         ctx.Print("auto_skirmish: " + CoreDebugCommands.Flag(ctx.Runtime.AutoSkirmish)
                   + "  AI " + AiDifficultyCatalog.DebugLabel(ctx.Runtime.AutoSkirmishDifficulty)
                   + "  " + AutoSkirmishMaps.Status(ctx.Runtime, maps)
-                  + "  " + AutoSkirmishColors.Status(ctx.Runtime));
+                  + "  " + AutoSkirmishColors.Status(ctx.Runtime)
+                  + "  " + AutoSkirmishLayout.Status(ctx.Runtime.AutoSkirmishPlayerCount));
     }
 
     private static void ListMaps(DebugCommandContext ctx) {
@@ -145,5 +152,49 @@ public static class DebugPlayCommands {
         foreach (var map in maps) {
             ctx.Print("  " + map.Name + "  " + map.Id + "  " + map.PlayerSlots + " players  " + map.Size);
         }
+    }
+
+    private static bool TryAssignInts(IReadOnlyList<int> ints, out int? level, out int? teams, out string error) {
+        level = null;
+        teams = null;
+        error = "";
+        if (ints.Count == 0) {
+            return true;
+        }
+
+        if (ints.Count == 1) {
+            var value = ints[0];
+            if (value == 8) {
+                teams = 8;
+                return true;
+            }
+
+            if (AiDifficultyCatalog.TryParseLevel(value.ToString(), out var parsedLevel)) {
+                level = parsedLevel;
+                return true;
+            }
+
+            error = "AI 0-7 or numberOfTeams 2-8";
+            return false;
+        }
+
+        var last = ints[^1];
+        if (last is >= AutoSkirmishLayout.MinPlayers and <= AutoSkirmishLayout.MaxPlayers) {
+            teams = last;
+        } else {
+            error = "numberOfTeams must be 2-8";
+            return false;
+        }
+
+        for (var i = 0; i < ints.Count - 1; i++) {
+            if (!AiDifficultyCatalog.TryParseLevel(ints[i].ToString(), out var parsedLevel)) {
+                error = "AI 0-7, numberOfTeams 2-8";
+                return false;
+            }
+
+            level = parsedLevel;
+        }
+
+        return true;
     }
 }

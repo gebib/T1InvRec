@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using T1InvRec.Data.Chat;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Text;
 using T1InvRec.UI.Core;
@@ -29,7 +30,10 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
 
     public string Text {
         get => _edit.Text;
-        set => _edit.SetText(value ?? "");
+        set {
+            _edit.SetText(value ?? "");
+            RefreshSmileySuggestion();
+        }
     }
 
     public string Placeholder { get; set; } = "";
@@ -76,6 +80,8 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
     public bool CanTypeToEdit => Visible && Focused;
     public static UiTextField? TypeTarget { get; private set; }
     public bool ExpandSmileys { get; set; }
+    public string SmileySuggestionSuffix { get; private set; } = "";
+    public bool HasSmileySuggestion { get; private set; }
     public event Action<string>? Submitted;
 
     public void BeginEdit() {
@@ -192,12 +198,42 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         }
 
         ExpandNow();
+        RefreshSmileySuggestion();
+    }
+
+    public bool AcceptSmileySuggestion() {
+        if (!ExpandSmileys) {
+            return false;
+        }
+
+        RefreshSmileySuggestion();
+        if (!HasSmileySuggestion || !_edit.AcceptSmileySuggestion()) {
+            return false;
+        }
+
+        RefreshSmileySuggestion();
+        return true;
     }
 
     private void ExpandNow() {
         if (ExpandSmileys) {
             _edit.ApplySmileys();
         }
+    }
+
+    private void RefreshSmileySuggestion() {
+        SmileySuggestionSuffix = "";
+        HasSmileySuggestion = false;
+        if (!ExpandSmileys || string.IsNullOrEmpty(_edit.Text)) {
+            return;
+        }
+
+        if (!ChatSmileyShortcuts.TrySuggest(_edit.Text, _edit.Caret, out var hit)) {
+            return;
+        }
+
+        HasSmileySuggestion = true;
+        SmileySuggestionSuffix = hit.Suffix;
     }
 
     public override void Update(UiContext context, UiInputSnapshot input, UiInputSnapshot previousInput) {
@@ -210,6 +246,8 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
                 TypeTarget = null;
             }
 
+            SmileySuggestionSuffix = "";
+            HasSmileySuggestion = false;
             return;
         }
 
@@ -236,6 +274,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
             _dragging = false;
             _poller.Reset();
             _lastMenuTime = context.MenuTime;
+            RefreshSmileySuggestion();
             return;
         }
 
@@ -279,6 +318,7 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         }
 
         ExpandNow();
+        RefreshSmileySuggestion();
     }
 
     public override void Draw(UiContext context) {
@@ -315,6 +355,11 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
             var slice = shown.Substring(spans[i].Start, spans[i].Length);
             var y = origin.Y + (i - _viewLine) * lineH;
             UiDraw.Text(context, slice, new Vector2(origin.X, y), color, Scale);
+        }
+
+        if (Editing && !empty && SmileySuggestionSuffix.Length > 0) {
+            CaretScreen(context, spans, origin.X, origin.Y, lineH, out var ghostX, out var ghostY);
+            UiDraw.Text(context, SmileySuggestionSuffix, new Vector2(ghostX, ghostY), UiTheme.TextMuted, Scale);
         }
 
         if (Editing && (int)(context.MenuTime * 2) % 2 == 0) {

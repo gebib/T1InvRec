@@ -1,6 +1,6 @@
 namespace T1InvRec.Data.Debug;
 
-/// <summary>24-hour clock helpers for the debug day/night freeze command.</summary>
+/// <summary>24-hour clock helpers for the in-game clock and lighting.</summary>
 public static class DebugDayClock {
     public const int MinutesPerDay = 24 * 60;
 

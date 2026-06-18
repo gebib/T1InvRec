@@ -15,10 +15,9 @@ public sealed class DebugSessionPrefs {
     public bool HearEnemyBaseControl { get; set; }
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
-    public float? FrozenTimeOfDay { get; set; }
-    public int? FrozenHour { get; set; }
     public bool AutoSkirmish { get; set; }
     public int AutoSkirmishDifficulty { get; set; } = 2;
+    public int AutoSkirmishPlayerCount { get; set; } = 2;
     public bool AutoSkirmishCycleMaps { get; set; } = true;
     public string AutoSkirmishMapId { get; set; } = "";
     public int AutoSkirmishCycleIndex { get; set; }
@@ -44,10 +43,9 @@ public sealed class DebugSessionPrefs {
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
             GameSpeedSetting = runtime.GameSpeedSetting,
             DayNightCycleSpeed = runtime.DayNightCycleSpeed,
-            FrozenTimeOfDay = runtime.FrozenTimeOfDay,
-            FrozenHour = runtime.FrozenHour,
             AutoSkirmish = runtime.AutoSkirmish,
             AutoSkirmishDifficulty = runtime.AutoSkirmishDifficulty,
+            AutoSkirmishPlayerCount = runtime.AutoSkirmishPlayerCount,
             AutoSkirmishCycleMaps = runtime.AutoSkirmishCycleMaps,
             AutoSkirmishMapId = runtime.AutoSkirmishMapId ?? "",
             AutoSkirmishCycleIndex = runtime.AutoSkirmishCycleIndex,
@@ -73,15 +71,10 @@ public sealed class DebugSessionPrefs {
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;
         runtime.GameSpeedSetting = Math.Clamp(GameSpeedSetting, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.DayNightCycleSpeed = Math.Clamp(DayNightCycleSpeed, DebugTimeScale.Min, DebugTimeScale.Max);
-        if (FrozenTimeOfDay is { } time) {
-            runtime.FrozenTimeOfDay = DebugDayClock.Wrap(time);
-        } else if (FrozenHour is { } hour) {
-            runtime.FrozenTimeOfDay = DebugDayClock.AtHour(hour);
-        } else {
-            runtime.FrozenTimeOfDay = null;
-        }
         runtime.AutoSkirmish = AutoSkirmish;
         runtime.AutoSkirmishDifficulty = AiDifficultyCatalog.ClampLevel(AutoSkirmishDifficulty);
+        runtime.AutoSkirmishPlayerCount = AutoSkirmishLayout.ClampPlayers(
+            AutoSkirmishPlayerCount == 0 ? AutoSkirmishLayout.MinPlayers : AutoSkirmishPlayerCount);
         runtime.AutoSkirmishCycleMaps = AutoSkirmishCycleMaps;
         runtime.AutoSkirmishMapId = AutoSkirmishMapId ?? "";
         runtime.AutoSkirmishCycleIndex = Math.Max(0, AutoSkirmishCycleIndex);

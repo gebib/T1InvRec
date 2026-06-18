@@ -15,6 +15,10 @@ public static class DebugUnitSpawner {
     public const int MaxCount = DebugSpawnCommands.MaxCount;
 
     public static string SpawnSidebar(Simulation sim, DefinitionRegistry data, int playerId, string tab, int count) {
+        if (count < 0) {
+            return DespawnSidebar(sim, data, playerId, tab, -count);
+        }
+
         if (!TryBegin(sim, data, playerId, tab, count, out var work, out var error)) {
             return error;
         }
@@ -23,6 +27,17 @@ public static class DebugUnitSpawner {
         }
 
         return work.Result ?? "spawn: done";
+    }
+
+    public static string DespawnSidebar(Simulation sim, DefinitionRegistry data, int playerId, string tab, int count) {
+        if (!TryBeginDespawn(sim, data, playerId, tab, count, out var work, out var error)) {
+            return error;
+        }
+
+        while (work.Tick(int.MaxValue)) {
+        }
+
+        return work.Result ?? "despawn: done";
     }
 
     public static bool TryBegin(
@@ -35,7 +50,11 @@ public static class DebugUnitSpawner {
         out string error) {
         work = null!;
         error = "";
-        if (count < 0 || count > MaxCount) {
+        if (count < 0) {
+            return TryBeginDespawn(sim, data, playerId, tab, -count, out work, out error);
+        }
+
+        if (count > MaxCount) {
             error = "spawn: count must be 0.." + MaxCount;
             return false;
         }
@@ -46,7 +65,7 @@ public static class DebugUnitSpawner {
         }
 
         var faction = FactionOf(sim, playerId);
-        var def = data.UnitsFor(faction).FirstOrDefault(u => SkirmishKit.SidebarUnit(u, tab));
+        var def = SkirmishKit.DebugSpawnUnit(data, faction, tab);
         if (def is null) {
             error = "spawn: no units on the " + tab + " tab for " + faction;
             return false;
@@ -77,6 +96,42 @@ public static class DebugUnitSpawner {
         return true;
     }
 
+    public static bool TryBeginDespawn(
+        Simulation sim,
+        DefinitionRegistry data,
+        int playerId,
+        string tab,
+        int count,
+        out DebugSidebarSpawnWork work,
+        out string error) {
+        work = null!;
+        error = "";
+        if (count < 0 || count > MaxCount) {
+            error = "spawn: count must be -" + MaxCount + ".." + MaxCount;
+            return false;
+        }
+
+        if (count == 0) {
+            work = DebugSidebarSpawnWork.Done("despawn: 0");
+            return true;
+        }
+
+        var faction = FactionOf(sim, playerId);
+        var def = SkirmishKit.DebugSpawnUnit(data, faction, tab);
+        if (def is null) {
+            error = "spawn: no units on the " + tab + " tab for " + faction;
+            return false;
+        }
+
+        var targets = sim.Units.Alive
+            .Where(u => u.PlayerId == playerId && u.DefId == def.Id)
+            .OrderByDescending(u => u.Id.Value)
+            .Take(count)
+            .ToList();
+        work = DebugSidebarSpawnWork.Despawn(sim, tab, def.Id, targets);
+        return true;
+    }
+
     private static FactionId FactionOf(Simulation sim, int playerId) {
         foreach (var slot in sim.Players) {
             if (slot.PlayerId == playerId) {
@@ -94,7 +149,7 @@ public static class DebugUnitSpawner {
         var ox = origin?.TileX ?? 0;
         var oy = origin?.TileY ?? 0;
         foreach (var building in sim.Buildings.Alive) {
-            if (building.PlayerId == playerId || !SkirmishKit.IsHq(building.DefId)) {
+            if (building.PlayerId == playerId || sim.Allied(playerId, building.PlayerId) || !SkirmishKit.IsHq(building.DefId)) {
                 continue;
             }
 
@@ -212,6 +267,8 @@ public sealed class DebugSidebarSpawnWork {
     private readonly int _hp;
     private readonly string _tab;
     private readonly List<FixedVector2> _spots;
+    private readonly List<UnitState> _kill;
+    private readonly bool _despawn;
     private readonly FixedVector2 _enemyPos;
     private int _index;
 
@@ -222,13 +279,16 @@ public sealed class DebugSidebarSpawnWork {
         int hp,
         string tab,
         List<FixedVector2> spots,
-        FixedVector2 enemyPos) {
+        FixedVector2 enemyPos,
+        List<UnitState>? kill = null) {
         _sim = sim;
         _playerId = playerId;
         _defId = defId;
         _hp = hp;
         _tab = tab;
         _spots = spots;
+        _kill = kill ?? [];
+        _despawn = kill is not null;
         _enemyPos = enemyPos;
     }
 
@@ -236,13 +296,26 @@ public sealed class DebugSidebarSpawnWork {
         return new DebugSidebarSpawnWork(null!, 0, "", 0, "", [], default) { Result = result };
     }
 
-    public string Label => "spawn " + _tab;
-    public int Percent => _spots.Count == 0 ? 100 : (int)(_index * 100L / _spots.Count);
+    public static DebugSidebarSpawnWork Despawn(Simulation sim, string tab, string defId, List<UnitState> targets) {
+        return new DebugSidebarSpawnWork(sim, 0, defId, 0, tab, [], default, targets);
+    }
+
+    public string Label => (_despawn ? "despawn " : "spawn ") + _tab;
+    public int Percent {
+        get {
+            var total = _despawn ? _kill.Count : _spots.Count;
+            return total == 0 ? 100 : (int)(_index * 100L / total);
+        }
+    }
     public string? Result { get; private set; }
 
     public bool Tick(int batch) {
         if (Result is not null) {
             return false;
+        }
+
+        if (_despawn) {
+            return TickDespawn(batch);
         }
 
         if (_spots.Count == 0) {
@@ -262,6 +335,28 @@ public sealed class DebugSidebarSpawnWork {
         }
 
         Result = "spawn: " + _spots.Count + "× " + _defId + " (" + _tab + " slot 1)";
+        return false;
+    }
+
+    private bool TickDespawn(int batch) {
+        if (_kill.Count == 0) {
+            Result = "despawn: 0";
+            return false;
+        }
+
+        var take = Math.Min(Math.Max(1, batch), _kill.Count - _index);
+        for (var n = 0; n < take; n++, _index++) {
+            var unit = _kill[_index];
+            if (unit.Alive) {
+                _sim.Units.Kill(unit);
+            }
+        }
+
+        if (_index < _kill.Count) {
+            return true;
+        }
+
+        Result = "despawn: " + _kill.Count + "× " + _defId + " (" + _tab + ")";
         return false;
     }
 }
