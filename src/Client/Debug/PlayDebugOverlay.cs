@@ -144,7 +144,7 @@ public sealed class PlayDebugOverlay {
         RuleOff();
         _avgSimSteps.Push(info.SimSteps);
         Add($"SIM   t {info.Tick}  +{info.SimSteps}/{info.TickRateHz}Hz  x{info.GameSpeed:0.00}  upd {_updateMs,4:0.0} ms", Cpu);
-        var day = info.GameFrozen ? "day-hold" : $"day x{info.DayNightSpeed:0.00}";
+        var day = info.GameFrozen || info.ClockFrozen ? "day-hold" : $"day x{info.DayNightSpeed:0.00}";
         var simHold = info.GameFrozen ? "sim-freeze" : "running";
         Add($"TIME  {info.Clock}  {simHold}  {day}", World);
         RuleOff();
@@ -242,6 +242,7 @@ public sealed class MatchDebugInfo {
     public string Clock { get; init; } = "";
     public float DayNightSpeed { get; init; } = 1f;
     public bool GameFrozen { get; init; }
+    public bool ClockFrozen { get; init; }
     public int Winner { get; init; } = -1;
     public bool LocalWon { get; init; }
     public string? PlaceMode { get; init; }

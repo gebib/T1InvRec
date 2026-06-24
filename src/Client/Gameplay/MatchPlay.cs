@@ -361,7 +361,35 @@ public sealed partial class MatchPlay : IDisposable {
 
     public bool FreezeGame { get; set; }
     public float TimeOfDay => _world.DayNight.TimeOfDay;
+    public bool ClockFrozen => _world.DayNight.Frozen;
     public void SetTimeOfDay(float timeOfDay) => _world.DayNight.SetTime(timeOfDay);
+
+    /// <summary>
+    ///     Debug clock: a jump plus freeze holds time and lighting there; freeze alone
+    ///     holds the current moment; no freeze lets the day/night cycle run again.
+    /// </summary>
+    public void SyncDayClock(bool freeze, float? jump = null) {
+        if (jump is { } time) {
+            if (freeze) {
+                _world.DayNight.FreezeAt(time);
+            } else {
+                _world.DayNight.SetTime(time);
+            }
+
+            return;
+        }
+
+        if (freeze) {
+            if (!_world.DayNight.Frozen) {
+                _world.DayNight.FreezeAt(_world.DayNight.TimeOfDay);
+            }
+
+            return;
+        }
+
+        _world.DayNight.Unfreeze();
+    }
+
     public float GameSpeed {
         get => _speed;
         set => _speed = Math.Clamp(value, 0f, 20f);
@@ -498,6 +526,7 @@ public sealed partial class MatchPlay : IDisposable {
             Clock = _world.DayNight.ClockText,
             DayNightSpeed = DayNightSpeed,
             GameFrozen = FreezeGame,
+            ClockFrozen = _world.DayNight.Frozen,
             Winner = winner,
             LocalWon = winner == p,
             PlaceMode = _input.PlaceDefId,
@@ -514,10 +543,14 @@ public sealed partial class MatchPlay : IDisposable {
 
     /// <summary>
     ///     Advances the in-game clock and lighting together. Pass 0 speed to hold
-    ///     (<c>freeze_the_game</c>).
+    ///     (<c>freeze_the_game</c>). Skips while <see cref="DayNightCycle.Frozen"/>
+    ///     so <c>time_of_day</c> can pin the hour without pausing the match.
     /// </summary>
     public void ApplyClock(float dt = 0f, float dayNightSpeed = 1f) {
-        _world.DayNight.Unfreeze();
+        if (_world.DayNight.Frozen) {
+            return;
+        }
+
         if (dt > 0f) {
             _world.DayNight.Update(dt, dayNightSpeed);
         }

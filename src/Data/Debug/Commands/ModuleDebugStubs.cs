@@ -72,6 +72,8 @@ public static class OutcomeDebugCommands {
 }
 
 public static class TimeDebugCommands {
+    public const string TimeOfDayUsage = "time_of_day [HH | HH:MM | isEnabled]";
+
     public static void Register(DebugCommandRegistry registry) {
         registry.Register(
             "game_speed",
@@ -83,13 +85,13 @@ public static class TimeDebugCommands {
         registry.Register(
             "day_night_speed",
             "day_night_speed <intSpeed>",
-            "Sets how fast the clock and lighting run together (-10..20, 1 = normal).",
+            "Sets how fast the clock and lighting run together (-10..20, 1 = normal). No effect while time_of_day is frozen.",
             "Time",
             SetDayNightSpeed);
         registry.Register(
             "time_of_day",
-            "time_of_day [HH | HH:MM]",
-            "Jumps the clock and lighting to that time. The cycle keeps running.",
+            TimeOfDayUsage,
+            "Clock and lighting. 12 or 12:00 jumps there and freezes both — the clock stops counting and lighting stays at that hour. true freezes at this moment. false resumes the day/night cycle from here. Does not pause units; use freeze_the_game for that.",
             "Time",
             SetTimeOfDay);
         registry.Register(
@@ -117,18 +119,34 @@ public static class TimeDebugCommands {
         }
 
         if (ctx.Args.Count == 0) {
-            ctx.Print("time_of_day: " + DebugDayClock.Format(ctx.Runtime.TimeOfDay));
+            ctx.Print(TimeOfDayLine(ctx.Runtime));
+            return;
+        }
+
+        // true/false/on/off only — not 0/1, those are hours (midnight / 01:00).
+        var hold = DebugLineParser.ParseOnOff(ctx.Args[0]);
+        if (hold is { } freeze) {
+            ctx.Runtime.FreezeDay = freeze;
+            ctx.Print(TimeOfDayLine(ctx.Runtime));
             return;
         }
 
         if (!DebugDayClock.TryParse(ctx.Args[0], out var time)) {
-            ctx.PrintError("usage: time_of_day [HH | HH:MM]");
+            ctx.PrintError("usage: " + TimeOfDayUsage);
             return;
         }
 
         ctx.Runtime.JumpTimeOfDay = time;
         ctx.Runtime.TimeOfDay = time;
-        ctx.Print("time_of_day: " + DebugDayClock.Format(time));
+        ctx.Runtime.FreezeDay = true;
+        ctx.Print(TimeOfDayLine(ctx.Runtime));
+    }
+
+    private static string TimeOfDayLine(DebugRuntimeState runtime) {
+        var clock = DebugDayClock.Format(runtime.TimeOfDay);
+        return runtime.FreezeDay
+            ? "time_of_day: " + clock + "  frozen"
+            : "time_of_day: " + clock + "  running";
     }
 
     private static void SetScale(DebugCommandContext ctx, string name, Func<int> get, Action<int> set) {

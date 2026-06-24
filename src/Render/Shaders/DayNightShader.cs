@@ -19,12 +19,14 @@ public sealed class DayNightCycle {
 
     public void FreezeAtHour(int hour) => FreezeAt(DebugDayClock.AtHour(hour));
 
+    /// <summary>Pin clock and lighting at this time. The cycle does not advance until <see cref="Unfreeze"/>.</summary>
     public void FreezeAt(float timeOfDay) {
         Frozen = true;
         TimeOfDay = DebugDayClock.Wrap(timeOfDay);
         FrozenHour = DebugDayClock.HourOf(TimeOfDay);
     }
 
+    /// <summary>Jump the clock (match start, or after <c>time_of_day false</c>). The cycle keeps running.</summary>
     public void SetTime(float timeOfDay) {
         Frozen = false;
         FrozenHour = null;
@@ -62,40 +64,28 @@ public sealed class DayNightCycle {
     public Color Ambient {
         get {
             var t = TimeOfDay;
-            var night = new Color(6, 8, 16);
+            var night = new Color(28, 36, 78);
             var dawn = new Color(255, 186, 128);
             var noon = Color.White;
             var dusk = new Color(255, 118, 64);
-            const float nightEnd = 5f / 24f;
-            const float dawnEnd = 7f / 24f;
-            const float noonAt = 12f / 24f;
-            const float duskStart = 18f / 24f;
-            const float nightStart = 21f / 24f;
-            if (t < nightEnd || t >= nightStart) {
-                return night;
+            if (t < 0.25f) {
+                return Color.Lerp(night, dawn, t / 0.25f);
             }
 
-            if (t < dawnEnd) {
-                return Color.Lerp(night, dawn, (t - nightEnd) / (dawnEnd - nightEnd));
+            if (t < 0.5f) {
+                return Color.Lerp(dawn, noon, (t - 0.25f) / 0.25f);
             }
 
-            if (t < noonAt) {
-                return Color.Lerp(dawn, noon, (t - dawnEnd) / (noonAt - dawnEnd));
+            if (t < 0.75f) {
+                return Color.Lerp(noon, dusk, (t - 0.5f) / 0.25f);
             }
 
-            if (t < duskStart) {
-                return Color.Lerp(noon, dusk, (t - noonAt) / (duskStart - noonAt));
-            }
-
-            return Color.Lerp(dusk, night, (t - duskStart) / (nightStart - duskStart));
+            return Color.Lerp(dusk, night, (t - 0.75f) / 0.25f);
         }
     }
 
-    /// <summary>
-    ///     How hard the clock multiplies the world. Near 1 so night is sky-glow
-    ///     silhouettes, not a blue wash. Local lights come later.
-    /// </summary>
-    public const float LightMix = 0.97f;
+    /// <summary>How much the clock tints the world. Lighting is always on; night is dark, not off.</summary>
+    public const float LightMix = 0.82f;
 
     /// <summary>Clock lighting. Night darkens the art; it does not disable the light pass.</summary>
     public static Color Albedo(Color ambient) {

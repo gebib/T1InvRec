@@ -1,4 +1,3 @@
-using Microsoft.Xna.Framework;
 using T1InvRec.Data.Debug;
 using T1InvRec.Render.Shaders;
 
@@ -9,41 +8,26 @@ public sealed class DayNightCycleTests {
     public void MidnightAmbient_IsDarkButNotBlack() {
         var cycle = new DayNightCycle();
         cycle.SetTime(DebugDayClock.AtHour(0));
-        Assert.True(cycle.Ambient.R > 2);
-        Assert.True(cycle.Ambient.G > 2);
-        Assert.True(cycle.Ambient.B > 8);
-        Assert.True(cycle.Ambient.R < 16);
-        Assert.True(cycle.Ambient.G < 18);
-        Assert.True(cycle.Ambient.B < 28);
+        Assert.True(cycle.Ambient.R > 10);
+        Assert.True(cycle.Ambient.G > 10);
+        Assert.True(cycle.Ambient.B > 40);
+        Assert.True(cycle.Ambient.R < 50);
+        Assert.True(cycle.Ambient.G < 50);
+        Assert.True(cycle.Ambient.B < 120);
     }
 
     [Fact]
-    public void Albedo_NightHidesColorAsSilhouettes() {
+    public void Albedo_NightIsDarkerThanNoon() {
         var cycle = new DayNightCycle();
         cycle.SetTime(DebugDayClock.AtHour(0));
         var night = DayNightCycle.Albedo(cycle.Ambient);
         cycle.SetTime(DebugDayClock.AtHour(12));
         var noon = DayNightCycle.Albedo(cycle.Ambient);
-        Assert.True(night.R < 24);
-        Assert.True(night.G < 26);
-        Assert.True(night.B < 36);
-        Assert.True(night.R > 4);
-        Assert.True(night.R < noon.R / 8);
-        Assert.True(night.G < noon.G / 8);
-        Assert.True(night.B < noon.B / 6);
-    }
-
-    [Fact]
-    public void NightHoldsFromLateEveningThroughPredawn() {
-        var cycle = new DayNightCycle();
-        cycle.SetTime(DebugDayClock.AtHour(0));
-        var midnight = cycle.Ambient;
-        cycle.SetTime(DebugDayClock.AtHour(22));
-        Assert.Equal(midnight, cycle.Ambient);
-        cycle.SetTime(DebugDayClock.AtHour(3));
-        Assert.Equal(midnight, cycle.Ambient);
-        cycle.SetTime(DebugDayClock.AtHour(12));
-        Assert.Equal(Color.White, cycle.Ambient);
+        Assert.True(night.R < 120);
+        Assert.True(night.R > 20);
+        Assert.True(night.R < noon.R);
+        Assert.True(night.G < noon.G);
+        Assert.True(night.B < noon.B);
     }
 
     [Fact]
@@ -57,18 +41,21 @@ public sealed class DayNightCycleTests {
     }
 
     [Fact]
-    public void FreezeAt_HoldsTime_UnfreezeContinues() {
+    public void FreezeAt_HoldsTimeAndLighting_UnfreezeContinues() {
         var cycle = new DayNightCycle();
         cycle.FreezeAt(DebugDayClock.AtHourMinute(7, 30));
         Assert.True(cycle.Frozen);
         Assert.Equal("07:30", cycle.ClockText);
+        var held = cycle.Ambient;
         cycle.Update(60f, 1f);
         Assert.Equal("07:30", cycle.ClockText);
+        Assert.Equal(held, cycle.Ambient);
 
         cycle.Unfreeze();
         Assert.False(cycle.Frozen);
         cycle.Update(60f, 1f);
         Assert.NotEqual("07:30", cycle.ClockText);
+        Assert.NotEqual(held, cycle.Ambient);
     }
 
     [Fact]

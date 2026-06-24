@@ -265,6 +265,70 @@ public sealed class GameplayCommandTests {
     }
 
     [Fact]
+    public void Ai_StartsWithSameOpeningForceAndCreditsAsHuman() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = true,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [
+                new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 },
+                new SimPlayerSlot { PlayerId = 1, Faction = FactionId.ACF, IsHuman = false, SpawnSlot = 1, Difficulty = AiDifficulty.ExtinctionEvent }
+            ]
+        });
+        Assert.Equal(1, CountInfantry(sim, pack.Registry, 0));
+        Assert.Equal(1, CountInfantry(sim, pack.Registry, 1));
+        Assert.Equal(sim.Economy.Credits(0), sim.Economy.Credits(1));
+        Assert.Equal(8000, sim.Economy.Credits(1));
+    }
+
+    [Fact]
+    public void Ai_TrainsInfantryFromCompletedBarracks() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = true,
+            HumanPlayerCount = 1,
+            StartingCredits = 20000,
+            Players = [
+                new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 },
+                new SimPlayerSlot { PlayerId = 1, Faction = FactionId.ACF, IsHuman = false, SpawnSlot = 1, Difficulty = AiDifficulty.ExtinctionEvent }
+            ]
+        });
+        var startIds = sim.Units.Alive
+            .Where(u => u.PlayerId == 1 && pack.Registry.Unit(u.DefId).Category == "infantry")
+            .Select(u => u.Id)
+            .ToHashSet();
+        Assert.Single(startIds);
+
+        BuildingState? barracks = null;
+        List<UnitState> trained = [];
+        for (var i = 0; i < 2500 && trained.Count == 0; i++) {
+            sim.Step();
+            barracks = sim.Buildings.Alive.FirstOrDefault(b =>
+                b.PlayerId == 1 && b.IsComplete && pack.Registry.Building(b.DefId).Role == "barracks");
+            trained = sim.Units.Alive
+                .Where(u => u.PlayerId == 1
+                            && pack.Registry.Unit(u.DefId).Category == "infantry"
+                            && !startIds.Contains(u.Id))
+                .ToList();
+            if (barracks is null) {
+                Assert.Empty(trained);
+            }
+        }
+
+        Assert.NotNull(barracks);
+        Assert.NotEmpty(trained);
+        foreach (var unit in trained) {
+            var dist = TileDist(unit.Position.TileX, unit.Position.TileY, barracks!.TileX, barracks.TileY);
+            Assert.True(dist <= 12, $"trained infantry spawned {dist} tiles from barracks, not from the producer");
+        }
+    }
+
+    [Fact]
     public void MoveOrders_FollowOwnDestination_NotLastFlowField() {
         var pack = new DataLoader().Load(TestPaths.ContentRoot);
         var map = pack.Registry.Map("hilo_bay");
@@ -747,6 +811,10 @@ public sealed class GameplayCommandTests {
             .DefaultIfEmpty(start)
             .Min();
         Assert.True(now < start, $"AI infantry stayed put ({now} vs start {start})");
+    }
+
+    private static int CountInfantry(Simulation sim, T1InvRec.Data.Loading.DefinitionRegistry data, int playerId) {
+        return sim.Units.Alive.Count(u => u.PlayerId == playerId && data.Unit(u.DefId).Category == "infantry");
     }
 
     private static int TileDist(int ax, int ay, int bx, int by) {

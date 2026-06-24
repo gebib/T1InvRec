@@ -265,11 +265,8 @@ public class Game1 : Game {
             _match.FreezeGame = runtime.FreezeGame;
             _match.GameSpeed = MatchGameSpeed();
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
-            if (runtime.JumpTimeOfDay is { } jump) {
-                _match.SetTimeOfDay(jump);
-                runtime.JumpTimeOfDay = null;
-            }
-
+            _match.SyncDayClock(runtime.FreezeDay, runtime.JumpTimeOfDay);
+            runtime.JumpTimeOfDay = null;
             runtime.TimeOfDay = _match.TimeOfDay;
             _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
             _match.ShowCollisionBox = _terminal.Session.Runtime.ShowCollisionBox;

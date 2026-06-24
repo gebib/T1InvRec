@@ -1,3 +1,5 @@
+using T1InvRec.Data.Definitions;
+using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
@@ -12,8 +14,10 @@ namespace T1InvRec.Sim.AI;
 /*
  * File: src/Sim/AI/AiSystem.cs
  *
- * Light skirmish opponent: spend, place the spine, attack. Strength follows AiDifficulty.
- * Commands only — no teleport / HP edits.
+ * Light skirmish opponent: same rules as a human. HQ queues the spine (power,
+ * economy, barracks, factory), then trains from those buildings and spends the
+ * match starting stocks. Difficulty is tempo and army cap — not free units.
+ * Commands only — no teleport / HP edits / cheat spawns.
  */
 
 /// <summary>Scripted command-source opponent. Difficulty changes tempo and army size.</summary>
@@ -35,19 +39,20 @@ public sealed class AiSystem {
             return;
         }
 
-        if (_cooldown[playerId] > 0) {
-            _cooldown[playerId]--;
-            return;
-        }
-
-        _cooldown[playerId] = profile.Cooldown;
         var hq = buildings.FindHq(playerId);
         if (hq is null) {
             return;
         }
 
         var faction = data.Building(hq.DefId).Faction;
+        // Finished HQ jobs still need a map click; don't leave them parked on cooldown.
         PlaceReady(playerId, tick, hq, data, buildings, queue, sim);
+        if (_cooldown[playerId] > 0) {
+            _cooldown[playerId]--;
+            return;
+        }
+
+        _cooldown[playerId] = profile.Cooldown;
         Expand(playerId, tick, hq, faction, profile, data, buildings, economy, queue, sim);
         Train(playerId, tick, faction, profile, data, units, buildings, economy, queue, sim);
         Attack(playerId, tick, profile, data, units, buildings, queue, sim);
@@ -86,64 +91,41 @@ public sealed class AiSystem {
         int playerId,
         int tick,
         BuildingState hq,
-        T1InvRec.Data.Enums.FactionId faction,
+        FactionId faction,
         AiProfile profile,
         DefinitionRegistry data,
         BuildingStore buildings,
         EconomySystem economy,
         CommandQueue queue,
         Simulation sim) {
-        if (sim.ReadyToPlace[playerId] is not null) {
+        if (sim.ReadyToPlace[playerId] is not null || sim.Production.Busy(playerId)) {
             return;
         }
 
-        var barracksDef = SkirmishKit.FirstRole(data, faction, "barracks");
-        var factoryDef = SkirmishKit.FirstRole(data, faction, "factory");
-        if (barracksDef is null) {
-            return;
-        }
-
-        var hasBarracks = buildings.Alive.Any(b => b.PlayerId == playerId && b.DefId == barracksDef.Id);
-        if (!hasBarracks && economy.Credits(playerId) >= barracksDef.CostCredits) {
-            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, barracksDef.WidthTiles, barracksDef.HeightTiles);
-            if (spot is { } p) {
-                queue.Enqueue(new GameCommand {
-                    Type = CommandType.PlaceBuilding,
-                    PlayerId = playerId,
-                    TargetTick = tick,
-                    Source = hq.Id,
-                    DefId = barracksDef.Id,
-                    Destination = FixedVector2.FromTile(p.X, p.Y)
-                });
+        foreach (var def in Spine(data, faction, profile.UseFactory)) {
+            if (Owns(buildings, playerId, def.Id)) {
+                continue;
             }
 
-            return;
-        }
-
-        if (!profile.UseFactory || factoryDef is null) {
-            return;
-        }
-
-        var hasFactory = buildings.Alive.Any(b => b.PlayerId == playerId && b.DefId == factoryDef.Id);
-        if (!hasFactory && economy.Credits(playerId) >= factoryDef.CostCredits) {
-            var spot = PlacementRules.FindSpot(sim.PathGrid, buildings, sim.Units, sim.Economy, playerId, hq.TileX, hq.TileY, factoryDef.WidthTiles, factoryDef.HeightTiles);
-            if (spot is { } p) {
-                queue.Enqueue(new GameCommand {
-                    Type = CommandType.PlaceBuilding,
-                    PlayerId = playerId,
-                    TargetTick = tick,
-                    Source = hq.Id,
-                    DefId = factoryDef.Id,
-                    Destination = FixedVector2.FromTile(p.X, p.Y)
-                });
+            if (!CanPay(economy, playerId, def.Cost, faction)) {
+                return;
             }
+
+            queue.Enqueue(new GameCommand {
+                Type = CommandType.Produce,
+                PlayerId = playerId,
+                TargetTick = tick,
+                Source = hq.Id,
+                DefId = def.Id
+            });
+            return;
         }
     }
 
     private static void Train(
         int playerId,
         int tick,
-        T1InvRec.Data.Enums.FactionId faction,
+        FactionId faction,
         AiProfile profile,
         DefinitionRegistry data,
         UnitStore units,
@@ -170,7 +152,7 @@ public sealed class AiSystem {
         }
 
         var harvesters = harvesterDef is null ? 1 : units.Alive.Count(u => u.PlayerId == playerId && u.DefId == harvesterDef.Id);
-        if (harvesterDef is not null && factory is not null && harvesters == 0 && economy.Credits(playerId) >= harvesterDef.CostCredits) {
+        if (harvesterDef is not null && factory is not null && harvesters == 0 && CanPay(economy, playerId, harvesterDef.Cost, faction)) {
             queue.Enqueue(new GameCommand {
                 Type = CommandType.Produce,
                 PlayerId = playerId,
@@ -181,7 +163,7 @@ public sealed class AiSystem {
             return;
         }
 
-        if (profile.UseTanks && tankDef is not null && factory is not null && economy.Credits(playerId) >= tankDef.CostCredits && tick % 3 == 0) {
+        if (profile.UseTanks && tankDef is not null && factory is not null && CanPay(economy, playerId, tankDef.Cost, faction) && tick % 3 == 0) {
             queue.Enqueue(new GameCommand {
                 Type = CommandType.Produce,
                 PlayerId = playerId,
@@ -192,7 +174,7 @@ public sealed class AiSystem {
             return;
         }
 
-        if (infantryDef is not null && barracks is not null && economy.Credits(playerId) >= infantryDef.CostCredits) {
+        if (infantryDef is not null && barracks is not null && CanPay(economy, playerId, infantryDef.Cost, faction)) {
             queue.Enqueue(new GameCommand {
                 Type = CommandType.Produce,
                 PlayerId = playerId,
@@ -280,6 +262,36 @@ public sealed class AiSystem {
         }
 
         return best.IsNone ? null : (best, dest);
+    }
+
+    private static IEnumerable<BuildingDef> Spine(DefinitionRegistry data, FactionId faction, bool useFactory) {
+        var roles = useFactory
+            ? new[] { "power", "economy", "barracks", "factory" }
+            : new[] { "power", "economy", "barracks" };
+        foreach (var role in roles) {
+            foreach (var def in data.BuildingsFor(faction)) {
+                if (string.Equals(def.Role, role, StringComparison.OrdinalIgnoreCase)) {
+                    yield return def;
+                }
+            }
+        }
+    }
+
+    private static bool Owns(BuildingStore buildings, int playerId, string defId) {
+        return buildings.Alive.Any(b => b.PlayerId == playerId && string.Equals(b.DefId, defId, StringComparison.Ordinal));
+    }
+
+    private static bool CanPay(EconomySystem economy, int playerId, ResourceCost cost, FactionId faction) {
+        if (faction == FactionId.UFO_Kethrani) {
+            var ore = cost.Ore > 0 ? cost.Ore : cost.Credits;
+            return economy.OreStock(playerId) >= ore
+                   && economy.Water(playerId) >= cost.Water
+                   && economy.Specimens(playerId) >= cost.Specimens
+                   && economy.Geo(playerId) >= cost.Geo;
+        }
+
+        return economy.Credits(playerId) >= cost.Credits
+               && economy.OreStock(playerId) >= cost.Ore;
     }
 
     private static long Dist(int ax, int ay, int bx, int by) {

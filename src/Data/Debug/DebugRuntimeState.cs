@@ -23,6 +23,11 @@ public sealed class DebugRuntimeState {
     public float TimeOfDay { get; set; } = 0.35f;
     /// <summary>Host jumps the match clock to this value once, then clears it.</summary>
     public float? JumpTimeOfDay { get; set; }
+    /// <summary>
+    ///     When true, the clock and lighting stay put. Sim still runs.
+    ///     Set by <c>time_of_day</c> (a time or <c>true</c>); cleared by <c>false</c>.
+    /// </summary>
+    public bool FreezeDay { get; set; }
     /// <summary>When true, match simulation holds at the current tick until cleared.</summary>
     public bool FreezeGame { get; set; }
     /// <summary>When true, draw the iso tile grid overlay. Off by default.</summary>

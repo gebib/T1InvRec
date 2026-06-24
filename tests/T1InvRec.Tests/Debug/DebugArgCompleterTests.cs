@@ -126,5 +126,10 @@ public sealed class DebugArgCompleterTests {
         session.InsertText("time_of_day 22");
         Assert.True(session.TabComplete());
         Assert.Equal("time_of_day 22 ", session.InputLine);
+        session.ApplyEdit(T1InvRec.Data.Input.TextEditAction.SelectAll);
+        session.ApplyEdit(T1InvRec.Data.Input.TextEditAction.Backspace);
+        session.InsertText("time_of_day f");
+        Assert.True(session.TabComplete());
+        Assert.Equal("time_of_day false ", session.InputLine);
     }
 }

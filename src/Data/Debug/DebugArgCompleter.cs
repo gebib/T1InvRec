@@ -60,7 +60,7 @@ public static class DebugArgCompleter {
             "set_rank" => Ranks(),
             "spawn" => SpawnDefs(runtime),
             "give" => Named(Resources),
-            "time_of_day" => Hours(),
+            "time_of_day" => TimeOfDayArgs(),
             "auto_skirmish" => AutoSkirmish(runtime),
             "net" => Named(["status", "hash"]),
             "render" => Named(["lod", "bounds", "facings"]),
@@ -144,6 +144,12 @@ public static class DebugArgCompleter {
             items.Add(new CompleteItem(id));
         }
 
+        return items;
+    }
+
+    private static List<CompleteItem> TimeOfDayArgs() {
+        var items = Hours();
+        items.AddRange(Named(Toggles));
         return items;
     }
 

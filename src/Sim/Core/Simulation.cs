@@ -32,6 +32,9 @@ public sealed class Simulation {
     private readonly MapDef _map;
     private readonly CommandValidator _validator = new();
     private readonly PathfindingSystem _path = new();
+    private readonly RegionGraph _regions = new();
+    private readonly TiledFlowFields _flows = new();
+    private bool _navDirty;
     private readonly ProductionSystem _production = new();
     private readonly ProductionBook _orders = new();
     private readonly CombatSystem _combat = new();
@@ -68,6 +71,7 @@ public sealed class Simulation {
 
         _combat.IsAllied = Allied;
         SpawnPlayers();
+        _regions.Build(PathGrid);
     }
 
     public int Tick { get; private set; }
@@ -182,6 +186,10 @@ public sealed class Simulation {
                 if (Units.Get(command.Source) is { } stop) {
                     stop.Order = UnitOrder.Idle;
                     stop.Path.Clear();
+                    stop.RegionPath.Clear();
+                    stop.FormationOffset = default;
+                    stop.NavAnchor = default;
+                    stop.Peeling = false;
                     stop.Target = EntityId.None;
                 }
 
@@ -230,12 +238,20 @@ public sealed class Simulation {
     }
 
     private void SetPath(UnitState unit, FixedVector2 dest, bool exact = false) {
+        EnsureNav();
         RefreshClaimedSlots(except: unit.Id.Value);
         var slot = exact ? dest : GoalSlots.NextFree(PathGrid, _claimedSlots, dest.TileX, dest.TileY);
         unit.Goal = slot;
+        unit.NavAnchor = dest;
+        unit.FormationOffset = new FixedVector2(slot.X - dest.X, slot.Y - dest.Y);
+        unit.Peeling = false;
         unit.PathIndex = 0;
         unit.StuckTicks = 0;
-        unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY);
+        unit.RegionPath = _regions.FindPath(unit.Position.TileX, unit.Position.TileY, dest.TileX, dest.TileY);
+        unit.Path.Clear();
+        if (unit.RegionPath.Count == 0) {
+            unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY);
+        }
     }
 
     private void RefreshClaimedSlots(int except) {
@@ -346,9 +362,10 @@ public sealed class Simulation {
                 LastWorldEvents.Add(("construction_complete", FixedVector2.FromTile(0, 0), playerId));
             } else if (_data.HasUnit(finished.DefId)) {
                 var def = _data.Unit(finished.DefId);
-                var spawn = ProductionSystem.SpawnBeside(PathGrid, Buildings, Units, playerId, def.Id, _data);
-                Units.Create(playerId, def.Id, spawn, def.MaxHp);
-                LastWorldEvents.Add(("unit_ready", spawn, playerId));
+                if (ProductionSystem.TrySpawnBeside(PathGrid, Buildings, Units, playerId, def.Id, _data, out var spawn)) {
+                    Units.Create(playerId, def.Id, spawn, def.MaxHp);
+                    LastWorldEvents.Add(("unit_ready", spawn, playerId));
+                }
             }
 
             SyncReady(playerId);
@@ -451,7 +468,7 @@ public sealed class Simulation {
         }
 
         Buildings.Create(command.PlayerId, def.Id, tx, ty, def.MaxHp, prepaid ? 0 : def.BuildTicks, def.WidthTiles, def.HeightTiles);
-        PathGrid.SetBlocked(tx, ty, def.WidthTiles, def.HeightTiles, true);
+        BlockNav(tx, ty, def.WidthTiles, def.HeightTiles, true);
         ClearPlaceCursor(command.PlayerId);
         LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
     }
@@ -482,6 +499,7 @@ public sealed class Simulation {
         var def = _data.Building(building.DefId);
         Economy.Add(command.PlayerId, def.CostCredits / 2);
         PathGrid.SetBlocked(building.TileX, building.TileY, building.FootprintW, building.FootprintH, false);
+        _navDirty = true;
         Buildings.Kill(building);
         LastWorldEvents.Add(("sell", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
     }
@@ -502,6 +520,7 @@ public sealed class Simulation {
         Units.Kill(unit);
         Buildings.Create(command.PlayerId, hq.Id, tx, ty, hq.MaxHp, 0, hq.WidthTiles, hq.HeightTiles);
         PathGrid.SetBlocked(tx, ty, hq.WidthTiles, hq.HeightTiles, true);
+        _navDirty = true;
         LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
     }
 
@@ -649,7 +668,36 @@ public sealed class Simulation {
 
     private const int ShiftAnimMin = 32;
 
+    private void BlockNav(int x, int y, int w, int h, bool blocked) {
+        PathGrid.SetBlocked(x, y, w, h, blocked);
+        _navDirty = true;
+    }
+
+    private void EnsureNav() {
+        if (!_navDirty && _regions.Count > 0) {
+            return;
+        }
+
+        _regions.Build(PathGrid);
+        _flows.Clear();
+        _navDirty = false;
+    }
+
+    private void RefreshRegionPath(UnitState unit) {
+        EnsureNav();
+        var cur = _regions.IdOf(unit.Position.TileX, unit.Position.TileY);
+        for (var i = 0; i < unit.RegionPath.Count; i++) {
+            if (unit.RegionPath[i] == cur) {
+                return;
+            }
+        }
+
+        unit.RegionPath = _regions.FindPath(
+            unit.Position.TileX, unit.Position.TileY, unit.NavAnchor.TileX, unit.NavAnchor.TileY);
+    }
+
     private void MoveUnits() {
+        EnsureNav();
         foreach (var unit in Units.Alive) {
             if (unit.Order is UnitOrder.Idle) {
                 unit.Moving = false;
@@ -664,12 +712,15 @@ public sealed class Simulation {
                 continue;
             }
 
-            var arrived = (unit.Position - unit.Goal).LengthSquared < 96 * 96;
-            if (arrived && unit.Order == UnitOrder.Move) {
+            var arrived = unit.Order == UnitOrder.Move
+                && FormationMotion.Arrived(unit, UnitCollisionRadius(unit.DefId));
+            if (arrived) {
                 unit.Order = UnitOrder.Idle;
                 unit.Moving = false;
                 unit.StuckTicks = 0;
                 unit.Path.Clear();
+                unit.RegionPath.Clear();
+                unit.Peeling = false;
                 continue;
             }
 
@@ -718,15 +769,59 @@ public sealed class Simulation {
 
         unit.StuckTicks = 0;
         unit.PathIndex = 0;
-        unit.Path = _path.FindPath(
-            PathGrid,
+        var destX = unit.Peeling ? unit.Goal.TileX : unit.NavAnchor.TileX;
+        var destY = unit.Peeling ? unit.Goal.TileY : unit.NavAnchor.TileY;
+        unit.RegionPath = _regions.FindPath(
             unit.Position.TileX,
             unit.Position.TileY,
-            unit.Goal.TileX,
-            unit.Goal.TileY);
+            destX,
+            destY);
+        unit.Path.Clear();
+        if (unit.RegionPath.Count == 0) {
+            unit.Path = _path.FindPath(
+                PathGrid,
+                unit.Position.TileX,
+                unit.Position.TileY,
+                unit.Goal.TileX,
+                unit.Goal.TileY);
+        }
     }
 
     private FixedVector2 Steer(UnitState unit) {
+        if (FormationMotion.ShouldPeel(unit)) {
+            unit.Peeling = true;
+            return unit.Goal;
+        }
+
+        RefreshRegionPath(unit);
+        var sample = FormationMotion.Sample(unit);
+        if (!PathGrid.IsWalkable(sample.TileX, sample.TileY)) {
+            sample = unit.Position;
+        }
+        var field = _flows.For(
+            PathGrid,
+            _regions,
+            unit.RegionPath,
+            sample.TileX,
+            sample.TileY,
+            unit.NavAnchor.TileX,
+            unit.NavAnchor.TileY);
+        if (field.TryNext(PathGrid, sample.TileX, sample.TileY, null, out var nx, out var ny)) {
+            var next = FixedVector2.FromTile(nx, ny);
+            var steered = FormationMotion.Follow(unit, next);
+            if (PathGrid.IsWalkable(steered.TileX, steered.TileY)) {
+                return steered;
+            }
+
+            return next;
+        }
+
+        if (field.Ready
+            && (unit.Position.TileX != unit.Goal.TileX || unit.Position.TileY != unit.Goal.TileY)
+            && PathGrid.IsWalkable(field.GoalX, field.GoalY)) {
+            return FormationMotion.Follow(unit, FixedVector2.FromTile(field.GoalX, field.GoalY));
+        }
+
         while (unit.PathIndex < unit.Path.Count) {
             var wp = unit.Path[unit.PathIndex];
             var close = (unit.Position - wp).LengthSquared < 64 * 64;
@@ -987,7 +1082,7 @@ public sealed class Simulation {
 
                 var dist = Math.Abs(node.TileX - unit.Position.TileX) + Math.Abs(node.TileY - unit.Position.TileY);
                 if (dist > 1) {
-                    if (unit.Path.Count == 0) {
+                    if (unit.RegionPath.Count == 0 && unit.Path.Count == 0) {
                         SetPath(unit, FixedVector2.FromTile(node.TileX, node.TileY));
                     }
 
@@ -1013,7 +1108,7 @@ public sealed class Simulation {
 
                 var dist = Math.Abs(drop.TileX - unit.Position.TileX) + Math.Abs(drop.TileY - unit.Position.TileY);
                 if (dist > 2) {
-                    if (unit.Path.Count == 0) {
+                    if (unit.RegionPath.Count == 0 && unit.Path.Count == 0) {
                         SetPath(unit, FixedVector2.FromTile(drop.TileX, drop.TileY));
                     }
 
@@ -1107,15 +1202,10 @@ public sealed class Simulation {
                            ?? _data.Unit("naaf_ranger_squad");
             var harvester = SkirmishKit.FirstOf(_data, slot.Faction, "harvester")
                             ?? _data.Unit("naaf_extractor");
+            // Same opening for every slot: one infantry + one harvester. AI extra
+            // squads and bonus credits were cheat spawns — they train from barracks.
             Units.Create(slot.PlayerId, infantry.Id, WalkableBeside(sx, sy, hq.WidthTiles, hq.HeightTiles, 0), infantry.MaxHp);
             Units.Create(slot.PlayerId, harvester.Id, WalkableBeside(sx, sy, hq.WidthTiles, hq.HeightTiles, 1), harvester.MaxHp);
-            if (!slot.IsHuman) {
-                Economy.Add(slot.PlayerId, (int)slot.Difficulty * 350);
-                var extras = (int)slot.Difficulty >= (int)AiDifficulty.Dangerous ? 2 : (int)slot.Difficulty >= (int)AiDifficulty.Competent ? 1 : 0;
-                for (var i = 0; i < extras; i++) {
-                    Units.Create(slot.PlayerId, infantry.Id, WalkableBeside(sx, sy, hq.WidthTiles, hq.HeightTiles, 2 + i), infantry.MaxHp);
-                }
-            }
         }
     }
 

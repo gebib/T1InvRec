@@ -31,7 +31,11 @@ public sealed class UnitState {
     public int Cargo;
     public string CargoKind = "ore";
     public List<FixedVector2> Path = [];
+    public List<int> RegionPath = [];
     public int PathIndex;
+    public FixedVector2 FormationOffset;
+    public FixedVector2 NavAnchor;
+    public bool Peeling;
     public int Facing;
     public int FireFlash;
     public bool Moving;

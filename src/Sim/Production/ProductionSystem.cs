@@ -32,7 +32,14 @@ public sealed class ProductionSystem {
         }
     }
 
-    public static FixedVector2 SpawnBeside(Pathfinding.PathGrid grid, BuildingStore buildings, UnitStore units, int playerId, string unitId, DefinitionRegistry data) {
+    public static bool TrySpawnBeside(
+        Pathfinding.PathGrid grid,
+        BuildingStore buildings,
+        UnitStore units,
+        int playerId,
+        string unitId,
+        DefinitionRegistry data,
+        out FixedVector2 spawn) {
         BuildingState? producer = null;
         foreach (var building in buildings.Alive) {
             if (building.PlayerId != playerId || !building.IsComplete) {
@@ -45,12 +52,13 @@ public sealed class ProductionSystem {
             }
         }
 
-        producer ??= buildings.FindHq(playerId);
         if (producer is null) {
-            return FixedVector2.FromTile(0, 0);
+            spawn = default;
+            return false;
         }
 
-        return FindSpawn(grid, units, producer.TileX, producer.TileY, producer.FootprintW, producer.FootprintH);
+        spawn = FindSpawn(grid, units, producer.TileX, producer.TileY, producer.FootprintW, producer.FootprintH);
+        return true;
     }
 
     private static FixedVector2 FindSpawn(Pathfinding.PathGrid grid, UnitStore units, int bx, int by, int width, int height) {

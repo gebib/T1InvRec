@@ -51,8 +51,10 @@ public sealed class DebugTerminalTests {
         Assert.Contains("spawn_vehicle <intNumber>", help, StringComparison.Ordinal);
         Assert.Contains("Does not change the clock.", help, StringComparison.Ordinal);
         Assert.Contains("clock and lighting run together", help, StringComparison.Ordinal);
-        Assert.Contains("time_of_day [HH | HH:MM]", help, StringComparison.Ordinal);
-        Assert.Contains("Jumps the clock and lighting", help, StringComparison.Ordinal);
+        Assert.Contains(TimeDebugCommands.TimeOfDayUsage, help, StringComparison.Ordinal);
+        Assert.Contains("12 or 12:00 jumps there and freezes both", help, StringComparison.Ordinal);
+        Assert.Contains("true freezes at this moment", help, StringComparison.Ordinal);
+        Assert.Contains("false resumes the day/night cycle", help, StringComparison.Ordinal);
         Assert.DoesNotContain("freeze_the_day", help, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -541,16 +543,36 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void TimeOfDay_InMatch_JumpsClockAndKeepsCycle() {
+    public void TimeOfDay_InMatch_TimeFreezesClock_TrueFalseHoldOrResume() {
         var session = CreateSession(inMatch: true);
         session.InsertText("time_of_day 22:15");
         session.Submit();
         Assert.Equal(DebugDayClock.AtHourMinute(22, 15), session.Runtime.JumpTimeOfDay);
         Assert.Equal("22:15", DebugDayClock.Format(session.Runtime.TimeOfDay));
-        session.InsertText("time_of_day");
-        session.Submit();
+        Assert.True(session.Runtime.FreezeDay);
         Assert.Contains(session.Scrollback, line =>
-            line.Kind == DebugLogKind.Output && line.Text.Contains("22:15", StringComparison.Ordinal));
+            line.Kind == DebugLogKind.Output && line.Text.Contains("22:15  frozen", StringComparison.Ordinal));
+
+        session.Runtime.JumpTimeOfDay = null;
+        session.InsertText("time_of_day false");
+        session.Submit();
+        Assert.False(session.Runtime.FreezeDay);
+        Assert.Null(session.Runtime.JumpTimeOfDay);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("22:15  running", StringComparison.Ordinal));
+
+        session.InsertText("time_of_day true");
+        session.Submit();
+        Assert.True(session.Runtime.FreezeDay);
+        Assert.Null(session.Runtime.JumpTimeOfDay);
+        Assert.Equal("22:15", DebugDayClock.Format(session.Runtime.TimeOfDay));
+
+        session.InsertText("time_of_day 0");
+        session.Submit();
+        Assert.True(session.Runtime.FreezeDay);
+        Assert.Equal(DebugDayClock.AtHour(0), session.Runtime.JumpTimeOfDay);
+        Assert.Equal("00:00", DebugDayClock.Format(session.Runtime.TimeOfDay));
+
         session.InsertText("time_of_day 25");
         session.Submit();
         Assert.Contains(session.Scrollback, line =>

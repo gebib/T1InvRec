@@ -7,7 +7,7 @@ namespace T1InvRec.Sim.Pathfinding;
 /// </summary>
 public static class GoalSlots {
     public static FixedVector2 NextFree(PathGrid grid, HashSet<long> reserved, int originX, int originY) {
-        for (var r = 0; r < 16; r++) {
+        for (var r = 0; r < 32; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
                     if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r && r > 0) {

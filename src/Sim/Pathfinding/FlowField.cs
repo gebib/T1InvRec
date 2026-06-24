@@ -1,8 +1,8 @@
 namespace T1InvRec.Sim.Pathfinding;
 
 /// <summary>
-///     Rudimentary integration-field pathing. One field per destination; units follow
-///     downhill neighbors. Permanent sim module — later work can add portals / sectors.
+///     Integration-field pathing inside a tile rect (one nav sector, or the
+///     whole map). Units follow downhill neighbors. Static obstacles only.
 /// </summary>
 public sealed class FlowField {
     private static readonly (int x, int y)[] Dirs = [
@@ -14,21 +14,40 @@ public sealed class FlowField {
     private int _w;
     private int _h;
 
+    private int _minX;
+    private int _minY;
+    private int _maxX;
+    private int _maxY;
+
     public int GoalX { get; private set; } = int.MinValue;
     public int GoalY { get; private set; } = int.MinValue;
     public bool Ready { get; private set; }
 
     public void Build(PathGrid grid, int goalX, int goalY) {
-        if (!grid.IsWalkable(goalX, goalY)) {
-            (goalX, goalY) = NearestWalkable(grid, goalX, goalY);
+        Build(grid, goalX, goalY, 0, 0, grid.Width, grid.Height);
+    }
+
+    public void Build(PathGrid grid, int goalX, int goalY, int minX, int minY, int maxX, int maxY) {
+        minX = Math.Clamp(minX, 0, grid.Width);
+        minY = Math.Clamp(minY, 0, grid.Height);
+        maxX = Math.Clamp(maxX, minX, grid.Width);
+        maxY = Math.Clamp(maxY, minY, grid.Height);
+        if (!InRect(goalX, goalY, minX, minY, maxX, maxY) || !grid.IsWalkable(goalX, goalY)) {
+            (goalX, goalY) = NearestWalkable(grid, goalX, goalY, minX, minY, maxX, maxY);
         }
 
-        if (Ready && GoalX == goalX && GoalY == goalY && _w == grid.Width && _h == grid.Height) {
+        if (Ready && GoalX == goalX && GoalY == goalY
+            && _w == grid.Width && _h == grid.Height
+            && _minX == minX && _minY == minY && _maxX == maxX && _maxY == maxY) {
             return;
         }
 
         _w = grid.Width;
         _h = grid.Height;
+        _minX = minX;
+        _minY = minY;
+        _maxX = maxX;
+        _maxY = maxY;
         GoalX = goalX;
         GoalY = goalY;
         if (_cost.Length != _w * _h) {
@@ -36,7 +55,7 @@ public sealed class FlowField {
         }
 
         Array.Fill(_cost, int.MaxValue);
-        if (!grid.IsWalkable(goalX, goalY)) {
+        if (!grid.IsWalkable(goalX, goalY) || !InRect(goalX, goalY, minX, minY, maxX, maxY)) {
             Ready = false;
             return;
         }
@@ -53,7 +72,7 @@ public sealed class FlowField {
             foreach (var (dx, dy) in Dirs) {
                 var nx = x + dx;
                 var ny = y + dy;
-                if (!grid.IsWalkable(nx, ny)) {
+                if (!InRect(nx, ny, minX, minY, maxX, maxY) || !grid.IsWalkable(nx, ny)) {
                     continue;
                 }
 
@@ -97,7 +116,7 @@ public sealed class FlowField {
         foreach (var (dx, dy) in Dirs) {
             var cx = x + dx;
             var cy = y + dy;
-            if (!grid.IsWalkable(cx, cy) || avoid?.Invoke(cx, cy) == true) {
+            if (!InRect(cx, cy, _minX, _minY, _maxX, _maxY) || !grid.IsWalkable(cx, cy) || avoid?.Invoke(cx, cy) == true) {
                 continue;
             }
 
@@ -120,12 +139,18 @@ public sealed class FlowField {
         return found;
     }
 
-    private static (int x, int y) NearestWalkable(PathGrid grid, int x, int y) {
+    private static bool InRect(int x, int y, int minX, int minY, int maxX, int maxY) {
+        return x >= minX && y >= minY && x < maxX && y < maxY;
+    }
+
+    private static (int x, int y) NearestWalkable(PathGrid grid, int x, int y, int minX, int minY, int maxX, int maxY) {
         for (var r = 0; r < 10; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
-                    if (grid.IsWalkable(x + dx, y + dy)) {
-                        return (x + dx, y + dy);
+                    var nx = x + dx;
+                    var ny = y + dy;
+                    if (InRect(nx, ny, minX, minY, maxX, maxY) && grid.IsWalkable(nx, ny)) {
+                        return (nx, ny);
                     }
                 }
             }
