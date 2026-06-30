@@ -9,8 +9,8 @@ namespace T1InvRec.Sim.Pathfinding;
  *
  * Standard RTS crowding: terrain is PathGrid; friendlies are not nav walls.
  * Idle allies step off a mover's heading (make-way) faster than a walk.
- * Ordered units keep their paths. Tangent slip is only for two moving units —
- * sliding around a parked body is what turns into an endless orbit.
+ * Ordered units keep their paths. Radial unstick is enough for two movers —
+ * extra tangent slip on every overlap is what turns a march into a left-right wiggle.
  */
 
 internal static class LocalAvoidance {

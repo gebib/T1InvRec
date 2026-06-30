@@ -564,11 +564,26 @@ public class Game1 : Game {
             launch.Setup.GameSpeed = GameplayOptions.SpeedMultiplier(_prefs.Prefs.DefaultGameSpeed);
             _match.ApplyAudioPrefs(_prefs.Prefs);
             _match.Start(launch, _prefs.Prefs.StartingCredits);
-            _match.SetTimeOfDay(DebugDayClock.AtHour(GameplayOptions.ClampDayHour(_prefs.Prefs.DayNightHour)));
+            ApplyMatchDayClock();
         }
 
         _chat.Clear();
         EndLoadingToGameplay();
+    }
+
+    /// <summary>
+    ///     A pinned <c>time_of_day</c> wins over Options GAME hours so the debug clock
+    ///     survives a new match and a client restart.
+    /// </summary>
+    private void ApplyMatchDayClock() {
+        var runtime = _terminal.Session.Runtime;
+        if (runtime.FreezeDay) {
+            _match.SyncDayClock(true, runtime.TimeOfDay);
+            runtime.JumpTimeOfDay = null;
+            return;
+        }
+
+        _match.SetTimeOfDay(DebugDayClock.AtHour(GameplayOptions.ClampDayHour(_prefs.Prefs.DayNightHour)));
     }
 
     private float MatchGameSpeed() {

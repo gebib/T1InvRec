@@ -40,6 +40,10 @@ public sealed class Simulation {
     private readonly CombatSystem _combat = new();
     private readonly AiSystem _ai = new();
     private readonly HashSet<long> _claimedSlots = [];
+    private readonly List<UnitState> _slotBatch = [];
+    private FixedVector2 _slotBatchDest;
+    private int _slotBatchPlayer = -1;
+    private readonly HashSet<int> _slotBatchIds = [];
     private readonly bool[] _placeOn = new bool[8];
     private readonly int[] _placeX = new int[8];
     private readonly int[] _placeY = new int[8];
@@ -136,6 +140,8 @@ public sealed class Simulation {
             Apply(command);
         }
 
+        FlushSlotBatch();
+
         MoveUnits();
         Harvest();
         Power.Refresh(_data, Buildings);
@@ -165,9 +171,13 @@ public sealed class Simulation {
             return;
         }
 
+        if (command.Type is not CommandType.Move and not CommandType.Attack) {
+            FlushSlotBatch();
+        }
+
         switch (command.Type) {
             case CommandType.Move:
-                IssueMove(command.Source, command.Destination, UnitOrder.Move);
+                QueueGroupPath(command.Source, command.Destination, UnitOrder.Move);
                 break;
             case CommandType.FormUp:
                 IssueMove(command.Source, command.Destination, UnitOrder.Move, exact: true);
@@ -179,8 +189,7 @@ public sealed class Simulation {
                 }
 
                 unit.Target = command.Target;
-                unit.Order = UnitOrder.AttackMove;
-                SetPath(unit, command.Destination);
+                QueueGroupPath(unit, command.Destination, UnitOrder.AttackMove);
                 break;
             case CommandType.Stop:
                 if (Units.Get(command.Source) is { } stop) {
@@ -234,13 +243,103 @@ public sealed class Simulation {
 
         unit.Order = order;
         unit.Target = EntityId.None;
-        SetPath(unit, dest, exact);
+        if (exact) {
+            SetPath(unit, dest, exact: true);
+            return;
+        }
+
+        QueueGroupPath(unit, dest, order);
     }
+
+    private void QueueGroupPath(EntityId id, FixedVector2 dest, UnitOrder order) {
+        var unit = Units.Get(id);
+        if (unit is null) {
+            return;
+        }
+
+        unit.Order = order;
+        unit.Target = EntityId.None;
+        QueueGroupPath(unit, dest, order);
+    }
+
+    private void QueueGroupPath(UnitState unit, FixedVector2 dest, UnitOrder order) {
+        unit.Order = order;
+        if (_slotBatch.Count > 0
+            && (unit.PlayerId != _slotBatchPlayer
+                || dest.TileX != _slotBatchDest.TileX
+                || dest.TileY != _slotBatchDest.TileY)) {
+            FlushSlotBatch();
+        }
+
+        if (_slotBatch.Count == 0) {
+            _slotBatchDest = dest;
+            _slotBatchPlayer = unit.PlayerId;
+        }
+
+        if (_slotBatchIds.Add(unit.Id.Value)) {
+            _slotBatch.Add(unit);
+        }
+    }
+
+    private void FlushSlotBatch() {
+        if (_slotBatch.Count == 0) {
+            return;
+        }
+
+        EnsureNav();
+        _slotBatchIds.Clear();
+        foreach (var unit in _slotBatch) {
+            _slotBatchIds.Add(unit.Id.Value);
+        }
+
+        RefreshClaimedSlots(_slotBatchIds);
+        var dest = _slotBatchDest;
+        long cx = 0;
+        long cy = 0;
+        foreach (var unit in _slotBatch) {
+            cx += unit.Position.X;
+            cy += unit.Position.Y;
+        }
+
+        cx /= _slotBatch.Count;
+        cy /= _slotBatch.Count;
+        var order = _slotBatch.ToArray();
+        Array.Sort(order, (a, b) => {
+            var da = Dist2(a.Position.X - (int)cx, a.Position.Y - (int)cy);
+            var db = Dist2(b.Position.X - (int)cx, b.Position.Y - (int)cy);
+            return db.CompareTo(da);
+        });
+        foreach (var unit in order) {
+            var preferred = new FixedVector2(
+                dest.X + unit.Position.X - (int)cx,
+                dest.Y + unit.Position.Y - (int)cy);
+            var slot = GoalSlots.Near(
+                PathGrid,
+                _claimedSlots,
+                preferred.TileX,
+                preferred.TileY,
+                dest.TileX,
+                dest.TileY);
+            ApplyPath(unit, dest, slot);
+        }
+
+        _slotBatch.Clear();
+        _slotBatchIds.Clear();
+        _slotBatchPlayer = -1;
+    }
+
+    private static long Dist2(int dx, int dy) => (long)dx * dx + (long)dy * dy;
 
     private void SetPath(UnitState unit, FixedVector2 dest, bool exact = false) {
         EnsureNav();
         RefreshClaimedSlots(except: unit.Id.Value);
-        var slot = exact ? dest : GoalSlots.NextFree(PathGrid, _claimedSlots, dest.TileX, dest.TileY);
+        var slot = exact
+            ? dest
+            : GoalSlots.Near(PathGrid, _claimedSlots, dest.TileX, dest.TileY, dest.TileX, dest.TileY);
+        ApplyPath(unit, dest, slot);
+    }
+
+    private void ApplyPath(UnitState unit, FixedVector2 dest, FixedVector2 slot) {
         unit.Goal = slot;
         unit.NavAnchor = dest;
         unit.FormationOffset = new FixedVector2(slot.X - dest.X, slot.Y - dest.Y);
@@ -255,9 +354,17 @@ public sealed class Simulation {
     }
 
     private void RefreshClaimedSlots(int except) {
+        RefreshClaimedSlots(new HashSet<int> { except });
+    }
+
+    private void RefreshClaimedSlots(HashSet<int>? except) {
         _claimedSlots.Clear();
         foreach (var other in Units.Alive) {
-            if (other.Id.Value == except || other.Order == UnitOrder.Idle) {
+            if (except is not null && except.Contains(other.Id.Value)) {
+                continue;
+            }
+
+            if (other.Order == UnitOrder.Idle) {
                 continue;
             }
 
@@ -793,6 +900,10 @@ public sealed class Simulation {
             return unit.Goal;
         }
 
+        if (FormationMotion.NextStepOpen(PathGrid, unit)) {
+            return unit.Goal;
+        }
+
         RefreshRegionPath(unit);
         var sample = FormationMotion.Sample(unit);
         if (!PathGrid.IsWalkable(sample.TileX, sample.TileY)) {
@@ -975,17 +1086,6 @@ public sealed class Simulation {
                 var ay = delta.Y * aShare / dist;
                 var bx = -(delta.X * bShare / dist);
                 var by = -(delta.Y * bShare / dist);
-                if (LocalAvoidance.ActivelyMoving(a.Moving, a.Order)
-                    && LocalAvoidance.ActivelyMoving(b.Moving, b.Order)) {
-                    var sign = a.Id.Value > b.Id.Value ? 1 : -1;
-                    var (px, py) = LocalAvoidance.PerpSlip(
-                        delta.X, delta.Y, dist, Math.Max(gap, minDist / 4), sign);
-                    ax += px;
-                    ay += py;
-                    bx -= px;
-                    by -= py;
-                }
-
                 TryShift(a, ax, ay, animate: true);
                 TryShift(b, bx, by, animate: true);
             }
@@ -1008,7 +1108,9 @@ public sealed class Simulation {
         }
 
         unit.Moving = true;
-        unit.Facing = UnitFacing.FromDelta(dx, dy);
+        if (unit.Order == UnitOrder.Idle) {
+            unit.Facing = UnitFacing.FromDelta(dx, dy);
+        }
     }
 
     private FixedVector2 SidestepUnits(UnitState unit, FixedVector2 proposed) {
@@ -1037,17 +1139,9 @@ public sealed class Simulation {
 
             var dist = FixedVector2.IntegerSqrt(delta.LengthSquared);
             var gap = minDist - dist;
-            var proposedNext = new FixedVector2(
+            proposed = new FixedVector2(
                 proposed.X + delta.X * gap / dist,
                 proposed.Y + delta.Y * gap / dist);
-            if (LocalAvoidance.ActivelyMoving(unit.Moving, unit.Order)
-                && LocalAvoidance.ActivelyMoving(other.Moving, other.Order)) {
-                var sign = unit.Id.Value > other.Id.Value ? 1 : -1;
-                var (px, py) = LocalAvoidance.PerpSlip(delta.X, delta.Y, dist, Math.Max(gap, minDist / 4), sign);
-                proposedNext = new FixedVector2(proposedNext.X + px, proposedNext.Y + py);
-            }
-
-            proposed = proposedNext;
         }
 
         return proposed;

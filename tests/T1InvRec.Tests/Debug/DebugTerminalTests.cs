@@ -55,6 +55,7 @@ public sealed class DebugTerminalTests {
         Assert.Contains("12 or 12:00 jumps there and freezes both", help, StringComparison.Ordinal);
         Assert.Contains("true freezes at this moment", help, StringComparison.Ordinal);
         Assert.Contains("false resumes the day/night cycle", help, StringComparison.Ordinal);
+        Assert.Contains("Remembered across matches until false", help, StringComparison.Ordinal);
         Assert.DoesNotContain("freeze_the_day", help, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -577,6 +578,25 @@ public sealed class DebugTerminalTests {
         session.Submit();
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Error && line.Text.Contains("usage: time_of_day", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TimeOfDay_PersistsPinnedClock() {
+        var session = CreateSession(inMatch: true);
+        var snaps = new List<DebugSessionPrefs>();
+        session.Runtime.PersistSession = () => snaps.Add(DebugSessionPrefs.FromRuntime(session.Runtime));
+        session.InsertText("time_of_day 12");
+        session.Submit();
+        Assert.True(snaps[^1].FreezeDay);
+        Assert.Equal(DebugDayClock.AtHour(12), snaps[^1].TimeOfDay);
+        session.InsertText("time_of_day false");
+        session.Submit();
+        Assert.False(snaps[^1].FreezeDay);
+
+        var restored = new DebugRuntimeState();
+        snaps[0].ApplyTo(restored);
+        Assert.True(restored.FreezeDay);
+        Assert.Equal(DebugDayClock.AtHour(12), restored.TimeOfDay);
     }
 
     [Fact]

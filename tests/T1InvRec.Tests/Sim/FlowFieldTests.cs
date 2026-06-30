@@ -34,4 +34,13 @@ public sealed class FlowFieldTests {
         var b = GoalSlots.NextFree(grid, reserved, 5, 5);
         Assert.NotEqual((a.TileX, a.TileY), (b.TileX, b.TileY));
     }
+
+    [Fact]
+    public void GoalSlots_NearPreferred_IsCloserThanCluster() {
+        var grid = new PathGrid(new MapDef { Id = "t", Width = 24, Height = 24 });
+        var reserved = new HashSet<long>();
+        var slot = GoalSlots.Near(grid, reserved, 14, 8, 8, 8);
+        Assert.True(Math.Abs(slot.TileX - 14) <= 1);
+        Assert.True(Math.Abs(slot.TileY - 8) <= 1);
+    }
 }

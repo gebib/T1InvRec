@@ -37,6 +37,37 @@ public sealed class PathGrid {
         return !_blocked[y * Width + x];
     }
 
+    /// <summary>Open ground from a to b, including no diagonal corner-cutting.</summary>
+    public bool ClearLine(int x0, int y0, int x1, int y1) {
+        if (!IsWalkable(x0, y0) || !IsWalkable(x1, y1)) {
+            return false;
+        }
+
+        var steps = Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0));
+        if (steps <= 0) {
+            return true;
+        }
+
+        var x = x0;
+        var y = y0;
+        for (var i = 1; i <= steps; i++) {
+            var nx = x0 + (x1 - x0) * i / steps;
+            var ny = y0 + (y1 - y0) * i / steps;
+            if (nx != x && ny != y && (!IsWalkable(nx, y) || !IsWalkable(x, ny))) {
+                return false;
+            }
+
+            if (!IsWalkable(nx, ny)) {
+                return false;
+            }
+
+            x = nx;
+            y = ny;
+        }
+
+        return true;
+    }
+
     public void SetBlocked(int x, int y, int footprint, bool blocked) {
         SetBlocked(x, y, footprint, footprint, blocked);
     }

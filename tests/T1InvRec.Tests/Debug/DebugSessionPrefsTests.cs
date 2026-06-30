@@ -14,6 +14,9 @@ public sealed class DebugSessionPrefsTests {
             HearEnemyBaseControl = true,
             GameSpeedSetting = 8,
             DayNightCycleSpeed = -2,
+            FreezeDay = true,
+            TimeOfDay = DebugDayClock.AtHour(12),
+            FreezeGame = true,
             AutoSkirmish = true
         };
         source.AutoSkirmishDifficulty = 7;
@@ -39,6 +42,9 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(8, dest.GameSpeedSetting);
         Assert.Equal(8f, dest.SimSpeed);
         Assert.Equal(-2, dest.DayNightCycleSpeed);
+        Assert.True(dest.FreezeDay);
+        Assert.Equal(DebugDayClock.AtHour(12), dest.TimeOfDay);
+        Assert.True(dest.FreezeGame);
         Assert.True(dest.AutoSkirmish);
         Assert.Equal(7, dest.AutoSkirmishDifficulty);
         Assert.Equal(6, dest.AutoSkirmishPlayerCount);
@@ -63,6 +69,8 @@ public sealed class DebugSessionPrefsTests {
             store.Prefs.AutoSkirmish = true;
             store.Prefs.AutoSkirmishDifficulty = 0;
             store.Prefs.FogOfWar = false;
+            store.Prefs.FreezeDay = true;
+            store.Prefs.TimeOfDay = DebugDayClock.AtHourMinute(22, 15);
             store.Prefs.Background = "#112233";
             store.Save();
 
@@ -73,6 +81,8 @@ public sealed class DebugSessionPrefsTests {
             Assert.True(loaded.Prefs.AutoSkirmish);
             Assert.Equal(0, loaded.Prefs.AutoSkirmishDifficulty);
             Assert.False(loaded.Prefs.FogOfWar);
+            Assert.True(loaded.Prefs.FreezeDay);
+            Assert.Equal(DebugDayClock.AtHourMinute(22, 15), loaded.Prefs.TimeOfDay);
             Assert.Equal("#112233", loaded.Prefs.Background);
             Assert.True(File.Exists(Path.Combine(temp, "config", "platform", "debug_prefs.json")));
         } finally {
@@ -125,5 +135,16 @@ public sealed class DebugSessionPrefsTests {
         session.InsertText("not-a-real-command");
         session.Submit();
         Assert.Equal(0, persisted);
+    }
+
+    [Fact]
+    public void ApplyTo_RunningClock_DoesNotPinTimeOfDay() {
+        var dest = new DebugRuntimeState { TimeOfDay = 0.35f };
+        new DebugSessionPrefs {
+            FreezeDay = false,
+            TimeOfDay = DebugDayClock.AtHour(12)
+        }.ApplyTo(dest);
+        Assert.False(dest.FreezeDay);
+        Assert.Equal(0.35f, dest.TimeOfDay);
     }
 }

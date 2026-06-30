@@ -15,6 +15,11 @@ public sealed class DebugSessionPrefs {
     public bool HearEnemyBaseControl { get; set; }
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
+    /// <summary>When true, the clock and lighting stay at <see cref="TimeOfDay"/> across matches.</summary>
+    public bool FreezeDay { get; set; }
+    /// <summary>Pinned clock 0–1. Used only while <see cref="FreezeDay"/> is true.</summary>
+    public float TimeOfDay { get; set; } = 0.35f;
+    public bool FreezeGame { get; set; }
     public bool AutoSkirmish { get; set; }
     public int AutoSkirmishDifficulty { get; set; } = 2;
     public int AutoSkirmishPlayerCount { get; set; } = 2;
@@ -43,6 +48,9 @@ public sealed class DebugSessionPrefs {
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
             GameSpeedSetting = runtime.GameSpeedSetting,
             DayNightCycleSpeed = runtime.DayNightCycleSpeed,
+            FreezeDay = runtime.FreezeDay,
+            TimeOfDay = runtime.TimeOfDay,
+            FreezeGame = runtime.FreezeGame,
             AutoSkirmish = runtime.AutoSkirmish,
             AutoSkirmishDifficulty = runtime.AutoSkirmishDifficulty,
             AutoSkirmishPlayerCount = runtime.AutoSkirmishPlayerCount,
@@ -71,6 +79,13 @@ public sealed class DebugSessionPrefs {
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;
         runtime.GameSpeedSetting = Math.Clamp(GameSpeedSetting, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.DayNightCycleSpeed = Math.Clamp(DayNightCycleSpeed, DebugTimeScale.Min, DebugTimeScale.Max);
+        runtime.SimSpeed = DebugTimeScale.Multiplier(runtime.GameSpeedSetting);
+        runtime.FreezeGame = FreezeGame;
+        runtime.FreezeDay = FreezeDay;
+        if (FreezeDay && float.IsFinite(TimeOfDay)) {
+            runtime.TimeOfDay = DebugDayClock.Wrap(TimeOfDay);
+        }
+
         runtime.AutoSkirmish = AutoSkirmish;
         runtime.AutoSkirmishDifficulty = AiDifficultyCatalog.ClampLevel(AutoSkirmishDifficulty);
         runtime.AutoSkirmishPlayerCount = AutoSkirmishLayout.ClampPlayers(
@@ -79,7 +94,6 @@ public sealed class DebugSessionPrefs {
         runtime.AutoSkirmishMapId = AutoSkirmishMapId ?? "";
         runtime.AutoSkirmishCycleIndex = Math.Max(0, AutoSkirmishCycleIndex);
         runtime.AutoSkirmishCycleColorIndex = AutoSkirmishColors.Wrap(AutoSkirmishCycleColorIndex);
-        runtime.SimSpeed = DebugTimeScale.Multiplier(runtime.GameSpeedSetting);
 
         var style = runtime.Style;
         style.TransparencyPercent = Math.Clamp(TransparencyPercent, 0, 100);

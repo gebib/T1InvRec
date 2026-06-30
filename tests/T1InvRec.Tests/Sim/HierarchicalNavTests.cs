@@ -55,6 +55,37 @@ public sealed class HierarchicalNavTests {
     }
 
     [Fact]
+    public void PathGrid_ClearLine_StopsAtWall() {
+        var grid = WalledGrid();
+        Assert.True(grid.ClearLine(2, 2, 6, 2));
+        Assert.False(grid.ClearLine(2, 2, 20, 2));
+        Assert.True(grid.ClearLine(2, 2, 2, 10));
+    }
+
+    [Fact]
+    public void FormationMotion_NextStepOpen_FalseWhenCornerBlocked() {
+        var grid = WalledGrid();
+        var unit = new UnitState {
+            DefId = "naaf_ranger_squad",
+            Position = FixedVector2.FromTile(7, 5),
+            Goal = FixedVector2.FromTile(20, 5)
+        };
+        Assert.False(FormationMotion.NextStepOpen(grid, unit));
+        unit.Position = FixedVector2.FromTile(2, 2);
+        unit.Goal = FixedVector2.FromTile(6, 2);
+        Assert.True(FormationMotion.NextStepOpen(grid, unit));
+    }
+
+    [Fact]
+    public void GoalSlots_Near_KeepsLeftAndRight() {
+        var grid = new PathGrid(new MapDef { Id = "t", Width = 32, Height = 32 });
+        var reserved = new HashSet<long>();
+        var left = GoalSlots.Near(grid, reserved, 8, 20, 10, 20);
+        var right = GoalSlots.Near(grid, reserved, 12, 20, 10, 20);
+        Assert.True(left.TileX < right.TileX, $"left {left.TileX} right {right.TileX}");
+    }
+
+    [Fact]
     public void FlowField_Bounded_IgnoresOutside() {
         var grid = new PathGrid(new MapDef { Id = "t", Width = 16, Height = 16 });
         var field = new FlowField();
@@ -133,5 +164,33 @@ public sealed class HierarchicalNavTests {
             Math.Abs(a.Position.TileX - a.Goal.TileX) <= 2
             && Math.Abs(a.Position.TileY - a.Goal.TileY) <= 2,
             $"a at {a.Position.TileX},{a.Position.TileY} goal {a.Goal.TileX},{a.Goal.TileY} {a.Order}");
+    }
+
+    [Fact]
+    public void GroupMove_KeepsRelativeOrderOnOpenGround() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = new MapDef { Id = "open-nav", Width = 48, Height = 48 };
+        map.Spawns.Add(new MapSpawnDef { Slot = 0, X = 2, Y = 2 });
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var left = sim.Units.Create(0, "naaf_sentinel_tank", FixedVector2.FromTile(12, 12), 800);
+        var right = sim.Units.Create(0, "naaf_sentinel_tank", FixedVector2.FromTile(18, 12), 800);
+        var dest = FixedVector2.FromTile(15, 30);
+        sim.Enqueue(new GameCommand { Type = CommandType.Move, PlayerId = 0, Source = left.Id, Destination = dest });
+        sim.Enqueue(new GameCommand { Type = CommandType.Move, PlayerId = 0, Source = right.Id, Destination = dest });
+        sim.Step();
+        Assert.True(left.Goal.TileX < right.Goal.TileX, $"goals {left.Goal.TileX},{left.Goal.TileY} vs {right.Goal.TileX},{right.Goal.TileY}");
+        for (var i = 0; i < 80; i++) {
+            sim.Step();
+        }
+
+        Assert.True(
+            left.Position.TileX < right.Position.TileX,
+            $"order flipped: left {left.Position.TileX},{left.Position.TileY} right {right.Position.TileX},{right.Position.TileY}");
     }
 }

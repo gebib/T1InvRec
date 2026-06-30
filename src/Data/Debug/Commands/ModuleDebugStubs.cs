@@ -91,13 +91,13 @@ public static class TimeDebugCommands {
         registry.Register(
             "time_of_day",
             TimeOfDayUsage,
-            "Clock and lighting. 12 or 12:00 jumps there and freezes both — the clock stops counting and lighting stays at that hour. true freezes at this moment. false resumes the day/night cycle from here. Does not pause units; use freeze_the_game for that.",
+            "Clock and lighting. 12 or 12:00 jumps there and freezes both — the clock stops counting and lighting stays at that hour. true freezes at this moment. false resumes the day/night cycle from here. Remembered across matches until false. Does not pause units; use freeze_the_game for that.",
             "Time",
             SetTimeOfDay);
         registry.Register(
             "freeze_the_game",
             "freeze_the_game [isEnabled]",
-            "Holds sim, clock, and day/night at this frame. false resumes from here.",
+            "Holds sim, clock, and day/night at this frame. false resumes from here. Remembered across matches.",
             "Time",
             FreezeTheGame);
     }
