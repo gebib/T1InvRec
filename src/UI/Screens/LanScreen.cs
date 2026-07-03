@@ -106,8 +106,14 @@ public sealed class LanScreen : UiScreen {
     }
 
     private void Start() {
+        var report = MatchSlotRules.Evaluate(_host.Lan);
         if (!_host.Lan.Slots[0].Ready) {
             _status = _host.T("ui.lan.need_ready");
+            return;
+        }
+
+        if (!report.CanStart) {
+            _status = string.IsNullOrEmpty(report.HintKey) ? _host.T("ui.skirmish.rule.min_teams") : _host.T(report.HintKey);
             return;
         }
 

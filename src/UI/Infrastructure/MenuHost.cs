@@ -226,8 +226,9 @@ public sealed class MenuHost {
             return;
         }
 
+        Skirmish.Slots[0].Kind = MatchSlotKind.Human;
+        MatchSlotRules.ClearAssignments(Skirmish.Slots[0]);
         Skirmish.Slots[0].Faction = faction;
-        Skirmish.Slots[0].ColorIndex = SlotPalette.DefaultIndex(faction);
         for (var i = 1; i < Skirmish.Slots.Count; i++) {
             MatchSlotRules.ClearOpen(Skirmish.Slots[i]);
         }
@@ -471,6 +472,7 @@ public sealed class MenuHost {
     }
 
     public void Launch(MatchSetup setup) {
+        MatchSlotRules.FinalizeForLaunch(setup);
         PendingSpeedrunWall = setup.Kind == MatchKind.Speedrun || setup.Speedrun;
         BattleReturn = setup.Kind switch {
             MatchKind.Skirmish => BattleReturn.SkirmishSetup,

@@ -68,12 +68,12 @@ public static class UiDraw {
             return false;
         }
 
-        Fill(context, track, UiTheme.BgRaised);
-        Border(context, track, UiTheme.Border);
+        Fill(context, track, UiTheme.Alpha(UiTheme.Border, 110));
+        var bar = Math.Min(4, Math.Max(2, track.Width - 2));
         var inner = new Rectangle(
-            thumb.X + 2,
+            thumb.X + (track.Width - bar) / 2,
             thumb.Y + 1,
-            Math.Max(1, thumb.Width - 4),
+            bar,
             Math.Max(1, thumb.Height - 2));
         Fill(context, inner, hot ? UiTheme.Cyan : UiTheme.CyanSoft);
         return true;

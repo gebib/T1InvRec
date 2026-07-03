@@ -64,6 +64,7 @@ public sealed class ReplaysScreen : UiScreen {
     private static readonly Color GraphFrame = new(58, 80, 98, 150);
     private const int SuperweaponIcon = 44;
     private const int StampGap = 10;
+    private const int ScrollGap = 6;
 
     public ReplaysScreen(MenuHost host) {
         _host = host;
@@ -121,10 +122,16 @@ public sealed class ReplaysScreen : UiScreen {
             _wired = true;
         }
 
+        _selectedId = null;
         Reload(null);
-        if (_selectedId is null && _view.Count > 0) {
+        _scroll = 0;
+        if (_view.Count > 0) {
             _hoverId = _view[0].Id;
+        } else {
+            _hoverId = null;
         }
+
+        _focus.Focus(_search);
     }
 
     public override bool TryEscape() {
@@ -218,7 +225,7 @@ public sealed class ReplaysScreen : UiScreen {
         LayoutPlayerBoxes(inspected, context);
 
         var visible = VisibleCount();
-        _scrollBar.Track = new Rectangle(TableX + TableW - UiDraw.ScrollWidth - 6, TableY + 40, UiDraw.ScrollWidth, visible * RowH);
+        _scrollBar.Track = ScrollTrack();
         if (!expanded) {
             _scroll = _scrollBar.Update(_scroll, visible, _view.Count, input, previousInput);
         }
@@ -472,6 +479,7 @@ public sealed class ReplaysScreen : UiScreen {
             }
 
             _focus.DrawComponentChrome(context);
+            _scrollBar.Track = ScrollTrack();
             _scrollBar.Draw(context, _scroll, visible, _view.Count);
             DrawDetails(context);
         }
@@ -500,16 +508,16 @@ public sealed class ReplaysScreen : UiScreen {
         UiDraw.Text(context, _host.T("ui.replays.col.length"), new Vector2(TableX + 700, y), UiTheme.TextAmber, UiType.Caption);
         UiDraw.Text(context, _host.T("ui.replays.col.mode"), new Vector2(TableX + 820, y), UiTheme.TextAmber, UiType.Caption);
         UiDraw.Text(context, _host.T("ui.replays.col.players"), new Vector2(TableX + 1000, y), UiTheme.TextAmber, UiType.Caption);
-        UiDraw.Fill(context, new Rectangle(TableX + 12, TableY + 34, TableW - 36, 1), UiTheme.Border);
+        UiDraw.Fill(context, new Rectangle(TableX + 8, TableY + 34, RowWidth(), 1), UiTheme.Border);
     }
 
     private void DrawRow(UiContext context, int visible, ReplayRecord replay) {
         var row = RowRect(visible);
         var selected = replay.Id == _selectedId;
         var hovered = !selected && (
-            (context.PointerLive && row.Contains(context.Pointer))
+            replay.Id == _hoverId
             || _rowSpots[visible].Focused
-            || (_focus.Entered(_replayWheel) && replay.Id == _hoverId));
+            || (context.PointerLive && row.Contains(context.Pointer)));
         UiDraw.TableRow(context, row, selected, hovered);
         var body = selected ? UiTheme.Text : replay.Kept ? UiTheme.Text : UiTheme.TextMuted;
         var nameLeft = DrawStamp(context, replay.RecordedUtc, row.X + 8, row.Y + 6, replay.Kept);
@@ -990,6 +998,7 @@ public sealed class ReplaysScreen : UiScreen {
         _selectedId = keepId ?? _selectedId;
         ApplyFilter();
         KeepSelection();
+        EnsureLockedVisible();
     }
 
     private ReplayStore? Store() {
@@ -1059,7 +1068,9 @@ public sealed class ReplaysScreen : UiScreen {
         if (_hoverId is null && _view.Count > 0) {
             _hoverId = _selectedId ?? _view[0].Id;
         }
+    }
 
+    private void EnsureLockedVisible() {
         var index = LockedIndex();
         if (index < 0) {
             return;
@@ -1362,7 +1373,21 @@ public sealed class ReplaysScreen : UiScreen {
         return Math.Clamp((TablePanel().Height - 40) / RowH, 1, MaxVisible);
     }
 
+    private static int RowWidth() {
+        return TableW - 16 - UiDraw.ScrollWidth - ScrollGap;
+    }
+
     private static Rectangle RowRect(int visible) {
-        return new Rectangle(TableX + 8, TableY + 40 + visible * RowH, TableW - 28, RowH - 2);
+        return new Rectangle(TableX + 8, TableY + 40 + visible * RowH, RowWidth(), RowH - 2);
+    }
+
+    private static Rectangle ScrollTrack() {
+        var first = RowRect(0);
+        var last = RowRect(VisibleCount() - 1);
+        return new Rectangle(
+            first.Right + ScrollGap,
+            first.Y,
+            UiDraw.ScrollWidth,
+            Math.Max(1, last.Bottom - first.Y));
     }
 }

@@ -28,7 +28,7 @@ public sealed class MenuSetupTests {
         setup.Slots[1].Team = setup.Slots[0].Team;
         var report = MatchSlotRules.Evaluate(setup);
         Assert.False(report.CanStart);
-        Assert.Equal("ui.skirmish.rule.unique_team", report.HintKey);
+        Assert.Equal("ui.skirmish.rule.min_teams", report.HintKey);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class MenuSetupTests {
     }
 
     [Fact]
-    public void OccupiedSlots_CannotShareATeamLetter() {
+    public void OccupiedSlots_CanShareATeamLetter() {
         var setup = MatchSetup.DefaultSkirmish();
         setup.Slots[2].Kind = MatchSlotKind.Ai;
         setup.Slots[2].Team = setup.Slots[0].Team;
@@ -57,14 +57,14 @@ public sealed class MenuSetupTests {
         setup.Slots[2].Position = 2;
         setup.Slots[2].ColorIndex = SlotPalette.KethraniIndex;
         MatchSlotRules.Repair(setup);
-        Assert.NotEqual(setup.Slots[0].Team, setup.Slots[2].Team);
+        Assert.Equal(setup.Slots[0].Team, setup.Slots[2].Team);
         Assert.True(MatchSlotRules.TeamTaken(setup, 2, setup.Slots[0].Team));
-        Assert.False(MatchSlotRules.TeamFree(setup, 2, setup.Slots[0].Team));
+        Assert.True(MatchSlotRules.TeamFree(setup, 2, setup.Slots[0].Team));
         Assert.True(MatchSlotRules.Evaluate(setup).CanStart);
     }
 
     [Fact]
-    public void ActivatingAi_GetsNextFreeColorAndMapSlot() {
+    public void ActivatingAi_StaysUnassignedUntilChosen() {
         var setup = MatchSetup.DefaultSkirmish();
         MatchSlotRules.ClearOpen(setup.Slots[1]);
         MatchSlotRules.Repair(setup);
@@ -72,12 +72,12 @@ public sealed class MenuSetupTests {
         setup.Slots[1].Kind = MatchSlotKind.Ai;
         setup.Slots[1].Difficulty = AiDifficulty.Competent;
         MatchSlotRules.FillNewOccupant(setup, 1);
-        Assert.Equal(1, setup.Slots[1].Position);
-        Assert.NotEqual(setup.Slots[0].ColorIndex, setup.Slots[1].ColorIndex);
-        Assert.NotEqual(setup.Slots[0].Team, setup.Slots[1].Team);
-        Assert.Same(setup.Slots[1], MatchSlotRules.OccupantAt(setup, 1));
-        MatchSlotRules.ClearOpen(setup.Slots[1]);
+        Assert.Equal(0, setup.Slots[1].Team);
+        Assert.Equal(-1, setup.Slots[1].Position);
+        Assert.Equal(-1, setup.Slots[1].ColorIndex);
+        Assert.Equal(FactionId.None, setup.Slots[1].Faction);
         Assert.Null(MatchSlotRules.OccupantAt(setup, 1));
+        MatchSlotRules.ClearOpen(setup.Slots[1]);
         Assert.True(MatchSlotRules.PositionFree(setup, 0, 1));
     }
 
@@ -163,6 +163,40 @@ public sealed class MenuSetupTests {
     public void SpeedrunUnlock_HonorsDebugFlag() {
         var flags = new CampaignFlags { UnlockSpeedrun = true };
         Assert.True(CampaignLocks.SpeedrunUnlocked(flags));
+    }
+
+    [Fact]
+    public void UnassignedTeamPosColor_CanStartWhenTwoSeatsExist() {
+        var setup = MatchSetup.DefaultSkirmish();
+        MatchSlotRules.ClearAssignments(setup.Slots[0]);
+        MatchSlotRules.ClearAssignments(setup.Slots[1]);
+        var report = MatchSlotRules.Evaluate(setup);
+        Assert.True(report.CanStart);
+        Assert.True(MatchSlotRules.CanFormTwoTeams([0, 0]));
+        Assert.False(MatchSlotRules.CanFormTwoTeams([1, 1]));
+        Assert.True(MatchSlotRules.CanFormTwoTeams([1, 0]));
+        Assert.True(MatchSlotRules.CanFormTwoTeams([1, 2, 1]));
+    }
+
+    [Fact]
+    public void FinalizeForLaunch_FillsUnassignedUniquelyAndSplitsTeams() {
+        var setup = MatchSetup.DefaultSkirmish();
+        MatchSlotRules.ClearAssignments(setup.Slots[0]);
+        MatchSlotRules.ClearAssignments(setup.Slots[1]);
+        MatchSlotRules.FinalizeForLaunch(setup);
+        Assert.True(MatchSlotRules.Complete(setup.Slots[0], setup.PlayerSlots));
+        Assert.True(MatchSlotRules.Complete(setup.Slots[1], setup.PlayerSlots));
+        Assert.NotEqual(setup.Slots[0].Team, setup.Slots[1].Team);
+        Assert.NotEqual(setup.Slots[0].ColorIndex, setup.Slots[1].ColorIndex);
+        Assert.NotEqual(setup.Slots[0].Position, setup.Slots[1].Position);
+    }
+
+    [Fact]
+    public void CanStartLobby_NeedsTwoTeamGroups() {
+        Assert.False(MatchSlotRules.CanStartLobby([(1, false), (1, false)], 8));
+        Assert.True(MatchSlotRules.CanStartLobby([(1, false), (2, false)], 8));
+        Assert.True(MatchSlotRules.CanStartLobby([(0, false), (0, false)], 8));
+        Assert.False(MatchSlotRules.CanStartLobby([(1, false), (0, true)], 8));
     }
 
     [Fact]

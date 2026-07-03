@@ -70,21 +70,26 @@ public sealed class SkirmishSetupScreen : UiScreen {
             _faction[i].GroupBounds = tableChrome;
             _color[i].GroupBounds = tableChrome;
             _kind[i].Options = i == 0 ? [_host.T("ui.skirmish.slot_you")] : openOptions;
-            _team[i].Options = Enumerable.Range(0, SlotPalette.TeamCount).Select(SlotPalette.TeamLetter).ToList();
-            _faction[i].Options = CampaignLocks.PlayableEmblems.Select(f => _host.T(CampaignLocks.NameKey(f))).ToList();
-            _color[i].Options = Enumerable.Range(0, SlotPalette.Count).Select(_ => "").ToList();
-            _team[i].EmptyText = "?";
-            _pos[i].EmptyText = "?";
-            _faction[i].EmptyText = "?";
-            _color[i].EmptyText = "?";
+            _team[i].Options = UnassignedThen(Enumerable.Range(0, SlotPalette.TeamCount).Select(SlotPalette.TeamLetter));
+            _faction[i].Options = UnassignedThen(CampaignLocks.PlayableEmblems.Select(f => _host.T(CampaignLocks.NameKey(f))));
+            _color[i].Options = UnassignedThen(Enumerable.Range(0, SlotPalette.Count).Select(_ => ""));
+            _team[i].EmptyText = MatchSlotRules.UnassignedLabel;
+            _pos[i].EmptyText = MatchSlotRules.UnassignedLabel;
+            _faction[i].EmptyText = MatchSlotRules.UnassignedLabel;
+            _color[i].EmptyText = MatchSlotRules.UnassignedLabel;
             var slot = i;
             _color[i].Swatch = idx => {
-                var (r, g, b) = SlotPalette.Hex[Math.Clamp(idx, 0, SlotPalette.Count - 1)];
+                if (idx <= 0) {
+                    return Color.Transparent;
+                }
+
+                var (r, g, b) = SlotPalette.Hex[Math.Clamp(idx - 1, 0, SlotPalette.Count - 1)];
                 return new Color(r, g, b);
             };
-            _color[i].OptionAvailable = idx => slot < _host.Skirmish.Slots.Count && MatchSlotRules.ColorFree(_host.Skirmish, slot, idx);
-            _pos[i].OptionAvailable = idx => slot < _host.Skirmish.Slots.Count && MatchSlotRules.PositionFree(_host.Skirmish, slot, idx);
-            _team[i].OptionAvailable = idx => slot < _host.Skirmish.Slots.Count && MatchSlotRules.TeamFree(_host.Skirmish, slot, idx + 1);
+            _color[i].OptionAvailable = idx =>
+                idx == 0 || (slot < _host.Skirmish.Slots.Count && MatchSlotRules.ColorFree(_host.Skirmish, slot, idx - 1));
+            _pos[i].OptionAvailable = idx =>
+                idx == 0 || (slot < _host.Skirmish.Slots.Count && MatchSlotRules.PositionFree(_host.Skirmish, slot, idx - 1));
         }
 
         BindToShownMap();
@@ -341,10 +346,16 @@ public sealed class SkirmishSetupScreen : UiScreen {
 
     private void RefreshPosOptions() {
         var n = VisibleSlots();
-        var labels = Enumerable.Range(1, Math.Max(2, n)).Select(v => v.ToString()).ToList();
+        var labels = UnassignedThen(Enumerable.Range(1, Math.Max(2, n)).Select(v => v.ToString()));
         for (var i = 0; i < MatchSetup.MaxSlots; i++) {
             _pos[i].Options = labels;
         }
+    }
+
+    private static List<string> UnassignedThen(IEnumerable<string> rest) {
+        var options = new List<string> { MatchSlotRules.UnassignedLabel };
+        options.AddRange(rest);
+        return options;
     }
 
     private void ApplyAndRepair(int i) {
@@ -367,11 +378,11 @@ public sealed class SkirmishSetupScreen : UiScreen {
 
         var slot = _host.Skirmish.Slots[i];
         _kind[i].Index = i == 0 ? 0 : AiDifficultyCatalog.PlayerColumnIndex(slot);
-        _team[i].Index = slot.Team >= 1 ? Math.Clamp(slot.Team - 1, 0, SlotPalette.TeamCount - 1) : -1;
-        _pos[i].Index = slot.Position >= 0 ? Math.Clamp(slot.Position, 0, Math.Max(0, VisibleSlots() - 1)) : -1;
+        _team[i].Index = slot.Team >= 1 ? slot.Team : 0;
+        _pos[i].Index = slot.Position >= 0 ? slot.Position + 1 : 0;
         var factionIndex = Array.IndexOf(CampaignLocks.PlayableEmblems, slot.Faction);
-        _faction[i].Index = factionIndex;
-        _color[i].Index = slot.ColorIndex >= 0 ? Math.Clamp(slot.ColorIndex, 0, SlotPalette.Count - 1) : -1;
+        _faction[i].Index = factionIndex >= 0 ? factionIndex + 1 : 0;
+        _color[i].Index = slot.ColorIndex >= 0 ? slot.ColorIndex + 1 : 0;
     }
 
     private void ApplyRow(int i) {
@@ -390,15 +401,14 @@ public sealed class SkirmishSetupScreen : UiScreen {
 
         if (!wasOccupied) {
             MatchSlotRules.FillNewOccupant(_host.Skirmish, i);
-            return;
         }
 
-        slot.Team = _team[i].Index >= 0 ? Math.Clamp(_team[i].Index, 0, SlotPalette.TeamCount - 1) + 1 : 0;
-        slot.Position = _pos[i].Index >= 0 ? _pos[i].Index : -1;
-        slot.Faction = _faction[i].Index >= 0
-            ? CampaignLocks.PlayableEmblems[Math.Clamp(_faction[i].Index, 0, CampaignLocks.PlayableEmblems.Length - 1)]
-            : FactionId.None;
-        slot.ColorIndex = _color[i].Index >= 0 ? Math.Clamp(_color[i].Index, 0, SlotPalette.Count - 1) : -1;
+        slot.Team = _team[i].Index <= 0 ? 0 : Math.Clamp(_team[i].Index, 1, SlotPalette.TeamCount);
+        slot.Position = _pos[i].Index <= 0 ? -1 : _pos[i].Index - 1;
+        slot.Faction = _faction[i].Index <= 0
+            ? FactionId.None
+            : CampaignLocks.PlayableEmblems[Math.Clamp(_faction[i].Index - 1, 0, CampaignLocks.PlayableEmblems.Length - 1)];
+        slot.ColorIndex = _color[i].Index <= 0 ? -1 : Math.Clamp(_color[i].Index - 1, 0, SlotPalette.Count - 1);
         slot.Name = slot.Kind == MatchSlotKind.Human ? "Player" : "CPU";
     }
 

@@ -330,15 +330,17 @@ public sealed class UiCycleField : UiElement, IUiFocusTarget {
 
         if (Swatch is not null && optionIndex >= 0 && optionIndex < Options.Count) {
             var swatch = Swatch(optionIndex);
-            if (disabled || dimmed) {
-                swatch = new Color((byte)(swatch.R / 3), (byte)(swatch.G / 3), (byte)(swatch.B / 3));
-            }
+            if (swatch.A > 0) {
+                if (disabled || dimmed) {
+                    swatch = new Color((byte)(swatch.R / 3), (byte)(swatch.G / 3), (byte)(swatch.B / 3));
+                }
 
-            var size = Math.Min(28, Math.Min(box.Width, box.Height) - 10);
-            var sq = new Rectangle(box.X + (box.Width - size) / 2, box.Y + (box.Height - size) / 2, size, size);
-            UiDraw.Fill(context, sq, swatch);
-            UiDraw.Border(context, sq, disabled || dimmed ? UiTheme.TextMuted : hover ? UiTheme.Cyan : UiTheme.Border);
-            return;
+                var size = Math.Min(28, Math.Min(box.Width, box.Height) - 10);
+                var sq = new Rectangle(box.X + (box.Width - size) / 2, box.Y + (box.Height - size) / 2, size, size);
+                UiDraw.Fill(context, sq, swatch);
+                UiDraw.Border(context, sq, disabled || dimmed ? UiTheme.TextMuted : hover ? UiTheme.Cyan : UiTheme.Border);
+                return;
+            }
         }
 
         var color = dimmed

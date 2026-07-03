@@ -16,6 +16,7 @@ public sealed class LobbyRoomScreen : UiScreen {
     private readonly UiTextPick _log = new();
     private readonly MenuHost _host;
     private readonly UiFocusList _focus = new();
+    private readonly MatchSlotTable _slots;
     private readonly string _lobbyId;
     private MenuLobbyDetail? _lobby;
     private IReadOnlyList<MenuChatLine> _messages = [];
@@ -27,6 +28,7 @@ public sealed class LobbyRoomScreen : UiScreen {
     public LobbyRoomScreen(MenuHost host, string lobbyId) {
         _host = host;
         _lobbyId = lobbyId;
+        _slots = new MatchSlotTable(host, () => host.Custom, 48, 248, 284);
     }
 
     public override void OnEnter() {
@@ -41,6 +43,7 @@ public sealed class LobbyRoomScreen : UiScreen {
         _map.LabelAbove = true;
         _map.Options = _maps.Select(m => m.DisplayName).ToList();
         if (!_wired) {
+            ResetCustomSlots();
             _ready.Clicked += () => _ = ToggleReadyAsync();
             _start.Clicked += () => _ = StartAsync();
             _back.Clicked += Leave;
@@ -49,6 +52,7 @@ public sealed class LobbyRoomScreen : UiScreen {
             _wired = true;
         }
 
+        _slots.Bind();
         _ = LoadAsync();
     }
 
@@ -62,12 +66,13 @@ public sealed class LobbyRoomScreen : UiScreen {
         _back.Text = _host.T("ui.lobby.leave");
         _map.Label = _host.T("ui.lobby.map");
         var isHost = _lobby is not null && _lobby.HostUserId == (_host.Studio?.AccountId ?? -1);
+        SyncCustomFromLobby();
+        var visible = VisibleSlots();
+        var report = MatchSlotRules.Evaluate(_host.Custom);
+        var canStart = isHost && report.CanStart;
         _map.Disabled = !isHost;
-        var canStart = isHost && _lobby is not null && MatchSlotRules.CanStartLobby(
-            _lobby.Slots.Select(s => (s.Team, s.Empty)).ToList(),
-            _lobby.MaxPlayers);
         _start.Disabled = !canStart;
-        _start.Hint = canStart ? "" : _host.T("ui.skirmish.rule.min_teams");
+        _start.Hint = canStart ? "" : _host.T(string.IsNullOrEmpty(report.HintKey) ? "ui.skirmish.rule.min_teams" : report.HintKey);
         UiFit.Apply(context, _ready, _start, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         var chatShown = _messages.Take(22).ToList();
@@ -85,7 +90,7 @@ public sealed class LobbyRoomScreen : UiScreen {
                     continue;
                 }
 
-                var row = new Rectangle(48, 250 + i * 40, 1160, 36);
+                var row = _slots.Table.Row(i);
                 var label = $"{slot.Nickname}  {slot.Faction}  {(slot.Ready ? _host.T("ui.common.ready") : "")}";
                 _host.Social.AddNickInText(
                     context,
@@ -99,12 +104,18 @@ public sealed class LobbyRoomScreen : UiScreen {
             }
         }
 
-        var targets = new List<IUiFocusTarget> { _map, _ready, _start, _back, _chat };
+        var targets = new List<IUiFocusTarget> { _map };
+        targets.AddRange(_slots.FocusTargets(visible));
+        targets.Add(_ready);
+        targets.Add(_start);
+        targets.Add(_back);
+        targets.Add(_chat);
         _host.Social.AppendNicks(targets);
         _focus.Set(_host, [.. targets]);
         _focus.Update(input, previousInput, context);
 
         _map.Update(context, input, previousInput);
+        _slots.Update(context, input, previousInput, visible);
         _log.Update(context, input, previousInput);
         _host.Social.UpdateNicks(context, input, previousInput);
         _chat.DeferClipboardChords = _log.Hovered || _log.HasSelection || _log.Doc.Armed;
@@ -137,24 +148,9 @@ public sealed class LobbyRoomScreen : UiScreen {
     public override void Draw(UiContext context) {
         MenuBackground.Draw(context, _host.Time);
         UiDraw.Panel(context, new Rectangle(32, 100, 1200, 850), UiTheme.PanelSolid, UiTheme.Border);
-        UiDraw.Text(context, _lobby?.Name ?? _host.T("ui.lobby.title"), new Vector2(48, 170), UiTheme.Text, UiType.Label);
-        UiDraw.Text(context, (_lobby?.MapId ?? "") + "  " + (_lobby?.Status ?? ""), new Vector2(48, 210), UiTheme.CyanSoft, UiType.Caption);
-        if (_lobby is not null) {
-            var slots = Math.Min(_lobby.Slots.Count, Math.Max(2, _lobby.MaxPlayers));
-            for (var i = 0; i < slots; i++) {
-                var slot = _lobby.Slots[i];
-                var row = new Rectangle(48, 250 + i * 40, 1160, 36);
-                var hovered = context.PointerLive && row.Contains(context.Pointer);
-                UiDraw.TableRow(context, row, !slot.Empty && slot.Ready, hovered);
-                if (slot.Ready) {
-                    UiDraw.Border(context, row, UiTheme.Green);
-                }
-                var label = slot.Empty
-                    ? _host.T("ui.skirmish.slot_open")
-                    : $"{slot.Nickname}  {slot.Faction}  {(slot.Ready ? _host.T("ui.common.ready") : "")}";
-                UiDraw.Text(context, label, new Vector2(row.X + 12, row.Y + 8), slot.Empty ? UiTheme.TextMuted : UiTheme.Text, UiType.Caption);
-            }
-        }
+        UiDraw.Text(context, _lobby?.Name ?? _host.T("ui.lobby.title"), new Vector2(580, 124), UiTheme.Text, UiType.Label);
+        UiDraw.Text(context, (_lobby?.MapId ?? "") + "  " + (_lobby?.Status ?? ""), new Vector2(580, 156), UiTheme.CyanSoft, UiType.Caption);
+        _slots.Draw(context, VisibleSlots());
 
         UiDraw.Panel(context, new Rectangle(1264, 100, 620, 850), UiTheme.PanelSolid, UiTheme.Border);
         UiDraw.Text(context, _host.T("ui.lobby.chat"), new Vector2(1280, 112), UiTheme.Orange, UiType.Body);
@@ -185,10 +181,9 @@ public sealed class LobbyRoomScreen : UiScreen {
         _messages = await _host.Studio.FetchLobbyChatAsync(_lobbyId);
         if (!_launched && string.Equals(_lobby.Status, "started", StringComparison.OrdinalIgnoreCase)) {
             _launched = true;
-            var setup = MatchSetup.DefaultSkirmish();
-            setup.Kind = MatchKind.Custom;
-            setup.MapId = _lobby.MapId;
-            _host.Launch(setup);
+            _host.Custom.Kind = MatchKind.Custom;
+            _host.Custom.MapId = _lobby.MapId;
+            _host.Launch(_host.Custom);
         }
     }
 
@@ -222,8 +217,9 @@ public sealed class LobbyRoomScreen : UiScreen {
             return;
         }
 
-        if (!MatchSlotRules.CanStartLobby(_lobby.Slots.Select(s => (s.Team, s.Empty)).ToList(), _lobby.MaxPlayers)) {
-            _host.ShowError(_host.T("ui.lobby.title"), _host.T("ui.skirmish.rule.min_teams"));
+        var report = MatchSlotRules.Evaluate(_host.Custom);
+        if (!report.CanStart) {
+            _host.ShowError(_host.T("ui.lobby.title"), _host.T(string.IsNullOrEmpty(report.HintKey) ? "ui.skirmish.rule.min_teams" : report.HintKey));
             return;
         }
 
@@ -243,5 +239,51 @@ public sealed class LobbyRoomScreen : UiScreen {
     private void Leave() {
         _ = _host.Studio?.LeaveLobbyAsync(_lobbyId);
         _host.TryBack();
+    }
+
+    private void ResetCustomSlots() {
+        var setup = _host.Custom;
+        setup.Kind = MatchKind.Custom;
+        setup.ResizeSlots(MatchSetup.MaxSlots);
+        setup.Slots[0].Kind = MatchSlotKind.Human;
+        MatchSlotRules.ClearAssignments(setup.Slots[0]);
+        for (var i = 1; i < setup.Slots.Count; i++) {
+            MatchSlotRules.ClearOpen(setup.Slots[i]);
+        }
+
+        MatchSlotRules.Repair(setup);
+    }
+
+    private void SyncCustomFromLobby() {
+        if (_lobby is null) {
+            return;
+        }
+
+        var map = SkirmishMapCatalog.Find(_lobby.MapId, _host.Pack);
+        if (_host.Custom.MapId != map.Id || _host.Custom.PlayerSlots != map.PlayerSlots) {
+            SkirmishMapCatalog.Apply(_host.Custom, map);
+            _host.Custom.Kind = MatchKind.Custom;
+        }
+
+        var n = VisibleSlots();
+        for (var i = 0; i < n; i++) {
+            var slot = _host.Custom.Slots[i];
+            var remote = i < _lobby.Slots.Count ? _lobby.Slots[i] : null;
+            var empty = remote is null || remote.Empty;
+            if (!empty) {
+                slot.Kind = MatchSlotKind.Human;
+                if (!string.IsNullOrWhiteSpace(remote!.Nickname)) {
+                    slot.Name = remote.Nickname;
+                }
+            } else if (i != 0 && slot.Kind != MatchSlotKind.Ai) {
+                MatchSlotRules.ClearOpen(slot);
+            }
+        }
+
+        MatchSlotRules.Repair(_host.Custom);
+    }
+
+    private int VisibleSlots() {
+        return Math.Min(MatchSetup.MaxSlots, Math.Max(2, _host.Custom.Slots.Count));
     }
 }
