@@ -30,10 +30,12 @@ public sealed class CombatSystem {
     public List<CombatEvent> Events { get; } = [];
     public Func<int, int, bool>? IsAllied { get; set; }
 
+    public Action<UnitState>? BeforeUnitKilled { get; set; }
+
     public void Tick(DefinitionRegistry data, UnitStore units, BuildingStore buildings, DeterministicRng rng) {
         Events.Clear();
         foreach (var unit in units.Alive.ToArray()) {
-            if (!unit.Alive) {
+            if (!unit.Alive || unit.WreckTicks > 0) {
                 continue;
             }
 
@@ -96,8 +98,7 @@ public sealed class CombatSystem {
             if (targetUnit is { Alive: true }) {
                 targetUnit.Hp -= weapon.Damage;
                 if (targetUnit.Hp <= 0) {
-                    Events.Add(new CombatEvent("explode", targetUnit.Position, targetUnit.PlayerId));
-                    units.Kill(targetUnit);
+                    ResolveUnitDeath(units, targetUnit);
                     unit.Xp += VeterancySystem.KillXp;
                     unit.Target = EntityId.None;
                 }
@@ -122,7 +123,7 @@ public sealed class CombatSystem {
         long bestD = long.MaxValue;
 
         foreach (var other in units.Alive) {
-            if (!other.Alive || other.PlayerId == self.PlayerId || Allied(self.PlayerId, other.PlayerId)) {
+            if (!other.Alive || other.WreckTicks > 0 || other.PlayerId == self.PlayerId || Allied(self.PlayerId, other.PlayerId)) {
                 continue;
             }
 
@@ -166,6 +167,10 @@ public sealed class CombatSystem {
             }
 
             var def = data.Building(building.DefId);
+            if (def.IsSuperweapon) {
+                continue;
+            }
+
             var weapon = data.Weapon(def.WeaponId);
             if (weapon is null) {
                 continue;
@@ -190,8 +195,7 @@ public sealed class CombatSystem {
             if (targetUnit is { Alive: true }) {
                 targetUnit.Hp -= weapon.Damage;
                 if (targetUnit.Hp <= 0) {
-                    Events.Add(new CombatEvent("explode", targetUnit.Position, targetUnit.PlayerId));
-                    units.Kill(targetUnit);
+                    ResolveUnitDeath(units, targetUnit);
                 }
             } else if (targetBuilding is { Alive: true }) {
                 targetBuilding.Hp -= weapon.Damage;
@@ -221,9 +225,20 @@ public sealed class CombatSystem {
         };
     }
 
-    private static FixedVector2 BuildingCenter(BuildingState building) {
+    public static FixedVector2 BuildingCenter(BuildingState building) {
         return new FixedVector2(
             BuildingFootprint.WorldX(building.TileX, building.FootprintW),
             BuildingFootprint.WorldY(building.TileY, building.FootprintH));
+    }
+
+    private void ResolveUnitDeath(UnitStore units, UnitState target) {
+        BeforeUnitKilled?.Invoke(target);
+        if (target.WreckTicks > 0) {
+            Events.Add(new CombatEvent("burn", target.Position, target.PlayerId));
+            return;
+        }
+
+        Events.Add(new CombatEvent("explode", target.Position, target.PlayerId));
+        units.Kill(target);
     }
 }

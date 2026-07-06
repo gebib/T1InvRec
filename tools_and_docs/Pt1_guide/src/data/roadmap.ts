@@ -12,6 +12,7 @@ import {
   PHASE_PT13,
   PHASE_PT14,
 } from "./phases/game";
+import { PHASE_PT19, PHASE_PT20, PHASE_PT21 } from "./phases/gameplay";
 import { PHASE_PT15, PHASE_PT16, PHASE_PT17, PHASE_PT18 } from "./phases/online";
 
 export const PHASES: Phase[] = [
@@ -34,6 +35,9 @@ export const PHASES: Phase[] = [
   PHASE_PT16,
   PHASE_PT17,
   PHASE_PT18,
+  PHASE_PT19,
+  PHASE_PT20,
+  PHASE_PT21,
 ];
 
 export function allTaskIds(): string[] {

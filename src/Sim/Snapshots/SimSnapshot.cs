@@ -9,7 +9,7 @@ namespace T1InvRec.Sim.Snapshots;
  */
 
 public readonly struct SnapshotUnit {
-    public SnapshotUnit(EntityId id, int playerId, string defId, int x, int y, int hp, int maxHp, int cargo, int facing, bool moving, int rank = 0, bool firing = false) {
+    public SnapshotUnit(EntityId id, int playerId, string defId, int x, int y, int hp, int maxHp, int cargo, int facing, bool moving, int rank = 0, bool firing = false, bool wrecking = false) {
         Id = id;
         PlayerId = playerId;
         DefId = defId;
@@ -22,6 +22,7 @@ public readonly struct SnapshotUnit {
         Moving = moving;
         Rank = rank;
         Firing = firing;
+        Wrecking = wrecking;
     }
 
     public EntityId Id { get; }
@@ -37,6 +38,7 @@ public readonly struct SnapshotUnit {
     /// <summary>0 regular, 1 veteran, 2 elite, 3 heroic.</summary>
     public int Rank { get; }
     public bool Firing { get; }
+    public bool Wrecking { get; }
 }
 
 public readonly struct SnapshotBuilding {
@@ -52,7 +54,8 @@ public readonly struct SnapshotBuilding {
         string? producing,
         int productionRemaining,
         int footprintW = 2,
-        int footprintH = 2) {
+        int footprintH = 2,
+        int cooldown = 0) {
         Id = id;
         PlayerId = playerId;
         DefId = defId;
@@ -65,6 +68,7 @@ public readonly struct SnapshotBuilding {
         ProductionRemaining = productionRemaining;
         FootprintW = Math.Max(1, footprintW);
         FootprintH = Math.Max(1, footprintH);
+        Cooldown = cooldown;
     }
 
     public EntityId Id { get; }
@@ -79,6 +83,7 @@ public readonly struct SnapshotBuilding {
     public int ProductionRemaining { get; }
     public int FootprintW { get; }
     public int FootprintH { get; }
+    public int Cooldown { get; }
 }
 
 public readonly struct SnapshotOre {
@@ -115,6 +120,33 @@ public readonly struct SnapshotQueueJob {
     public bool IsBuilding { get; }
 }
 
+public readonly struct SnapshotContainer {
+    public SnapshotContainer(int tileX, int tileY, int ownerPlayerId) {
+        TileX = tileX;
+        TileY = tileY;
+        OwnerPlayerId = ownerPlayerId;
+    }
+
+    public int TileX { get; }
+    public int TileY { get; }
+    public int OwnerPlayerId { get; }
+}
+
+public readonly struct SnapshotBridge {
+    public SnapshotBridge(int tileX, int tileY, int hp, int maxHp) {
+        TileX = tileX;
+        TileY = tileY;
+        Hp = hp;
+        MaxHp = maxHp;
+    }
+
+    public int TileX { get; }
+    public int TileY { get; }
+    public int Hp { get; }
+    public int MaxHp { get; }
+    public bool Intact => Hp > 0;
+}
+
 /// <summary>Immutable-enough view of sim state after a tick.</summary>
 public sealed class SimSnapshot {
     public int Tick { get; init; }
@@ -132,6 +164,8 @@ public sealed class SimSnapshot {
     public IReadOnlyList<SnapshotUnit> Units { get; init; } = [];
     public IReadOnlyList<SnapshotBuilding> Buildings { get; init; } = [];
     public IReadOnlyList<SnapshotOre> Ore { get; init; } = [];
+    public IReadOnlyList<SnapshotContainer> Containers { get; init; } = [];
+    public IReadOnlyList<SnapshotBridge> Bridges { get; init; } = [];
     public IReadOnlyList<string?> ReadyToPlace { get; init; } = [];
     public IReadOnlyList<SnapshotQueueJob> Production { get; init; } = [];
     public byte[] FogPlayer0 { get; init; } = [];

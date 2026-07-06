@@ -10,5 +10,7 @@ public sealed class WeaponDef {
     public int Damage { get; set; }
     public int RangeTiles { get; set; }
     public int CooldownTicks { get; set; }
+    /// <summary>Blast radius in tiles for superweapons. 0 = derive from range.</summary>
+    public int RadiusTiles { get; set; }
     public string VfxAtlas { get; set; } = "";
 }

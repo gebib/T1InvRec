@@ -50,6 +50,7 @@ public sealed class MapDefTests {
         Assert.Contains('D', tiles);
         Assert.Contains('W', tiles);
         Assert.Contains('T', tiles);
+        Assert.Contains('B', tiles);
         Assert.Equal(128, map.Width);
         Assert.Equal(128, map.Height);
         Assert.True(map.Spawns.Count >= 8);
@@ -67,6 +68,7 @@ public sealed class MapDefTests {
         Assert.Equal('W', map.TileAt(64, 64));
         Assert.Equal('W', map.TileAt(60, 64));
         Assert.Equal('W', map.TileAt(64, 70));
+        Assert.Equal('B', map.TileAt(64, 63));
 
         var ringTrees = 0;
         for (var y = 0; y < map.Height; y++) {

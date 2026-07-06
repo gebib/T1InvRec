@@ -183,6 +183,7 @@ public sealed partial class MatchPlay : IDisposable {
         var runSim = playable && !FreezeGame;
         var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
         ApplyClock(elapsed, DayNightCycle.ScaledStep(1f, DayNightSpeed, hold: !runSim));
+        _world.Vfx.Tick(elapsed);
         _matchTime = gameTime.TotalGameTime.TotalSeconds;
 
         var mouse = DeviceInput.Mouse();
@@ -195,7 +196,11 @@ public sealed partial class MatchPlay : IDisposable {
 
                 var screen = _camera.WorldToView(x, y, worldVw, vh);
                 _audio.PlayWorld(kind, x, y, screen, worldVw, vh, _camera.ViewScale);
-                if (kind.StartsWith("shot", StringComparison.Ordinal) || kind is "explode" or "place") {
+                if (kind is "explode" or "sw_fire" or "burn") {
+                    _world.Vfx.Push(kind, x, y);
+                }
+
+                if (kind.StartsWith("shot", StringComparison.Ordinal) || kind is "explode" or "place" or "sw_fire") {
                     _input.NoteAction(FixedVector2.FromTile(WorldCoords.FixedToTile(x), WorldCoords.FixedToTile(y)));
                 }
             });
@@ -944,7 +949,7 @@ public sealed partial class MatchPlay : IDisposable {
         }
 
         var (ox, oy) = _input.HoverTile;
-        var tiles = _loop.Sim.QueryPlacement(_localPlayer, ox, oy, def.WidthTiles, def.HeightTiles);
+        var tiles = _loop.Sim.QueryPlacement(_localPlayer, ox, oy, def.WidthTiles, def.HeightTiles, def.RequiresShore);
         var allOk = true;
         foreach (var tile in tiles) {
             if (!tile.Ok) {

@@ -42,6 +42,8 @@ public sealed class UnitState {
     public bool Alive = true;
     public int Xp;
     public int StuckTicks;
+    /// <summary>Wrecked trucks burn for this many ticks, then despawn. Skipped by combat and movement.</summary>
+    public int WreckTicks;
 }
 
 /// <summary>Data-oriented-ish unit storage (list + dictionary).</summary>

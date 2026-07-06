@@ -74,6 +74,9 @@ public sealed class Simulation {
         }
 
         _combat.IsAllied = Allied;
+        _combat.BeforeUnitKilled = DropContainerWreck;
+        Bridges.Load(map, PathGrid);
+        SeedContainers();
         SpawnPlayers();
         _regions.Build(PathGrid);
     }
@@ -89,6 +92,8 @@ public sealed class Simulation {
     public CommandQueue Queue { get; } = new();
     public PathGrid PathGrid { get; }
     public FogGrid Fog { get; }
+    public ContainerStore Containers { get; } = new();
+    public BridgeStore Bridges { get; } = new();
     public ReplayLog Replay { get; } = new();
     public int WinnerPlayerId { get; private set; } = -1;
     public IReadOnlyList<CombatEvent> LastCombatEvents => _combat.Events;
@@ -146,6 +151,10 @@ public sealed class Simulation {
         Harvest();
         Power.Refresh(_data, Buildings);
         _combat.Tick(_data, Units, Buildings, _rng);
+        TickWrecks();
+        SuperweaponSystem.TickCharge(_data, Buildings);
+        ClaimContainers();
+        HookLiftContainers();
         _production.Tick(Buildings, playerId => Power.LowPower(playerId));
         AdvanceQueues();
 
@@ -159,11 +168,11 @@ public sealed class Simulation {
     }
 
     public SimSnapshot Snapshot() {
-        return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders);
+        return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges);
     }
 
     public StateChecksum Checksum() {
-        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy, _orders);
+        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy, _orders, Containers, Bridges);
     }
 
     private void Apply(GameCommand command) {
@@ -225,6 +234,9 @@ public sealed class Simulation {
                 break;
             case CommandType.Repair:
                 TryRepair(command);
+                break;
+            case CommandType.FireSuperweapon:
+                SuperweaponSystem.TryFire(_data, Buildings, Units, Bridges, PathGrid, command, LastWorldEvents, DropContainerWreck);
                 break;
             case CommandType.Sell:
                 TrySell(command);
@@ -313,7 +325,9 @@ public sealed class Simulation {
             var preferred = new FixedVector2(
                 dest.X + unit.Position.X - (int)cx,
                 dest.Y + unit.Position.Y - (int)cy);
-            var slot = GoalSlots.Near(
+            var slot = IsNaval(unit)
+                ? dest
+                : GoalSlots.Near(
                 PathGrid,
                 _claimedSlots,
                 preferred.TileX,
@@ -333,7 +347,7 @@ public sealed class Simulation {
     private void SetPath(UnitState unit, FixedVector2 dest, bool exact = false) {
         EnsureNav();
         RefreshClaimedSlots(except: unit.Id.Value);
-        var slot = exact
+        var slot = exact || IsNaval(unit)
             ? dest
             : GoalSlots.Near(PathGrid, _claimedSlots, dest.TileX, dest.TileY, dest.TileX, dest.TileY);
         ApplyPath(unit, dest, slot);
@@ -346,6 +360,12 @@ public sealed class Simulation {
         unit.Peeling = false;
         unit.PathIndex = 0;
         unit.StuckTicks = 0;
+        if (IsNaval(unit)) {
+            unit.RegionPath.Clear();
+            unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY, naval: true);
+            return;
+        }
+
         unit.RegionPath = _regions.FindPath(unit.Position.TileX, unit.Position.TileY, dest.TileX, dest.TileY);
         unit.Path.Clear();
         if (unit.RegionPath.Count == 0) {
@@ -470,7 +490,11 @@ public sealed class Simulation {
             } else if (_data.HasUnit(finished.DefId)) {
                 var def = _data.Unit(finished.DefId);
                 if (ProductionSystem.TrySpawnBeside(PathGrid, Buildings, Units, playerId, def.Id, _data, out var spawn)) {
-                    Units.Create(playerId, def.Id, spawn, def.MaxHp);
+                    var spawned = Units.Create(playerId, def.Id, spawn, def.MaxHp);
+                    if (def.CanCarryContainer) {
+                        spawned.Cargo = 0;
+                    }
+
                     LastWorldEvents.Add(("unit_ready", spawn, playerId));
                 }
             }
@@ -554,7 +578,7 @@ public sealed class Simulation {
         var tx = command.Destination.TileX;
         var ty = command.Destination.TileY;
         var prepaid = string.Equals(ReadyToPlace[command.PlayerId], def.Id, StringComparison.Ordinal);
-        if (!CanPlaceBuilding(command.PlayerId, tx, ty, def.WidthTiles, def.HeightTiles)) {
+        if (!CanPlaceBuilding(command.PlayerId, tx, ty, def.WidthTiles, def.HeightTiles, def.RequiresShore)) {
             return;
         }
 
@@ -574,13 +598,20 @@ public sealed class Simulation {
             SyncReady(command.PlayerId);
         }
 
-        Buildings.Create(command.PlayerId, def.Id, tx, ty, def.MaxHp, prepaid ? 0 : def.BuildTicks, def.WidthTiles, def.HeightTiles);
+        var placed = Buildings.Create(command.PlayerId, def.Id, tx, ty, def.MaxHp, prepaid ? 0 : def.BuildTicks, def.WidthTiles, def.HeightTiles);
+        SuperweaponSystem.Arm(_data, placed);
         BlockNav(tx, ty, def.WidthTiles, def.HeightTiles, true);
         ClearPlaceCursor(command.PlayerId);
         LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
     }
 
     private void TryRepair(GameCommand command) {
+        var engineer = Units.Get(command.Source);
+        if (engineer is { Alive: true } && _data.Unit(engineer.DefId).IsEngineer) {
+            TryEngineerRepair(engineer, command);
+            return;
+        }
+
         var building = Buildings.Get(command.Source);
         if (building is null || building.PlayerId != command.PlayerId || building.Hp >= _data.Building(building.DefId).MaxHp) {
             return;
@@ -595,6 +626,45 @@ public sealed class Simulation {
 
         building.Hp = _data.Building(building.DefId).MaxHp;
         LastWorldEvents.Add(("repair", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
+    }
+
+    private void TryEngineerRepair(UnitState engineer, GameCommand command) {
+        if (engineer.WreckTicks > 0) {
+            return;
+        }
+
+        var building = Buildings.Get(command.Target);
+        if (building is { Alive: true } && building.PlayerId == command.PlayerId) {
+            var max = _data.Building(building.DefId).MaxHp;
+            if (building.Hp >= max) {
+                return;
+            }
+
+            if (BuildingFootprint.Chebyshev(
+                    engineer.Position.TileX, engineer.Position.TileY, 1, 1,
+                    building.TileX, building.TileY, building.FootprintW, building.FootprintH) > 1) {
+                return;
+            }
+
+            building.Hp = max;
+            LastWorldEvents.Add(("repair", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
+            return;
+        }
+
+        var tx = command.Destination.TileX;
+        var ty = command.Destination.TileY;
+        var bridge = Bridges.At(tx, ty);
+        if (bridge is null || bridge.Hp >= bridge.MaxHp) {
+            return;
+        }
+
+        if (Math.Max(Math.Abs(engineer.Position.TileX - tx), Math.Abs(engineer.Position.TileY - ty)) > 1) {
+            return;
+        }
+
+        Bridges.Repair(PathGrid, tx, ty);
+        _navDirty = true;
+        LastWorldEvents.Add(("repair", FixedVector2.FromTile(tx, ty), command.PlayerId));
     }
 
     private void TrySell(GameCommand command) {
@@ -644,7 +714,15 @@ public sealed class Simulation {
     }
 
     public bool CanPlaceBuilding(int playerId, int tx, int ty, int width, int height) {
-        return PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, playerId, tx, ty, width, height, requireRadius: true);
+        return CanPlaceBuilding(playerId, tx, ty, width, height, requireShore: false);
+    }
+
+    public bool CanPlaceBuilding(int playerId, int tx, int ty, int width, int height, bool requireShore) {
+        if (!PlacementRules.CanPlace(PathGrid, Buildings, Units, Economy, playerId, tx, ty, width, height, requireRadius: true)) {
+            return false;
+        }
+
+        return !requireShore || PathGrid.AdjacentWater(tx, ty, width, height);
     }
 
     public PlacementTile[] QueryPlacement(int playerId, int tx, int ty, int footprint) {
@@ -652,7 +730,22 @@ public sealed class Simulation {
     }
 
     public PlacementTile[] QueryPlacement(int playerId, int tx, int ty, int width, int height) {
-        return PlacementRules.Query(PathGrid, Buildings, Units, Economy, playerId, tx, ty, width, height);
+        return QueryPlacement(playerId, tx, ty, width, height, requireShore: false);
+    }
+
+    public PlacementTile[] QueryPlacement(int playerId, int tx, int ty, int width, int height, bool requireShore) {
+        var tiles = PlacementRules.Query(PathGrid, Buildings, Units, Economy, playerId, tx, ty, width, height);
+        if (!requireShore || PathGrid.AdjacentWater(tx, ty, width, height)) {
+            return tiles;
+        }
+
+        for (var i = 0; i < tiles.Length; i++) {
+            if (tiles[i].Ok) {
+                tiles[i] = new PlacementTile(tiles[i].TileX, tiles[i].TileY, PlacementBlock.Terrain);
+            }
+        }
+
+        return tiles;
     }
 
     private void SetPlaceCursor(GameCommand command) {
@@ -806,7 +899,7 @@ public sealed class Simulation {
     private void MoveUnits() {
         EnsureNav();
         foreach (var unit in Units.Alive) {
-            if (unit.Order is UnitOrder.Idle) {
+            if (unit.WreckTicks > 0 || unit.Order is UnitOrder.Idle) {
                 unit.Moving = false;
                 unit.StuckTicks = 0;
             }
@@ -815,7 +908,7 @@ public sealed class Simulation {
         VacatePlaceSites();
         SeparateUnits();
         foreach (var unit in Units.Alive) {
-            if (unit.Order is UnitOrder.Idle) {
+            if (unit.WreckTicks > 0 || unit.Order is UnitOrder.Idle) {
                 continue;
             }
 
@@ -837,14 +930,16 @@ public sealed class Simulation {
             MakeWay(unit, waypoint, speed);
             var proposed = SidestepUnits(unit, unit.Position.MoveTowards(waypoint, speed));
             if (!AcceptMove(unit, proposed)) {
-                proposed = LocalAvoidance.Detour(
-                    PathGrid,
-                    unit.Position,
-                    waypoint,
-                    unit.Goal,
-                    speed,
-                    (_, _) => false);
-                proposed = SidestepUnits(unit, proposed);
+                if (!IsNaval(unit)) {
+                    proposed = LocalAvoidance.Detour(
+                        PathGrid,
+                        unit.Position,
+                        waypoint,
+                        unit.Goal,
+                        speed,
+                        (_, _) => false);
+                    proposed = SidestepUnits(unit, proposed);
+                }
             }
 
             if (!AcceptMove(unit, proposed)) {
@@ -878,6 +973,18 @@ public sealed class Simulation {
         unit.PathIndex = 0;
         var destX = unit.Peeling ? unit.Goal.TileX : unit.NavAnchor.TileX;
         var destY = unit.Peeling ? unit.Goal.TileY : unit.NavAnchor.TileY;
+        if (IsNaval(unit)) {
+            unit.RegionPath.Clear();
+            unit.Path = _path.FindPath(
+                PathGrid,
+                unit.Position.TileX,
+                unit.Position.TileY,
+                unit.Goal.TileX,
+                unit.Goal.TileY,
+                naval: true);
+            return;
+        }
+
         unit.RegionPath = _regions.FindPath(
             unit.Position.TileX,
             unit.Position.TileY,
@@ -895,6 +1002,20 @@ public sealed class Simulation {
     }
 
     private FixedVector2 Steer(UnitState unit) {
+        if (IsNaval(unit)) {
+            while (unit.PathIndex < unit.Path.Count) {
+                var nwp = unit.Path[unit.PathIndex];
+                if ((unit.Position - nwp).LengthSquared < 64 * 64) {
+                    unit.PathIndex++;
+                    continue;
+                }
+
+                return nwp;
+            }
+
+            return unit.Goal;
+        }
+
         if (FormationMotion.ShouldPeel(unit)) {
             unit.Peeling = true;
             return unit.Goal;
@@ -954,7 +1075,7 @@ public sealed class Simulation {
             return true;
         }
 
-        return PathGrid.IsWalkable(tx, ty);
+        return PathGrid.Passable(tx, ty, IsNaval(unit));
     }
 
     private void MakeWay(UnitState mover, FixedVector2 headingTarget, int speed) {
@@ -1042,9 +1163,16 @@ public sealed class Simulation {
         var alive = Units.Alive;
         for (var i = 0; i < alive.Count; i++) {
             var a = alive[i];
+            if (a.WreckTicks > 0) {
+                continue;
+            }
+
             var ra = UnitCollisionRadius(a.DefId);
             for (var j = i + 1; j < alive.Count; j++) {
                 var b = alive[j];
+                if (b.WreckTicks > 0) {
+                    continue;
+                }
                 var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(b.DefId));
                 var minSq = (long)minDist * minDist;
                 var delta = a.Position - b.Position;
@@ -1355,6 +1483,113 @@ public sealed class Simulation {
         foreach (var (x, y, kind) in spots) {
             var (lx, ly) = _map.LandCell(x, y);
             Economy.Ore.Add(new OreNodeState { TileX = lx, TileY = ly, Remaining = 2500, Kind = kind });
+        }
+    }
+
+    private void SeedContainers() {
+        var spawned = 0;
+        foreach (var bridge in Bridges.All) {
+            if (spawned >= 3) {
+                break;
+            }
+
+            foreach (var (dx, dy) in new (int, int)[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-2, 0), (2, 0) }) {
+                var x = bridge.TileX + dx;
+                var y = bridge.TileY + dy;
+                if (!PathGrid.IsWalkable(x, y) || Containers.At(x, y) is not null) {
+                    continue;
+                }
+
+                Containers.Spawn(x, y);
+                spawned++;
+                break;
+            }
+        }
+    }
+
+    private bool IsNaval(UnitState unit) => _data.Unit(unit.DefId).IsNaval;
+
+    private void DropContainerWreck(UnitState unit) {
+        if (unit.WreckTicks > 0 || !_data.Unit(unit.DefId).CanCarryContainer || unit.Cargo <= 0) {
+            return;
+        }
+
+        Containers.Spawn(unit.Position.TileX, unit.Position.TileY);
+        unit.Cargo = 0;
+        unit.WreckTicks = 90;
+        unit.Hp = 1;
+        unit.Order = UnitOrder.Idle;
+        unit.Path.Clear();
+        unit.RegionPath.Clear();
+        unit.Target = EntityId.None;
+        LastWorldEvents.Add(("container_drop", unit.Position, unit.PlayerId));
+        LastWorldEvents.Add(("burn", unit.Position, unit.PlayerId));
+    }
+
+    private void TickWrecks() {
+        foreach (var unit in Units.Alive.ToArray()) {
+            if (unit.WreckTicks <= 0) {
+                continue;
+            }
+
+            unit.WreckTicks--;
+            unit.Moving = false;
+            if (unit.WreckTicks <= 0) {
+                LastWorldEvents.Add(("explode", unit.Position, unit.PlayerId));
+                Units.Kill(unit);
+            }
+        }
+    }
+
+    private void ClaimContainers() {
+        foreach (var box in Containers.Alive) {
+            if (box.OwnerPlayerId >= 0) {
+                continue;
+            }
+
+            foreach (var unit in Units.Alive) {
+                if (unit.WreckTicks > 0) {
+                    continue;
+                }
+
+                if (Math.Max(Math.Abs(unit.Position.TileX - box.TileX), Math.Abs(unit.Position.TileY - box.TileY)) > 1) {
+                    continue;
+                }
+
+                box.OwnerPlayerId = unit.PlayerId;
+                LastWorldEvents.Add(("claim", FixedVector2.FromTile(box.TileX, box.TileY), unit.PlayerId));
+                break;
+            }
+        }
+    }
+
+    private void HookLiftContainers() {
+        foreach (var unit in Units.Alive) {
+            if (unit.WreckTicks > 0 || unit.Cargo > 0 || !_data.Unit(unit.DefId).CanCarryContainer) {
+                continue;
+            }
+
+            ContainerState? take = null;
+            foreach (var box in Containers.Alive) {
+                if (box.OwnerPlayerId != unit.PlayerId) {
+                    continue;
+                }
+
+                if (Math.Max(Math.Abs(unit.Position.TileX - box.TileX), Math.Abs(unit.Position.TileY - box.TileY)) > 1) {
+                    continue;
+                }
+
+                take = box;
+                break;
+            }
+
+            if (take is null) {
+                continue;
+            }
+
+            unit.Cargo = 1;
+            Containers.Remove(take);
+            LastWorldEvents.Add(("pickup", unit.Position, unit.PlayerId));
         }
     }
 }

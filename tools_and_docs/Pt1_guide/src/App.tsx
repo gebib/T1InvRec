@@ -319,8 +319,10 @@ export function App() {
             <p>
               Studio HTTP is <code>tools_and_docs/T1_Infrastructure</code> (same git, not the game). Tick the{" "}
               <span className="pill critical">red phase gate</span> only when that phase&apos;s exit criteria
-              are honestly true. Production leftover is atlas polish, remaining catalog/missions, remap, real
-              Steam, optimizations — not missing systems.
+              are honestly true. PT-00–PT-18 is the systems slice (keep those checks). PT-19–PT-21 prove
+              logistics fun, readability, lockstep under load, and a measured scale ladder. After that,
+              leftover is atlas polish, remaining catalog/missions, remap, real Steam, 60fps min-spec 50k,
+              CGI — not missing systems.
             </p>
             <div className="legend">
               <span className="pill kind-read">■ READ</span>

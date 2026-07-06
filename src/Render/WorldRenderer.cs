@@ -6,6 +6,7 @@ using T1InvRec.Data.Loading;
 using T1InvRec.Data.World;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Selection;
+using T1InvRec.Render.Effects;
 using T1InvRec.Render.FogOfWar;
 using T1InvRec.Render.Shaders;
 using T1InvRec.Render.Sprites;
@@ -26,6 +27,7 @@ public sealed class WorldRenderer {
     private readonly TerrainRenderer _terrain = new();
     private readonly SpriteBatchRenderer _sprites = new();
     private readonly FogOfWarRenderer _fog = new();
+    public VfxRenderer Vfx { get; } = new();
     public MinimapRenderer Minimap { get; } = new();
     public DayNightCycle DayNight { get; } = new();
     public TeamColorPass TeamColor { get; } = new();
@@ -60,6 +62,8 @@ public sealed class WorldRenderer {
         spriteBatch.End();
         _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId, TeamColor);
         DrawBatch.Begin(spriteBatch);
+        Vfx.Draw(spriteBatch, pixel, camera, worldVw, worldVh);
+        DrawContainers(spriteBatch, pixel, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
         if (showMapBounds) {
             DrawMapRectBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);
         }
@@ -87,6 +91,32 @@ public sealed class WorldRenderer {
         var blue = new Color(40, 120, 255);
         DrawClosedPoly(spriteBatch, pixel, outer, red, thickness: 3f);
         DrawClosedPoly(spriteBatch, pixel, inner, blue, thickness: 2f);
+    }
+
+    private static void DrawContainers(
+        SpriteBatch spriteBatch,
+        Texture2D pixel,
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        int vw,
+        int vh,
+        bool fogEnabled,
+        int localPlayer) {
+        foreach (var box in snapshot.Containers) {
+            if (fogEnabled && !snapshot.IsFogVisible(localPlayer, box.TileX, box.TileY, snapshot.MapWidth)) {
+                continue;
+            }
+
+            var pos = camera.WorldToView(
+                WorldCoords.TileCenterFixed(box.TileX),
+                WorldCoords.TileCenterFixed(box.TileY), vw, vh);
+            var claimed = box.OwnerPlayerId >= 0;
+            var color = claimed ? new Color(220, 170, 40) : new Color(196, 140, 48);
+            var w = Math.Max(8, (int)MathF.Round(14 * camera.ViewScale));
+            var h = Math.Max(6, (int)MathF.Round(10 * camera.ViewScale));
+            spriteBatch.Draw(pixel, new Rectangle((int)MathF.Round(pos.X - w / 2f), (int)MathF.Round(pos.Y - h / 2f), w, h), color);
+            spriteBatch.Draw(pixel, new Rectangle((int)MathF.Round(pos.X - w / 2f), (int)MathF.Round(pos.Y - h / 2f), w, 2), Color.Black);
+        }
     }
 
     private static void DrawCollisionBoxes(

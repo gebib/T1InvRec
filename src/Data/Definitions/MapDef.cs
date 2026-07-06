@@ -29,6 +29,10 @@ public sealed class MapDef {
     public List<MapResourceNodeDef> Resources { get; set; } = [];
     public List<MapRectDef> WaterRects { get; set; } = [];
     public List<MapRectDef> DirtRects { get; set; } = [];
+    /// <summary>Roads stamped as dirt (separate from authored dirtRects).</summary>
+    public List<MapRectDef> RoadRects { get; set; } = [];
+    /// <summary>Bridge decks over water. Stamped after water so they stay walkable land.</summary>
+    public List<MapRectDef> BridgeRects { get; set; } = [];
     /// <summary>Extra water tiles for non-rectangular lakes and rivers.</summary>
     public List<MapCellDef> WaterCells { get; set; } = [];
     /// <summary>Extra dirt tiles for roads and tracks that are not axis-aligned boxes.</summary>
@@ -111,6 +115,10 @@ public sealed class MapDef {
             StampRect(rect, 'D');
         }
 
+        foreach (var rect in RoadRects) {
+            StampRect(rect, 'D');
+        }
+
         foreach (var cell in DirtCells) {
             StampCell(cell, 'D');
         }
@@ -121,6 +129,10 @@ public sealed class MapDef {
 
         foreach (var cell in WaterCells) {
             StampCell(cell, 'W');
+        }
+
+        foreach (var rect in BridgeRects) {
+            StampRect(rect, 'B');
         }
 
         foreach (var cell in BlockedTiles) {

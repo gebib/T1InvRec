@@ -67,8 +67,9 @@
       "id": "weapon_sw_antimatter",
       "displayNameKey": "weapon.sw.antimatter.name",
       "projectileFamily": "beam",
-      "damage": 500,
+      "damage": 1200,
       "rangeTiles": 20,
+      "radiusTiles": 6,
       "cooldownTicks": 600,
       "vfxAtlas": "VFX/atl_fx_sw_antimatter"
     },
@@ -76,8 +77,9 @@
       "id": "weapon_sw_tempest",
       "displayNameKey": "weapon.sw.tempest.name",
       "projectileFamily": "missile",
-      "damage": 350,
+      "damage": 800,
       "rangeTiles": 18,
+      "radiusTiles": 7,
       "cooldownTicks": 600,
       "vfxAtlas": "VFX/atl_fx_sw_tempest"
     },
@@ -85,8 +87,9 @@
       "id": "weapon_sw_tsar",
       "displayNameKey": "weapon.sw.tsar.name",
       "projectileFamily": "missile",
-      "damage": 480,
+      "damage": 1500,
       "rangeTiles": 20,
+      "radiusTiles": 8,
       "cooldownTicks": 600,
       "vfxAtlas": "VFX/atl_fx_sw_tsar"
     },
@@ -94,8 +97,9 @@
       "id": "weapon_sw_swarm",
       "displayNameKey": "weapon.sw.swarm.name",
       "projectileFamily": "missile",
-      "damage": 300,
+      "damage": 500,
       "rangeTiles": 16,
+      "radiusTiles": 5,
       "cooldownTicks": 600,
       "vfxAtlas": "VFX/atl_fx_sw_swarm"
     },
@@ -103,8 +107,9 @@
       "id": "weapon_sw_gravity",
       "displayNameKey": "weapon.sw.gravity.name",
       "projectileFamily": "beam",
-      "damage": 320,
+      "damage": 900,
       "rangeTiles": 16,
+      "radiusTiles": 6,
       "cooldownTicks": 600,
       "vfxAtlas": "VFX/atl_fx_sw_gravity"
     },
@@ -112,8 +117,9 @@
       "id": "weapon_sw_event_horizon",
       "displayNameKey": "weapon.sw.event_horizon.name",
       "projectileFamily": "beam",
-      "damage": 520,
+      "damage": 1400,
       "rangeTiles": 20,
+      "radiusTiles": 7,
       "cooldownTicks": 600,
       "vfxAtlas": "VFX/atl_fx_sw_event_horizon"
     }

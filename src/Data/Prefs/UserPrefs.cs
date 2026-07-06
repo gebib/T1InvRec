@@ -30,6 +30,7 @@ public sealed class UserPrefs {
     public int DefaultGameSpeed { get; set; } = 1;
     public bool CommandCenterRepair { get; set; }
     public int SuperWeapons { get; set; } = 3;
+    /// <summary>When true, ISO shipping containers appear as map/logistics cargo. JSON key stays SupplyCrates for save compatibility.</summary>
     public bool SupplyCrates { get; set; }
     public string WinCondition { get; set; } = nameof(VictoryCondition.Annihilation);
     public int StartingCredits { get; set; } = 10000;

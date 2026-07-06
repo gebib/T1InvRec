@@ -57,7 +57,7 @@
       "hitPoints": 900,
       "powerRequired": 10,
       "prerequisites": ["naaf_hq"],
-      "producesUnitIds": ["naaf_ranger_squad"],
+      "producesUnitIds": ["naaf_ranger_squad", "naaf_combat_engineer"],
       "spriteAtlas": "Factions/NAAF/Sprites/Buildings/atl_building_training_facility_naaf",
       "hudIcon": "UI/Icons/T_Icon_Struct_TrainingFacility_NAAF",
       "portrait": "UI/Portraits/T_Portrait_Struct_TrainingFacility_NAAF"
@@ -73,7 +73,7 @@
       "widthTiles": 2,
       "heightTiles": 2,
       "prerequisites": ["naaf_training_facility"],
-      "producesUnitIds": ["naaf_sentinel_tank", "naaf_railgun_tank"],
+      "producesUnitIds": ["naaf_sentinel_tank", "naaf_railgun_tank", "naaf_container_truck"],
       "spriteAtlas": "Factions/NAAF/Sprites/Buildings/atl_building_armor_forge_naaf",
       "hudIcon": "UI/Icons/T_Icon_Struct_ArmorForge_NAAF",
       "portrait": "UI/Portraits/T_Portrait_Struct_ArmorForge_NAAF"
@@ -251,7 +251,7 @@
       "hitPoints": 950,
       "powerRequired": 10,
       "prerequisites": ["acf_ccc"],
-      "producesUnitIds": ["acf_red_guard"],
+      "producesUnitIds": ["acf_red_guard", "acf_field_engineer"],
       "spriteAtlas": "Factions/ACF/Sprites/Buildings/atl_building_boot_camp_acf",
       "hudIcon": "UI/Icons/T_Icon_Struct_BootCamp_ACF",
       "portrait": "UI/Portraits/T_Portrait_Struct_BootCamp_ACF"
@@ -267,7 +267,7 @@
       "widthTiles": 2,
       "heightTiles": 2,
       "prerequisites": ["acf_boot_camp"],
-      "producesUnitIds": ["acf_iron_tank", "acf_type99_dominator"],
+      "producesUnitIds": ["acf_iron_tank", "acf_type99_dominator", "acf_container_truck"],
       "spriteAtlas": "Factions/ACF/Sprites/Buildings/atl_building_arms_factory_acf",
       "hudIcon": "UI/Icons/T_Icon_Struct_ArmsFactory_ACF",
       "portrait": "UI/Portraits/T_Portrait_Struct_ArmsFactory_ACF"

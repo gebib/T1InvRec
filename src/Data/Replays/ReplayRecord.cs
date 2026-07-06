@@ -33,6 +33,7 @@ public sealed class ReplayRecord {
     public string HostName { get; set; } = "";
     public string HostClan { get; set; } = "";
     public int SuperWeapons { get; set; } = 3;
+    /// <summary>ISO shipping-container option (display). JSON name stays SupplyCrates.</summary>
     public bool SupplyCrates { get; set; }
     public bool CommandCenterRepair { get; set; }
     public string Victory { get; set; } = "Annihilation";

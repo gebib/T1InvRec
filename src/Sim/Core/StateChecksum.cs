@@ -27,7 +27,9 @@ public readonly struct StateChecksum {
         UnitStore units,
         BuildingStore buildings,
         EconomySystem economy,
-        ProductionBook? orders = null) {
+        ProductionBook? orders = null,
+        ContainerStore? containers = null,
+        BridgeStore? bridges = null) {
         unchecked {
             var h = 2166136261u;
             Mix(ref h, (uint)tick);
@@ -42,6 +44,7 @@ public readonly struct StateChecksum {
                 Mix(ref h, (uint)unit.Position.Y);
                 Mix(ref h, (uint)unit.Hp);
                 Mix(ref h, (uint)unit.Cargo);
+                Mix(ref h, (uint)unit.WreckTicks);
             }
 
             foreach (var building in buildings.Alive) {
@@ -51,6 +54,7 @@ public readonly struct StateChecksum {
                 Mix(ref h, (uint)building.TileY);
                 Mix(ref h, (uint)building.Hp);
                 Mix(ref h, (uint)building.BuildRemaining);
+                Mix(ref h, (uint)building.Cooldown);
             }
 
             foreach (var ore in economy.Ore) {
@@ -60,6 +64,23 @@ public readonly struct StateChecksum {
             }
 
             orders?.MixChecksum(ref h);
+
+            if (containers is not null) {
+                foreach (var box in containers.Alive) {
+                    Mix(ref h, (uint)box.Id.Value);
+                    Mix(ref h, (uint)box.TileX);
+                    Mix(ref h, (uint)box.TileY);
+                    Mix(ref h, (uint)(box.OwnerPlayerId + 1));
+                }
+            }
+
+            if (bridges is not null) {
+                foreach (var bridge in bridges.All) {
+                    Mix(ref h, (uint)bridge.TileX);
+                    Mix(ref h, (uint)bridge.TileY);
+                    Mix(ref h, (uint)bridge.Hp);
+                }
+            }
 
             return new StateChecksum(tick, (int)h);
         }

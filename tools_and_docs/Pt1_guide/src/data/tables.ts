@@ -6,7 +6,10 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
   "Decision",
 ], [
   ["Lanes", "Only a1 / a2 / a3. a3_patch_and_feature is daily (newest). a2_minor collects finished features. a1_major is the last big stable. Merge a3 → a2 when a set is ready to collect, then a2 → a1 when it becomes the new stable."],
-  ["Order", "This guide PT-00 → PT-18. Data before menus. Menus still use production technique."],
+  ["Order", "This guide PT-00 → PT-21. Data before menus. PT-19–PT-21 are gameplay-fun / logistics / scale proofs added after the systems slice (do not uncheck PT-00–PT-18)."],
+  ["Logistics fun", "In Prototype 1. Cargo is ISO shipping containers (not crates): truck hook-lift, parachute, or sea. NAAF/ACF: one transported resource + one battlefield effect; map-placed Oil Extraction Facilities (engineer capture → interval credits); depleting ore patches. 50k is a measured stress ladder, not the definition of success."],
+  ["Engineer capture", "NAAF Combat Engineer and ACF Field Engineer capture any enemy-owned building and listed civilian/neutral structures (including Oil Extraction Facility). Houses stay garrison-only. UFO has no engineer in Prototype 1."],
+  ["Ore patches", "Ore is a multi-tile patch. Harvesting depletes tiles and swaps them to a depleted-ground frame (new terrain tiles). Finite in Prototype 1."],
   ["Art", "Blender → isometric on the real pipeline (ugly OK). Missing a system is not OK."],
   ["Facings", "LOD 32 / 16 / 8. Author 32 dirs in Blender; derive 16 and 8."],
   ["NAAF T2", "Railgun Tank"],
@@ -35,7 +38,9 @@ export const TABLE_DONE_VS_LATER: InfoTable = tbl("What “prototype done” mea
   ["Two missions per faction; M2 win = campaign done", "Missions 3+ and Defector campaign maps"],
   ["GDD default bindings; remap-shaped action map", "Remap UI, DualShock, analog"],
   ["IPlatformServices + DevAccount + LAN + T1_Infrastructure", "Real platform SDK SDK"],
-  ["Systems exist; ugly and slow is OK", "Optimizations, 50k cap, CGI"],
+  ["Logistics warfare is fun and legible (PT-19–PT-20): containers, trucks, capture oil, depleting ore", "Every resource type / air+naval fleet / full catalog"],
+  ["Scale ladder + budgets + one late spectator (PT-21)", "60 FPS min-spec 50k, Linux/mac ship QA, CGI"],
+  ["Systems exist; ugly art is OK", "Atlas polish, remaining missions, real platform SDK"],
 ]);
 
 export const TABLE_CAMPAIGN: InfoTable = tbl("Campaign slice (first two missions only)", [
@@ -55,7 +60,7 @@ export const TABLE_OUT: InfoTable = tbl("Explicitly out of Prototype 1", ["Out",
   ["Full catalogs & national specialists", "Spine roster only"],
   ["Key remap UI, DualShock/Xbox, analog", "Architecture now; bindings UI later"],
   ["Survival mode, co-op campaign", "Menu row may exist as locked"],
-  ["50k unit stress, Linux/mac ship QA, CGI", "Polish / production"],
+  ["60 FPS min-spec 50k, Linux/mac ship QA, CGI", "PT-21 measures the curve; ship QA is production"],
   ["Mods", "Out of slice"],
 ]);
 
@@ -139,7 +144,7 @@ export const TABLE_CURSORS: InfoTable = tbl("C. Cursors — content/T1InvRec/UI/
 
 export const TABLE_TERRAIN: InfoTable = tbl("D. Terrain & maps", ["File", "Notes"], [
   ["Environment/Terrain/atl_terrain_prototype.png", "jungle, volcanic, urban, beach, ocean, dock, suburban — passable + blocked"],
-  ["atl_resource_nodes.png", "ore, oil, water, geo"],
+  ["atl_resource_nodes.png", "ore patches (bearing / partial / depleted), oil facility, water, geo"],
   ["atl_props_neutral.png", "comm tower, house, hospital, garrison, dock"],
   ["Maps/Campaign/naaf_m01_first_contact.map", "128² jungle + volcanic"],
   ["Maps/Campaign/naaf_m02_silence_breaks.map", "192² urban Hilo + beach"],
@@ -213,4 +218,85 @@ export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as 
   ["Build / economy", "Q W E R tabs, K repair, L sell"],
   ["Meta", "Tab diplomacy, Enter chat, Backspace team chat, Cheer/C (no-op is OK)"],
   ["Frozen shell", "Esc / mouse back = Back (never quit); mouse forward = history; Enter / middle-click confirm; ` terminal (not Ctrl+Shift+T)"],
+]);
+
+export const TABLE_CONTAINER_ARRIVAL: InfoTable = tbl("How shipping containers arrive (all three in Prototype 1)", [
+  "Mode",
+  "What to implement",
+], [
+  ["Ground — Container Truck", "8×8 hook-lift. Drop/pick one ISO container, no crane. NAAF: olive HEMTT-style + tan box (GDD assets/NAAF_supply_truck.jpg). ACF: industrial equivalent."],
+  ["Air — parachute", "Container entity descends under a chute onto a drop zone or open ground. Vulnerable in air and on the ground. Trucks hook afterward."],
+  ["Sea — ship", "Ugly placeholder ship reaches a dock/beach and unloads containers onto the pier. Trucks haul inland. Dock raid = steal."],
+]);
+
+export const TABLE_LOGISTICS_ROSTER: InfoTable = tbl("PT-19 extras — not a second spine (keep PT-00–PT-18 ticks)", [
+  "Piece",
+  "Prototype need",
+], [
+  ["ISO shipping container", "World cargo object (ground / truck / chute / pier). Replaces crates everywhere."],
+  ["NAAF Combat Engineer", "Training Facility. Repair + capture any enemy building or listed civilian/neutral (oil facility)."],
+  ["ACF Field Engineer", "Boot Camp. Same capture/repair role."],
+  ["NAAF / ACF Container Truck", "Armor Forge / Arms Factory. Hook-lift one container. Pintle MG only."],
+  ["Oil Extraction Facility", "Pre-placed on the test map. Engineer capture → interval credits (~+200/min). Not player-built."],
+  ["Ore patches", "Multi-tile. Harvest depletes the tile and swaps to a depleted-ground tile (new terrain frames)."],
+  ["Drop zone / dock", "Where parachute and sea cargo land so trucks have a job."],
+  ["Ranger / tank / harvester / HQ", "Already in the spine. Reuse. Do not rebuild menus."],
+]);
+
+export const TABLE_ORE_PATCHES: InfoTable = tbl("Ore patches (all factions)", [
+  "Rule",
+  "Detail",
+], [
+  ["Shape", "A cluster of adjacent ore tiles, not one magic node."],
+  ["Harvest", "Extractor / Ore Truck / Pulse Harvester works one tile at a time."],
+  ["Depletion", "When a tile's remaining hits 0, swap the terrain frame (ore → partial → depleted color)."],
+  ["Finite", "Prototype patches do not regen. Public-driller regen is later."],
+  ["Not a convoy", "Harvesters remain gatherers. Interceptable cargo is containers."],
+]);
+
+export const TABLE_ALREADY_PROVED: InfoTable = tbl("Already in PT-00–PT-18 — confirm, do not rebuild", [
+  "Proof",
+  "Where",
+], [
+  ["Headless Sim, fixed tick, command log, state checksum, replay file", "PT-07"],
+  ["LAN 2P lockstep, delay buffer, desync dump", "PT-16"],
+  ["Studio host: queue, custom, ranked, profile, replays", "PT-15–PT-17"],
+  ["Spine roster, 6 missions, speedrun, save/load, HUD, 14 locales", "PT-05–PT-14"],
+  ["Drawn formations, group move, flow fields (CPU), harvesters-to-refinery", "Sim / match — gatherers are not interceptable convoys. PT-19 turns ore nodes into depleting patches."],
+  ["GPU instancing types exist, not wired to the live SpriteBatch path", "Render/Instancing — wire in PT-21 when counts demand it"],
+]);
+
+export const TABLE_SUPPLY_EFFECTS: InfoTable = tbl("First logistics experiment — one resource, one effect", [
+  "Resource state",
+  "Possible consequence (pick one to start)",
+], [
+  ["Fuel shortage", "Units slow, stop, or cannot sprint / long move"],
+  ["Ammunition shortage", "Reduced fire rate or cannot attack"],
+  ["Repair-material shortage", "Damaged units cannot recover"],
+  ["Construction shortage", "Production and building pause"],
+  ["Food/manpower shortage", "Reinforcement or production efficiency falls"],
+]);
+
+export const TABLE_SCALE_LADDER: InfoTable = tbl("Scale ladder (fun first, then measure)", [
+  "Stage",
+  "Count",
+  "Question",
+], [
+  ["Mechanical", "50–200", "Is the logistics loop understandable?"],
+  ["Tactical", "500–2,000", "Do interception and escort decisions work?"],
+  ["Operational", "5,000–10,000", "Can players command and read the battle?"],
+  ["Technical stress", "50,000", "Can the architecture meet its budget? Record the bottleneck, not one lucky FPS."],
+]);
+
+export const TABLE_PERF_BUDGETS: InfoTable = tbl("Measure sim separately from render", [
+  "Subsystem",
+  "What to measure",
+], [
+  ["Unit simulation", "Time per tick and allocations per tick"],
+  ["Pathfinding", "Requests, nodes expanded, queue latency, cache hits"],
+  ["Logistics", "Demand↔supply matching and route-update cost"],
+  ["Combat", "Target searches, projectiles, damage events"],
+  ["Spatial queries", "Query count, candidates, time"],
+  ["Networking", "Command bandwidth, checksum cost, snapshot size"],
+  ["Rendering", "Visible sprites, draw calls, batching, overdraw, animation"],
 ]);

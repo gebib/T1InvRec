@@ -44,7 +44,7 @@ export const PHASE_PT00: Phase = {
           "pt00-c1",
           "This web app is the only prototype roadmap.",
           C,
-          "GDD a5 (P00–P24) is the full production plan to release. Prototype 1 is the slice in this app (PT-00–PT-18). Do not recreate the repo: solution, stub modules, GDD, T1_Infrastructure, and this guide already exist. Production leftover is atlas/audio polish, remaining catalog, remaining missions, remap UI, real platform SDK, optimization — not missing systems.",
+          "GDD a5 (P00–P24) is the full production plan to release. Prototype 1 is the slice in this app (PT-00–PT-21). PT-00–PT-18 is the systems slice (menus, HUD, spine, 6 missions, speedrun, LAN/studio). PT-19–PT-21 prove logistics warfare is fun, readable, and measurable at scale — added after the systems slice so finished gates stay ticked. Do not recreate the repo: solution, stub modules, GDD, T1_Infrastructure, and this guide already exist. After PT-21, production leftover is atlas/audio polish, remaining catalog, remaining missions, remap UI, real platform SDK, 60fps min-spec 50k, CGI — not missing systems.",
         ),
         read(
           "pt00-c2",
@@ -85,7 +85,7 @@ export const PHASE_PT00: Phase = {
           "    Pt1_guide/            THIS web app — the prototype contract",
           "    Pipeline/             asset import (not runtime)",
           "",
-          "  production later ──► swap Ui_atlas + remaining units/missions + polish audio",
+          "  production later ──► swap Ui_atlas + remaining units/missions + polish audio + 60fps 50k ship QA",
         ].join("\n"),
         tables: [TABLE_DONE_VS_LATER, TABLE_DECISIONS],
       },
@@ -140,7 +140,7 @@ export const PHASE_PT00: Phase = {
           "pt00-r1",
           "Spine = one of each gate + both superweapons per faction.",
           C,
-          "Gates: HQ/MCV, power, economy, barracks, factory, radar, air, naval, repair, tech (T2), plus both superweapons. One trainable unit per production building plus harvester/MCV.",
+          "Gates: HQ/MCV, power, economy, barracks, factory, radar, air, naval, repair, tech (T2), plus both superweapons. One trainable unit per production building plus harvester/MCV. PT-19 adds Combat Engineer / Field Engineer, Container Truck, capturable oil, and depleting ore patches — those are logistics-slice extras, not a reason to uncheck this gate.",
         ),
         confirm(
           "pt00-r2",

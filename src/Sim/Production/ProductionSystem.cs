@@ -57,18 +57,18 @@ public sealed class ProductionSystem {
             return false;
         }
 
-        spawn = FindSpawn(grid, units, producer.TileX, producer.TileY, producer.FootprintW, producer.FootprintH);
+        spawn = FindSpawn(grid, units, producer.TileX, producer.TileY, producer.FootprintW, producer.FootprintH, data.Unit(unitId).IsNaval);
         return true;
     }
 
-    private static FixedVector2 FindSpawn(Pathfinding.PathGrid grid, UnitStore units, int bx, int by, int width, int height) {
+    private static FixedVector2 FindSpawn(Pathfinding.PathGrid grid, UnitStore units, int bx, int by, int width, int height, bool naval) {
         var start = Math.Max(1, Math.Max(width, height));
         for (var r = start; r < start + 8; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
                     var x = bx + dx;
                     var y = by + dy;
-                    if (grid.IsWalkable(x, y) && !UnitOn(units, x, y)) {
+                    if ((naval ? grid.IsNavalWalkable(x, y) : grid.IsWalkable(x, y)) && !UnitOn(units, x, y)) {
                         return FixedVector2.FromTile(x, y);
                     }
                 }

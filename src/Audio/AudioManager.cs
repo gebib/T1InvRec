@@ -254,6 +254,11 @@ public sealed class AudioManager {
     private string ResolveWorldId(string kind) {
         var mapped = kind switch {
             "explode" => "explode",
+            "sw_fire" => "explode",
+            "sw_explode" => "explode",
+            "burn" => "explode",
+            "claim" => "pickup",
+            "container_drop" => "explode",
             "harvest" => "harvest",
             "deposit" => "deposit",
             "place" => "confirm",

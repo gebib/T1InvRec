@@ -58,12 +58,21 @@ public sealed class SpriteBatchRenderer {
                 BuildingFootprint.WorldY(building.TileY, building.FootprintH), vw, vh);
             var team = playerColors.GetValueOrDefault(building.PlayerId, Color.White);
             var constructing = building.BuildRemaining > 0;
+            var hpPct = building.Hp / (float)Math.Max(1, building.MaxHp);
             var body = teamColor.Paint(team, constructing ? (byte)168 : (byte)255);
+            if (hpPct < 1f) {
+                var wound = Color.Lerp(new Color(200, 36, 20), Color.White, hpPct);
+                body = new Color(
+                    (byte)(body.R * wound.R / 255),
+                    (byte)(body.G * wound.G / 255),
+                    (byte)(body.B * wound.B / 255),
+                    body.A);
+            }
             entities.Add((pos.Y, () => {
                 DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow());
                 DrawSprite(spriteBatch, tex, pos, camera.ViewScale, body);
             }));
-            var showBar = ShowHealthBar(building.PlayerId, building.Id.Value, friendlyPlayers, selected, hoveredId);
+            var showBar = hpPct < 0.999f || ShowHealthBar(building.PlayerId, building.Id.Value, friendlyPlayers, selected, hoveredId);
             overlays.Add((pos.Y, () => {
                 if (showBar) {
                     DrawBar(spriteBatch, pixel, pos, camera.ViewScale, building.Hp / (float)Math.Max(1, building.MaxHp), tex.Width);
@@ -84,10 +93,10 @@ public sealed class SpriteBatchRenderer {
             }
             var def = data.Unit(unit.DefId);
             var stem = SpriteStem(def.Sprite);
-            var anim = unit.Firing ? "attack" : unit.Moving ? "walk" : "idle";
-            var frameCount = unit.Firing ? UnitSpriteSheets.AttackFrames
-                : unit.Moving ? UnitSpriteSheets.WalkFrames
-                : UnitSpriteSheets.IdleFrames;
+            var anim = unit.Wrecking ? "idle" : unit.Firing ? "attack" : unit.Moving ? "walk" : "idle";
+            var frameCount = unit.Wrecking || (!unit.Firing && !unit.Moving) ? UnitSpriteSheets.IdleFrames
+                : unit.Firing ? UnitSpriteSheets.AttackFrames
+                : UnitSpriteSheets.WalkFrames;
             var frame = unit.Firing
                 ? snapshot.Tick % UnitSpriteSheets.AttackFrames
                 : unit.Moving
@@ -97,8 +106,11 @@ public sealed class SpriteBatchRenderer {
             var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
             var team = playerColors.GetValueOrDefault(unit.PlayerId, Color.White);
             var color = teamColor.Paint(team);
-            var showBar = ShowHealthBar(unit.PlayerId, unit.Id.Value, friendlyPlayers, selected, hoveredId);
+            if (unit.Wrecking) {
+                color = Color.Lerp(color, new Color(255, 80, 16), 0.65f);
+            }
             var hp = unit.Hp / (float)Math.Max(1, unit.MaxHp);
+            var showBar = hp < 0.999f || ShowHealthBar(unit.PlayerId, unit.Id.Value, friendlyPlayers, selected, hoveredId);
 
             if (textures.TryGetValue(sheetKey, out var sheet)) {
                 var cell = UnitSpriteSheets.Cell(unit.Facing, frame, lod, frameCount);

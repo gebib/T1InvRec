@@ -209,9 +209,13 @@ public sealed class RtsInputController {
 
         if (PlaceDefId is not null) {
             var place = data.Building(PlaceDefId);
-            Cursor = sim.CanPlaceBuilding(localPlayer, tx, ty, place.WidthTiles, place.HeightTiles) ? RtsCursorKind.Place : RtsCursorKind.No;
+            Cursor = sim.CanPlaceBuilding(localPlayer, tx, ty, place.WidthTiles, place.HeightTiles, place.RequiresShore) ? RtsCursorKind.Place : RtsCursorKind.No;
         } else if (RepairMode) {
-            Cursor = overHud || ownBuilding ? RtsCursorKind.Repair : RtsCursorKind.No;
+            Cursor = overHud || ownBuilding || HoverDamagedBridge(sim, dest) ? RtsCursorKind.Repair : RtsCursorKind.No;
+        } else if (SelectedSuperweaponReady(data, snapshot, localPlayer) && overWorld && hoverOwn < 0) {
+            Cursor = RtsCursorKind.Attack;
+        } else if (SelectedEngineer(data, snapshot) && overWorld && (ownBuilding || HoverDamagedBridge(sim, dest))) {
+            Cursor = RtsCursorKind.Repair;
         } else if (SellMode) {
             Cursor = overHud || ownBuilding ? RtsCursorKind.Sell : RtsCursorKind.No;
         } else if (overWorld && hoverEnemy >= 0 && selectedCombat) {
@@ -283,7 +287,7 @@ public sealed class RtsInputController {
 
             if (evt.Kind == InputEventKind.Released && evt.Action is InputAction.Select or InputAction.Command or InputAction.DeployConfirm) {
                 if (!_clickClosed) {
-                    FinishLeftClick(data, snapshot, camera, bus, localPlayer, dest, hoverEnemy, hoverOwn, overHud, overMinimap, mouse, worldVw, viewportHeight, Friendly);
+                    FinishLeftClick(sim, data, snapshot, camera, bus, localPlayer, dest, hoverEnemy, hoverOwn, overHud, overMinimap, mouse, worldVw, viewportHeight, Friendly);
                     _clickClosed = true;
                 }
             }
@@ -1001,7 +1005,7 @@ public sealed class RtsInputController {
 
         if (PlaceDefId is not null) {
             var place = data.Building(PlaceDefId);
-            if (sim.CanPlaceBuilding(localPlayer, dest.TileX, dest.TileY, place.WidthTiles, place.HeightTiles)) {
+            if (sim.CanPlaceBuilding(localPlayer, dest.TileX, dest.TileY, place.WidthTiles, place.HeightTiles, place.RequiresShore)) {
                 var hq = snapshot.Buildings.FirstOrDefault(b => b.PlayerId == localPlayer && T1InvRec.Data.Gameplay.SkirmishKit.IsHq(b.DefId));
                 bus.Submit(new GameCommand {
                     Type = CommandType.PlaceBuilding,
@@ -1018,9 +1022,11 @@ public sealed class RtsInputController {
         }
 
         if (RepairMode) {
-            var b = NearestOwnBuilding(snapshot, dest, localPlayer);
-            if (b >= 0) {
-                bus.Submit(new GameCommand { Type = CommandType.Repair, PlayerId = localPlayer, Source = new EntityId(b) });
+            if (!TryIssueEngineerRepair(sim, data, snapshot, bus, localPlayer, dest) ) {
+                var b = NearestOwnBuilding(snapshot, dest, localPlayer);
+                if (b >= 0) {
+                    bus.Submit(new GameCommand { Type = CommandType.Repair, PlayerId = localPlayer, Source = new EntityId(b) });
+                }
             }
 
             RepairMode = false;
@@ -1068,6 +1074,7 @@ public sealed class RtsInputController {
     }
 
     private void FinishLeftClick(
+        Simulation sim,
         DefinitionRegistry data,
         SimSnapshot snapshot,
         IsometricCamera camera,
@@ -1125,6 +1132,14 @@ public sealed class RtsInputController {
             Selected.Clear();
             Selected.Add(hoverOwn);
             BarkSelection(snapshot, UnitSelectedBark);
+            return;
+        }
+
+        if (TryIssueSuperweapon(data, snapshot, bus, localPlayer, dest)) {
+            return;
+        }
+
+        if (TryIssueEngineerRepair(sim, data, snapshot, bus, localPlayer, dest)) {
             return;
         }
 
@@ -1492,6 +1507,104 @@ public sealed class RtsInputController {
         }
 
         return attacked;
+    }
+
+    private bool SelectedSuperweaponReady(DefinitionRegistry data, SimSnapshot snapshot, int localPlayer) {
+        foreach (var building in snapshot.Buildings) {
+            if (!Selected.Contains(building.Id.Value) || building.PlayerId != localPlayer || building.BuildRemaining > 0 || building.Cooldown > 0) {
+                continue;
+            }
+
+            if (data.Building(building.DefId).IsSuperweapon) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool SelectedEngineer(DefinitionRegistry data, SimSnapshot snapshot) {
+        foreach (var unit in snapshot.Units) {
+            if (Selected.Contains(unit.Id.Value) && data.Unit(unit.DefId).IsEngineer) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HoverDamagedBridge(Simulation sim, FixedVector2 dest) {
+        var bridge = sim.Bridges.At(dest.TileX, dest.TileY);
+        return bridge is not null && bridge.Hp < bridge.MaxHp;
+    }
+
+    private bool TryIssueSuperweapon(DefinitionRegistry data, SimSnapshot snapshot, CommandBus bus, int localPlayer, FixedVector2 dest) {
+        foreach (var building in snapshot.Buildings) {
+            if (!Selected.Contains(building.Id.Value) || building.PlayerId != localPlayer || building.BuildRemaining > 0 || building.Cooldown > 0) {
+                continue;
+            }
+
+            if (!data.Building(building.DefId).IsSuperweapon) {
+                continue;
+            }
+
+            bus.Submit(new GameCommand {
+                Type = CommandType.FireSuperweapon,
+                PlayerId = localPlayer,
+                Source = building.Id,
+                Destination = dest
+            });
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool TryIssueEngineerRepair(
+        Simulation sim,
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        CommandBus bus,
+        int localPlayer,
+        FixedVector2 dest) {
+        var engineerId = -1;
+        foreach (var unit in snapshot.Units) {
+            if (Selected.Contains(unit.Id.Value) && data.Unit(unit.DefId).IsEngineer) {
+                engineerId = unit.Id.Value;
+                break;
+            }
+        }
+
+        if (engineerId < 0) {
+            return false;
+        }
+
+        var buildingId = NearestOwnBuilding(snapshot, dest, localPlayer);
+        if (buildingId >= 0) {
+            var building = snapshot.Buildings.First(b => b.Id.Value == buildingId);
+            if (building.Hp < building.MaxHp) {
+                bus.Submit(new GameCommand {
+                    Type = CommandType.Repair,
+                    PlayerId = localPlayer,
+                    Source = new EntityId(engineerId),
+                    Target = new EntityId(buildingId)
+                });
+                return true;
+            }
+        }
+
+        var bridge = sim.Bridges.At(dest.TileX, dest.TileY);
+        if (bridge is null || bridge.Hp >= bridge.MaxHp) {
+            return false;
+        }
+
+        bus.Submit(new GameCommand {
+            Type = CommandType.Repair,
+            PlayerId = localPlayer,
+            Source = new EntityId(engineerId),
+            Destination = dest
+        });
+        return true;
     }
 
     private static Rectangle Normalize(Point a, Point b) {

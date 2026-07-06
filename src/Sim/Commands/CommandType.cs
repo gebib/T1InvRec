@@ -20,5 +20,6 @@ public enum CommandType {
     Deploy = 9,
     HoldCancel = 10,
     PlaceCursor = 11,
-    FormUp = 12
+    FormUp = 12,
+    FireSuperweapon = 13
 }

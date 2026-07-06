@@ -20,13 +20,23 @@ public sealed class CommandValidator {
             return true;
         }
 
-        if (command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.Repair or CommandType.Sell or CommandType.HoldCancel) {
+        if (command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.Sell or CommandType.HoldCancel or CommandType.FireSuperweapon) {
             if ((command.Type is CommandType.Produce or CommandType.PlaceBuilding or CommandType.HoldCancel) && command.Source.IsNone) {
                 return true;
             }
 
-            var building = buildings.Get(command.Source);
-            return building is { Alive: true } && building.PlayerId == command.PlayerId;
+            var swBuilding = buildings.Get(command.Source);
+            return swBuilding is { Alive: true } && swBuilding.PlayerId == command.PlayerId;
+        }
+
+        if (command.Type == CommandType.Repair) {
+            var engineer = units.Get(command.Source);
+            if (engineer is { Alive: true } && engineer.PlayerId == command.PlayerId) {
+                return true;
+            }
+
+            var repairBuilding = buildings.Get(command.Source);
+            return repairBuilding is { Alive: true } && repairBuilding.PlayerId == command.PlayerId;
         }
 
         var unit = units.Get(command.Source);

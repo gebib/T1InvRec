@@ -138,10 +138,10 @@ export const PHASE_PT18: Phase = {
   emoji: "✅",
   accent: "#c0caf5",
   summary:
-    "If this phase is honest, production is art, remaining catalog, remaining missions, remap/gamepad, and optimization — not missing systems.",
+    "Systems-slice acceptance (menus, HUD, spine, 6 missions, speedrun, LAN/studio). Gameplay-fun / logistics / scale proofs continue in PT-19–PT-21 — do not uncheck this gate for those. After PT-21, production leftover is atlas, remaining catalog/missions, remap, real platform SDK, 60fps min-spec 50k, CGI.",
   exitCriteria: [
     "Walk the acceptance table without a 'we'll add that system later'.",
-    "Known issues list is optimization/art only.",
+    "Known issues for this slice are optimization/art only. Logistics fun and the 50k ladder are PT-19–PT-21, not a hole here.",
   ],
   subphases: [
     sub(
@@ -179,7 +179,9 @@ export const PHASE_PT18: Phase = {
               ["Missions 3+ and Defector campaign maps", "Add MissionDef + maps"],
               ["Key remap + DualShock/analog", "Fill InputAction bindings UI"],
               ["Real platform SDK instead of DevAccount", "Swap Platform adapter"],
-              ["Optimizations, 50k cap, CGI", "Perf / cinematics pass"],
+              ["Logistics fun, overlays, playtests A/B/F, combat×supply", "PT-19–PT-20 (new; do not uncheck this gate)"],
+              ["Lockstep replay/impairment proofs, 1 spectator, scale ladder, decision report", "PT-21 (new; 50k is a measured curve, not 60fps ship QA)"],
+              ["60fps min-spec 50k, Linux/mac ship QA, CGI", "Production after PT-21"],
             ],
           },
         ],

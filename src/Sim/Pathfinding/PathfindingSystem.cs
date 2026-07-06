@@ -15,17 +15,17 @@ public sealed class PathfindingSystem {
         (1, 1), (1, -1), (-1, 1), (-1, -1)
     ];
 
-    public List<FixedVector2> FindPath(PathGrid grid, int sx, int sy, int gx, int gy, Func<int, int, bool>? blocked = null) {
-        if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true)) {
-            (sx, sy) = NearestWalkable(grid, sx, sy, blocked);
+    public List<FixedVector2> FindPath(PathGrid grid, int sx, int sy, int gx, int gy, Func<int, int, bool>? blocked = null, bool naval = false) {
+        if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true, naval)) {
+            (sx, sy) = NearestWalkable(grid, sx, sy, blocked, naval);
         }
 
-        if (!Passable(grid, gx, gy, gx, gy, blocked, startOrGoal: true)) {
-            (gx, gy) = NearestWalkable(grid, gx, gy, blocked);
+        if (!Passable(grid, gx, gy, gx, gy, blocked, startOrGoal: true, naval)) {
+            (gx, gy) = NearestWalkable(grid, gx, gy, blocked, naval);
         }
 
-        if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true)
-            || !Passable(grid, gx, gy, gx, gy, blocked, startOrGoal: true)) {
+        if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true, naval)
+            || !Passable(grid, gx, gy, gx, gy, blocked, startOrGoal: true, naval)) {
             return [];
         }
 
@@ -55,13 +55,13 @@ public sealed class PathfindingSystem {
             foreach (var (dx, dy) in Dirs) {
                 var nx = cx + dx;
                 var ny = cy + dy;
-                if (!Passable(grid, nx, ny, gx, gy, blocked, startOrGoal: false)) {
+                if (!Passable(grid, nx, ny, gx, gy, blocked, startOrGoal: false, naval)) {
                     continue;
                 }
 
                 if (dx != 0 && dy != 0
-                    && (!Passable(grid, cx + dx, cy, gx, gy, blocked, startOrGoal: false)
-                        || !Passable(grid, cx, cy + dy, gx, gy, blocked, startOrGoal: false))) {
+                    && (!Passable(grid, cx + dx, cy, gx, gy, blocked, startOrGoal: false, naval)
+                        || !Passable(grid, cx, cy + dy, gx, gy, blocked, startOrGoal: false, naval))) {
                     continue;
                 }
 
@@ -104,8 +104,8 @@ public sealed class PathfindingSystem {
         return path;
     }
 
-    private static bool Passable(PathGrid grid, int x, int y, int gx, int gy, Func<int, int, bool>? blocked, bool startOrGoal) {
-        if (!grid.IsWalkable(x, y)) {
+    private static bool Passable(PathGrid grid, int x, int y, int gx, int gy, Func<int, int, bool>? blocked, bool startOrGoal, bool naval) {
+        if (!grid.Passable(x, y, naval)) {
             return false;
         }
 
@@ -116,11 +116,11 @@ public sealed class PathfindingSystem {
         return !blocked(x, y);
     }
 
-    private static (int x, int y) NearestWalkable(PathGrid grid, int x, int y, Func<int, int, bool>? blocked = null) {
+    private static (int x, int y) NearestWalkable(PathGrid grid, int x, int y, Func<int, int, bool>? blocked = null, bool naval = false) {
         for (var r = 0; r < 8; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
-                    if (Passable(grid, x + dx, y + dy, x + dx, y + dy, blocked, startOrGoal: true)) {
+                    if (Passable(grid, x + dx, y + dy, x + dx, y + dy, blocked, startOrGoal: true, naval)) {
                         return (x + dx, y + dy);
                     }
                 }

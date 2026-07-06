@@ -66,8 +66,10 @@ public static class SkirmishKit {
 
     public static string Sprite(string defId) {
         var file = defId switch {
-            "naaf_ranger_squad" or "acf_red_guard" or "ufo_warrior" => "infantry_disposable.png",
-            "naaf_extractor" or "acf_ore_truck" or "ufo_pulse_harvester" or "ufo_hydro_hauler" => "harvester_disposable.png",
+            "naaf_ranger_squad" or "acf_red_guard" or "ufo_warrior"
+                or "naaf_combat_engineer" or "acf_field_engineer" => "infantry_disposable.png",
+            "naaf_extractor" or "acf_ore_truck" or "ufo_pulse_harvester" or "ufo_hydro_hauler"
+                or "naaf_container_truck" or "acf_container_truck" => "harvester_disposable.png",
             "naaf_sentinel_tank" or "acf_iron_tank" or "ufo_hunter_killer" => "tank_disposable.png",
             "naaf_railgun_tank" or "acf_type99_dominator" or "ufo_acquisition_skimmer" => "heavytank_disposable.png",
             "naaf_strike_viper" or "acf_swift_interceptor" or "ufo_recon_saucer" => "aircraft_disposable.png",

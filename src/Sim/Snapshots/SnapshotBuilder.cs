@@ -20,13 +20,15 @@ public sealed class SnapshotBuilder {
         PowerSystem power,
         IReadOnlyList<string?> readyToPlace,
         FogGrid fog,
-        ProductionBook orders) {
+        ProductionBook orders,
+        ContainerStore? containers = null,
+        BridgeStore? bridges = null) {
         var unitSnaps = new List<SnapshotUnit>(units.Alive.Count);
         foreach (var unit in units.Alive) {
             var def = data.Unit(unit.DefId);
             unitSnaps.Add(new SnapshotUnit(
                 unit.Id, unit.PlayerId, unit.DefId, unit.Position.X, unit.Position.Y, unit.Hp, def.MaxHp,
-                unit.Cargo, unit.Facing, unit.Moving, VeterancySystem.Rank(unit.Xp), unit.FireFlash > 0));
+                unit.Cargo, unit.Facing, unit.Moving, VeterancySystem.Rank(unit.Xp), unit.FireFlash > 0, unit.WreckTicks > 0));
         }
 
         var buildingSnaps = new List<SnapshotBuilding>(buildings.Alive.Count);
@@ -35,7 +37,7 @@ public sealed class SnapshotBuilder {
             buildingSnaps.Add(new SnapshotBuilding(
                 building.Id, building.PlayerId, building.DefId, building.TileX, building.TileY,
                 building.Hp, def.MaxHp, building.BuildRemaining, building.ProductionDefId, building.ProductionRemaining,
-                building.FootprintW, building.FootprintH));
+                building.FootprintW, building.FootprintH, building.Cooldown));
         }
 
         var ore = economy.Ore.Where(o => o.Remaining > 0)
@@ -68,7 +70,13 @@ public sealed class SnapshotBuilder {
             ReadyToPlace = readyToPlace,
             Production = queue,
             FogPlayer0 = fog.Copy(0),
-            FogPlayer1 = fog.Copy(1)
+            FogPlayer1 = fog.Copy(1),
+            Containers = containers is null
+                ? []
+                : containers.Alive.Select(c => new SnapshotContainer(c.TileX, c.TileY, c.OwnerPlayerId)).ToList(),
+            Bridges = bridges is null
+                ? []
+                : bridges.All.Select(b => new SnapshotBridge(b.TileX, b.TileY, b.Hp, b.MaxHp)).ToList()
         };
     }
 }

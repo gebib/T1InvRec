@@ -47,6 +47,7 @@ public sealed class TerrainRenderer {
         var minY = Math.Clamp(Math.Min(Math.Min(y0, y1), Math.Min(y2, y3)) - 1, 0, map.Height);
         var maxY = Math.Clamp(Math.Max(Math.Max(y0, y1), Math.Max(y2, y3)) + 2, 0, map.Height);
         var step = camera.ViewScale < 0.35f ? 2 : 1;
+        var downed = DownedBridges(snapshot);
 
         for (var y = minY; y < maxY; y += step) {
             for (var x = minX; x < maxX; x += step) {
@@ -54,9 +55,13 @@ public sealed class TerrainRenderer {
                 var tile = map.TileAt(x, y);
                 var pos = camera.WorldToView(WorldCoords.TileCenterFixed(x), WorldCoords.TileCenterFixed(y), vw, vh);
                 var tint = visible ? DayNightCycle.Albedo(ambient) : Color.Black;
+                if (tile == 'B' && downed.Contains(Pack(x, y))) {
+                    tile = 'W';
+                }
+
                 var tex = tile switch {
                     'W' => water,
-                    'D' => dirt ?? grass,
+                    'D' or 'B' => dirt ?? grass,
                     _ => grass
                 };
                 DrawTile(spriteBatch, tex, pos, camera.ViewScale * step, tint);
@@ -228,4 +233,17 @@ public sealed class TerrainRenderer {
         var origin = new Vector2(tex.Width * 0.5f, tex.Height - 16f);
         spriteBatch.Draw(tex, pos, null, color, 0f, origin, zoom, SpriteEffects.None, 0f);
     }
+
+    private static HashSet<long> DownedBridges(SimSnapshot snapshot) {
+        var set = new HashSet<long>();
+        foreach (var bridge in snapshot.Bridges) {
+            if (!bridge.Intact) {
+                set.Add(Pack(bridge.TileX, bridge.TileY));
+            }
+        }
+
+        return set;
+    }
+
+    private static long Pack(int x, int y) => ((long)y << 32) | (uint)x;
 }

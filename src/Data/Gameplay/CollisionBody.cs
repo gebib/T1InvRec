@@ -35,9 +35,9 @@ public static class CollisionBody {
 
     public static int UnitRadius(string? category) {
         return category?.Trim().ToLowerInvariant() switch {
-            "infantry" or "hero" => InfantryRadius,
+            "infantry" or "hero" or "engineer" => InfantryRadius,
             "vehicle" => VehicleRadius,
-            "harvester" => HarvesterRadius,
+            "harvester" or "logistics" => HarvesterRadius,
             "mcv" => McvRadius,
             "naval" => NavalRadius,
             "aircraft" => AircraftRadius,

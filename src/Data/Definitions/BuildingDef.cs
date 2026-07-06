@@ -37,6 +37,7 @@ public sealed class BuildingDef {
     public string[] ProducedUnitIds => ProducesUnitIds;
     public string[] PlaceableBuildingIds { get; } = [];
     public bool CanPlaceBuildings => Role == "hq";
+    public bool RequiresShore => Role is "naval";
     public string SidebarTab => Role is "radar" || IsSuperweapon ? "defense" : "buildings";
     public string Sprite => SkirmishKit.Sprite(Id);
 }
