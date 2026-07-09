@@ -23,7 +23,7 @@ public static class DebugArgCompleter {
         DebugRuntimeState runtime,
         string commandToken,
         string argQuery) {
-        var items = Candidates(registry, runtime, commandToken);
+        var items = Candidates(registry, runtime, commandToken, argQuery);
         var hits = Rank(argQuery, items);
         if (hits.Count == 0 && LooksLikeAssetQuery(argQuery)) {
             hits = Rank(argQuery, AllAssets(runtime));
@@ -48,7 +48,8 @@ public static class DebugArgCompleter {
     private static List<CompleteItem> Candidates(
         DebugCommandRegistry registry,
         DebugRuntimeState runtime,
-        string commandToken) {
+        string commandToken,
+        string argQuery) {
         var name = commandToken;
         if (registry.TryGet(commandToken, out var def)) {
             name = def.Name;
@@ -74,7 +75,7 @@ public static class DebugArgCompleter {
             or "mp_intro" or "hide_status" or "show_keys"
             or "tile_grid" or "collision_box" or "debug_hud"
             or "pan_unbound" or "hear_enemy"
-            or "god" or "ai"
+            or "god" or "ai" or "give_fund"
             or "freeze_the_game";
     }
 

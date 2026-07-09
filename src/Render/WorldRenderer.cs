@@ -28,6 +28,7 @@ public sealed class WorldRenderer {
     private readonly SpriteBatchRenderer _sprites = new();
     private readonly FogOfWarRenderer _fog = new();
     public VfxRenderer Vfx { get; } = new();
+    public SuperweaponFxRenderer Superweapons { get; } = new();
     public MinimapRenderer Minimap { get; } = new();
     public DayNightCycle DayNight { get; } = new();
     public TeamColorPass TeamColor { get; } = new();
@@ -63,6 +64,7 @@ public sealed class WorldRenderer {
         _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId, TeamColor);
         DrawBatch.Begin(spriteBatch);
         Vfx.Draw(spriteBatch, pixel, camera, worldVw, worldVh);
+        Superweapons.Draw(spriteBatch, pixel, data, snapshot, camera, playerColors, worldVw, worldVh, snapshot.Tick * 0.1f);
         DrawContainers(spriteBatch, pixel, snapshot, camera, worldVw, worldVh, fogEnabled, localPlayer);
         if (showMapBounds) {
             DrawMapRectBounds(spriteBatch, pixel, map, camera, worldVw, worldVh);

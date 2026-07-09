@@ -16,11 +16,19 @@ public sealed class HudOverlayTests {
     public void Tabs_AreSquareEnoughForEmblems() {
         var hud = new HudOverlay { Slots = Slots(4) };
         hud.Layout(1920, 1080, 1f);
-        Assert.Equal(4, hud.TabRects.Count);
-        foreach (var tab in hud.TabRects) {
+        var tabs = hud.TabRects.Where(t => t.Width > 0).ToList();
+        Assert.Equal(5, tabs.Count);
+        foreach (var tab in tabs) {
             Assert.True(tab.Height >= 52);
-            Assert.True(tab.Width >= 70);
+            Assert.True(tab.Width >= 48);
         }
+    }
+
+    [Fact]
+    public void SuperweaponTab_StaysVisibleWhenLocked() {
+        var hud = new HudOverlay { Slots = Slots(2), SuperweaponsUnlocked = false };
+        hud.Layout(1920, 1080, 1f);
+        Assert.True(hud.TabRects[4].Width > 0);
     }
 
     [Fact]
@@ -100,7 +108,7 @@ public sealed class HudOverlayTests {
         var previous = InputListen.WindowActive;
         try {
             InputListen.WindowActive = true;
-            var hud = new HudOverlay { Slots = Slots(2) };
+            var hud = new HudOverlay { Slots = Slots(2), HasRadar = true };
             hud.Layout(1920, 1080, 1f);
             var clicked = 0;
             hud.MinimapClicked += (_, _) => clicked++;

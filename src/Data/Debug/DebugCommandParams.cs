@@ -215,6 +215,10 @@ public static class DebugCommandParams {
             return "0";
         }
 
+        if (name is "toAi") {
+            return "false";
+        }
+
         return null;
     }
 

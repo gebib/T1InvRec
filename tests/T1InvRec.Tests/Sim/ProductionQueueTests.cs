@@ -3,6 +3,8 @@ using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
+using T1InvRec.Sim.Production;
+using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Tests.Sim;
 
@@ -116,6 +118,73 @@ public sealed class ProductionQueueTests {
         Assert.Contains(sim.LastWorldEvents, e => e.Kind == "unit_ready");
         WaitUntil(sim, () => sim.Units.Alive.Count(u => u.PlayerId == 0 && u.DefId == "naaf_ranger_squad") >= beforeUnits + 2);
         Assert.Equal(0, sim.Production.CountOf(0, "naaf_ranger_squad"));
+    }
+
+    [Fact]
+    public void LowPower_PowerPlantStillBuysAndBuildsSlowly() {
+        var sim = Fresh();
+        DrainPower(sim);
+        Assert.True(sim.Power.LowPower(0));
+        var credits = sim.Economy.Credits(0);
+        Produce(sim, "naaf_power_plant");
+        Assert.True(sim.Economy.Credits(0) < credits);
+        var job = sim.Production.Front(0);
+        Assert.NotNull(job);
+        Assert.Equal("naaf_power_plant", job!.DefId);
+        var start = job.Remaining;
+        for (var i = 0; i < 8; i++) {
+            sim.Step();
+        }
+
+        Assert.True(job.Remaining < start);
+        Assert.True(job.Remaining >= start - 5);
+    }
+
+    [Fact]
+    public void Advance_LowPower_HoldsUnitsUntilPowerReturns() {
+        var book = new ProductionBook();
+        book.Enqueue(0, "naaf_ranger_squad", false, 20);
+        static bool Power(string id) => id == "naaf_power_plant";
+        book.Advance(0, stall: true, Power);
+        Assert.Equal(20, book.Front(0)!.Remaining);
+        book.Advance(0, stall: false, Power);
+        Assert.Equal(19, book.Front(0)!.Remaining);
+    }
+
+    [Fact]
+    public void Advance_LowPower_PowerPlantCutsAheadAndKeepsMoving() {
+        var book = new ProductionBook();
+        book.Enqueue(0, "naaf_ranger_squad", false, 20);
+        book.Enqueue(0, "naaf_power_plant", true, 20);
+        static bool Power(string id) => id == "naaf_power_plant";
+        book.Advance(0, stall: true, Power);
+        Assert.Equal("naaf_power_plant", book.Front(0)!.DefId);
+        Assert.Equal(19, book.Front(0)!.Remaining);
+        Assert.Equal("naaf_ranger_squad", book.Jobs(0)[1].DefId);
+        Assert.Equal(20, book.Jobs(0)[1].Remaining);
+    }
+
+    [Fact]
+    public void ConstructionTick_LowPower_PowerBuildingKeepsGoingOthersHold() {
+        var sys = new ProductionSystem();
+        var buildings = new BuildingStore();
+        var plant = buildings.Create(0, "naaf_power_plant", 0, 0, 800, 10, 2, 2);
+        var barracks = buildings.Create(0, "naaf_training_facility", 4, 0, 900, 10, 2, 2);
+        static bool Power(string id) => id == "naaf_power_plant";
+        sys.Tick(buildings, _ => true, Power, tick: 0);
+        Assert.Equal(9, plant.BuildRemaining);
+        Assert.Equal(10, barracks.BuildRemaining);
+        sys.Tick(buildings, _ => true, Power, tick: 1);
+        Assert.Equal(9, plant.BuildRemaining);
+        Assert.Equal(10, barracks.BuildRemaining);
+        sys.Tick(buildings, _ => false, Power, tick: 2);
+        Assert.Equal(8, plant.BuildRemaining);
+        Assert.Equal(9, barracks.BuildRemaining);
+    }
+
+    private static void DrainPower(Simulation sim) {
+        sim.Buildings.Create(0, "naaf_antimatter", 28, 28, 2500, 0, 2, 2);
+        sim.Step();
     }
 
     private static void Produce(Simulation sim, string defId) {

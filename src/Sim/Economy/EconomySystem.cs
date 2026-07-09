@@ -23,13 +23,26 @@ public sealed class EconomySystem {
 
     public void SetCredits(int playerId, int amount) => _credits[playerId] = amount;
     public void SetOre(int playerId, int amount) => _ore[playerId] = amount;
+    public void SetOil(int playerId, int amount) => _oil[playerId] = amount;
     public void SetWater(int playerId, int amount) => _water[playerId] = amount;
+    public void SetSpecimens(int playerId, int amount) => _specimens[playerId] = amount;
+    public void SetGeo(int playerId, int amount) => _geo[playerId] = amount;
     public int Credits(int playerId) => _credits[playerId];
     public int OreStock(int playerId) => _ore[playerId];
     public int Oil(int playerId) => _oil[playerId];
     public int Water(int playerId) => _water[playerId];
     public int Specimens(int playerId) => _specimens[playerId];
     public int Geo(int playerId) => _geo[playerId];
+
+    /// <summary>Set every player stock (credits, ore, oil, water, specimens, geo).</summary>
+    public void FillAll(int playerId, int amount) {
+        _credits[playerId] = amount;
+        _ore[playerId] = amount;
+        _oil[playerId] = amount;
+        _water[playerId] = amount;
+        _specimens[playerId] = amount;
+        _geo[playerId] = amount;
+    }
 
     public bool TrySpend(int playerId, int credits) {
         return TrySpend(playerId, new ResourceCost { Credits = credits }, FactionId.NAAF);

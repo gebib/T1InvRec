@@ -197,17 +197,21 @@ export const TABLE_AUDIO: InfoTable = tbl("H. Audio — content/T1InvRec/Audio/"
   ["VO/S_VO_NAAF|ACF|UFO_Attack.ogg", "3D at unit"],
 ]);
 
-export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command set", ["Group", "Commands"], [
-  ["Core", "help, clear, quit (closes terminal not app), version, data_hash, unlock_campaigns [on|off]"],
-  ["God", "god [isEnabled], give <resource> <intNumber>, spawn <defId> [intNumber]"],
-  ["Fog", "fog [isEnabled]"],
-  ["Outcome", "win, lose, end_mission"],
-  ["Time", "game_speed <intSpeed>, day_night_speed <intSpeed>, freeze_hour <intHour>, pause [isEnabled]"],
-  ["AI", "ai [isEnabled]"],
-  ["Net", "net <mode>"],
-  ["Save", "save [slot], load [slot]"],
-  ["Render", "render <mode>, tile_grid [isEnabled]"],
-  ["Audio", "audio <mode> [bus]"],
+export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command set", ["Lane", "Group", "Commands"], [
+  ["Player", "Core", "help, clear, quit (closes terminal not app), version, credits"],
+  ["Player", "Terminal", "term_alpha, term_bg, term_frame, term_input, term_output, term_error, term_command, term_reset, term_size"],
+  ["Player", "Menu", "show_keys [isEnabled]"],
+  ["Developer", "Core", "data_hash, unlock_campaigns [on|off]"],
+  ["Developer", "God", "god [isEnabled], give <resource> <intNumber>, give_fund [toAi=false], disable_cooldown [isEnabled], spawn <defId> [intNumber]"],
+  ["Developer", "Fog", "fog [isEnabled]"],
+  ["Developer", "Outcome", "win, lose, end_mission"],
+  ["Developer", "Time", "game_speed <intSpeed>, day_night_speed <intSpeed>, freeze_hour <intHour>, pause [isEnabled]"],
+  ["Developer", "AI", "ai [isEnabled]"],
+  ["Developer", "Net", "net <mode>"],
+  ["Developer", "Save", "save [slot], load [slot]"],
+  ["Developer", "Render", "render <mode>, tile_grid [isEnabled]"],
+  ["Developer", "Audio", "audio <mode> [bus]"],
+  ["Developer", "DEBUG", "start_skirmish, auto_skirmish, list_maps, spawn_infantry, spawn_vehicle"],
 ]);
 
 export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as action ids", ["Cluster", "Examples"], [

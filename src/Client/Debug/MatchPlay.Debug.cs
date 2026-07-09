@@ -36,4 +36,14 @@ public sealed partial class MatchPlay {
             DebugLogKind.Output,
             () => inner.Percent);
     }
+
+    public string DebugGiveFund(bool toAi) {
+        if (_loop.Sim is null) {
+            return "give_fund: needs a match";
+        }
+
+        var result = DebugFundGiver.Give(_loop.Sim, _localPlayer, toAi);
+        _loop.CaptureSnapshot();
+        return result;
+    }
 }

@@ -4,6 +4,7 @@ using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.World;
 using T1InvRec.Render.Camera;
+using T1InvRec.Render.Effects;
 using T1InvRec.Render.Shaders;
 using T1InvRec.Sim.Snapshots;
 
@@ -56,6 +57,12 @@ public sealed class SpriteBatchRenderer {
             var pos = camera.WorldToView(
                 BuildingFootprint.WorldX(building.TileX, building.FootprintW),
                 BuildingFootprint.WorldY(building.TileY, building.FootprintH), vw, vh);
+            pos += TempestFieldFx.Shake(
+                snapshot,
+                BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+                BuildingFootprint.WorldY(building.TileY, building.FootprintH),
+                building.Id.Value,
+                camera.ViewScale);
             var team = playerColors.GetValueOrDefault(building.PlayerId, Color.White);
             var constructing = building.BuildRemaining > 0;
             var hpPct = building.Hp / (float)Math.Max(1, building.MaxHp);
@@ -104,6 +111,7 @@ public sealed class SpriteBatchRenderer {
                     : (snapshot.Tick / 8 + unit.Id.Value) % UnitSpriteSheets.IdleFrames;
             var sheetKey = stem + "_" + anim + "_32";
             var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
+            pos += TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, camera.ViewScale);
             var team = playerColors.GetValueOrDefault(unit.PlayerId, Color.White);
             var color = teamColor.Paint(team);
             if (unit.Wrecking) {

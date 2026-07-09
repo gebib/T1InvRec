@@ -32,6 +32,9 @@ public sealed class CombatSystem {
 
     public Action<UnitState>? BeforeUnitKilled { get; set; }
 
+    /// <summary>When true, unit and turret weapons do not wait between shots.</summary>
+    public bool DisableCooldowns { get; set; }
+
     public void Tick(DefinitionRegistry data, UnitStore units, BuildingStore buildings, DeterministicRng rng) {
         Events.Clear();
         foreach (var unit in units.Alive.ToArray()) {
@@ -49,7 +52,9 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            if (unit.Cooldown > 0) {
+            if (DisableCooldowns) {
+                unit.Cooldown = 0;
+            } else if (unit.Cooldown > 0) {
                 unit.Cooldown--;
             }
 
@@ -66,7 +71,7 @@ public sealed class CombatSystem {
                 if (!unit.Target.IsNone && unit.Cooldown <= 0) {
                     var aim = targetUnit?.Position ?? BuildingCenter(targetBuilding!);
                     Face(unit, aim);
-                    unit.Cooldown = RollFireCooldown(weapon.CooldownTicks, rng);
+                    unit.Cooldown = NextFireCooldown(weapon.CooldownTicks, rng);
                     continue;
                 }
             }
@@ -91,7 +96,7 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            unit.Cooldown = RollFireCooldown(weapon.CooldownTicks, rng);
+            unit.Cooldown = NextFireCooldown(weapon.CooldownTicks, rng);
             unit.FireFlash = 3;
             Events.Add(new CombatEvent(ShotKind(weapon.ProjectileFamily), unit.Position, unit.PlayerId));
 
@@ -176,7 +181,9 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            if (building.Cooldown > 0) {
+            if (DisableCooldowns) {
+                building.Cooldown = 0;
+            } else if (building.Cooldown > 0) {
                 building.Cooldown--;
                 continue;
             }
@@ -188,7 +195,7 @@ public sealed class CombatSystem {
                 continue;
             }
 
-            building.Cooldown = RollFireCooldown(weapon.CooldownTicks, rng);
+            building.Cooldown = NextFireCooldown(weapon.CooldownTicks, rng);
             Events.Add(new CombatEvent(ShotKind(weapon.ProjectileFamily), origin, building.PlayerId));
             var targetUnit = units.Get(target);
             var targetBuilding = buildings.Get(target);
@@ -205,6 +212,10 @@ public sealed class CombatSystem {
                 }
             }
         }
+    }
+
+    private int NextFireCooldown(int baseTicks, DeterministicRng rng) {
+        return DisableCooldowns ? 0 : RollFireCooldown(baseTicks, rng);
     }
 
     /// <summary>

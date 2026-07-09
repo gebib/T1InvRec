@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using T1InvRec.Audio.SFX;
 using T1InvRec.Audio.Voice;
+using T1InvRec.Data.Enums;
 using T1InvRec.Data.Prefs;
 
 namespace T1InvRec.Audio;
@@ -54,12 +55,26 @@ public sealed class AudioManager {
         Add("confirm", air: true, Path.Combine("_disposable", "audio", "ui_confirm_disposable.wav"));
         Add("pickup", air: false, Path.Combine("_disposable", "audio", "pickup_disposable.wav"));
         Add("explode", air: true, Path.Combine("_disposable", "audio", "explode_disposable.wav"));
+        Add("sw_tempest", air: true, Path.Combine("_disposable", "audio", "sw_tempest_disposable.wav"));
+        Add("sw_antimatter", air: true, Path.Combine("_disposable", "audio", "sw_antimatter_disposable.wav"));
+        Add("sw_tsar", air: true, Path.Combine("_disposable", "audio", "sw_tsar_disposable.wav"));
+        Add("sw_swarm", air: true, Path.Combine("_disposable", "audio", "sw_swarm_disposable.wav"));
+        Add("sw_gravity", air: true, Path.Combine("_disposable", "audio", "sw_gravity_disposable.wav"));
+        Add("sw_horizon", air: true, Path.Combine("_disposable", "audio", "sw_horizon_disposable.wav"));
+        Add("sw_overload", air: true, Path.Combine("_disposable", "audio", "sw_overload_disposable.wav"));
+        Add("sw_tempest_alarm", air: true, Path.Combine("_disposable", "audio", "sw_tempest_alarm_disposable.wav"));
         Add("harvest", air: true, Path.Combine("_disposable", "audio", "harvest_disposable.wav"));
         Add("deposit", air: true, Path.Combine("_disposable", "audio", "deposit_disposable.wav"));
         Add("menu", air: false, Path.Combine("_disposable", "audio", "menu_disposable.wav"));
         Add("skirmish", air: false, Path.Combine("_disposable", "audio", "match_disposable.wav"));
         if (!Sfx.Contains("pickup")) {
             Sfx.Alias("pickup", "click");
+        }
+
+        foreach (var id in new[] { "sw_tempest", "sw_antimatter", "sw_tsar", "sw_swarm", "sw_gravity", "sw_horizon", "sw_overload", "sw_tempest_alarm" }) {
+            if (!Sfx.Contains(id)) {
+                Sfx.Alias(id, "explode");
+            }
         }
 
         var audioDir = Path.Combine(contentRoot, "_disposable", "audio");
@@ -165,9 +180,25 @@ public sealed class AudioManager {
     }
 
     public static bool IsAnnouncer(string kind) {
+        if (kind.StartsWith("sw_detected_", StringComparison.Ordinal)) {
+            return true;
+        }
+
         return kind is "unit_ready" or "construction_complete" or "not_enough_resources" or "training"
             or "battle_control_online" or "you_are_victorious" or "you_have_lost"
             or "sir" or "yes_sir" or "acknowledged";
+    }
+
+    public static string DetectedClip(string kind, FactionId faction, Func<string, bool>? hasClip = null) {
+        var sw = kind.StartsWith("sw_detected_", StringComparison.Ordinal) ? kind["sw_detected_".Length..] : kind;
+        var tag = faction == FactionId.ACF ? "acf" : faction == FactionId.UFO_Kethrani ? "ufo" : "naaf";
+        var named = "sw_detected_" + sw + "_" + tag;
+        if (hasClip is null || hasClip(named)) {
+            return named;
+        }
+
+        var shared = "sw_detected_" + sw;
+        return hasClip(shared) ? shared : "construction_complete";
     }
 
     public void PlayWorld(string kind, int worldX, int worldY, Vector2 screenPos, int viewportWidth, int viewportHeight, float zoom) {
@@ -254,8 +285,10 @@ public sealed class AudioManager {
     private string ResolveWorldId(string kind) {
         var mapped = kind switch {
             "explode" => "explode",
-            "sw_fire" => "explode",
+            "sw_fire" => "sw_antimatter",
             "sw_explode" => "explode",
+            "sw_overload" => "sw_overload",
+            "sw_tempest_alarm" => "sw_tempest_alarm",
             "burn" => "explode",
             "claim" => "pickup",
             "container_drop" => "explode",
@@ -269,7 +302,7 @@ public sealed class AudioManager {
             "construction_complete" => "construction_complete",
             "not_enough_resources" => "not_enough_resources",
             "training" => "training",
-            _ => kind
+            _ => MapSwKind(kind)
         };
         if (_worldPools.TryGetValue(mapped, out var list) && list.Count > 0) {
             return list[_sfxRng.Next(list.Count)];
@@ -282,6 +315,15 @@ public sealed class AudioManager {
         }
 
         return mapped;
+    }
+
+    private static string MapSwKind(string kind) {
+        if (kind.StartsWith("sw_fire_", StringComparison.Ordinal) || kind.StartsWith("sw_hit_", StringComparison.Ordinal)) {
+            var tail = kind[(kind.LastIndexOf('_') + 1)..];
+            return "sw_" + tail;
+        }
+
+        return kind;
     }
 
     public void PlayUiSfx(string id) => Sfx.PlayUi(id, AudioMixer.UiSfx(_mix));

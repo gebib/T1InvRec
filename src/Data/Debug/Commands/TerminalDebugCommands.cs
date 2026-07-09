@@ -5,7 +5,7 @@ namespace T1InvRec.Data.Debug.Commands;
 /// </summary>
 public static class TerminalDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
-        registry.Register(
+        registry.RegisterPlayer(
             "term_alpha",
             "term_alpha <intPercent>",
             "Sets window fill transparency (0-100%).",
@@ -13,14 +13,14 @@ public static class TerminalDebugCommands {
             SetTransparency,
             "set_terminal_transparancy",
             "set_terminal_transparency");
-        registry.Register("term_bg", "term_bg <hexColor>", "Sets the terminal background color.", "Terminal", SetColor, "set_terminal_bg");
-        registry.Register("term_frame", "term_frame <hexColor>", "Sets the terminal frame color.", "Terminal", SetColor, "set_terminal_frame");
-        registry.Register("term_input", "term_input <hexColor>", "Sets the input-line color.", "Terminal", SetColor, "set_terminal_input");
-        registry.Register("term_output", "term_output <hexColor>", "Sets output text color.", "Terminal", SetColor, "set_terminal_output");
-        registry.Register("term_error", "term_error <hexColor>", "Sets error text color.", "Terminal", SetColor, "set_terminal_error");
-        registry.Register("term_command", "term_command <hexColor>", "Sets help command-name color.", "Terminal", SetColor, "set_terminal_command");
-        registry.Register("term_reset", "term_reset", "Restores default colors, alpha, and size.", "Terminal", Reset, "set_terminal_reset");
-        registry.Register(
+        registry.RegisterPlayer("term_bg", "term_bg <hexColor>", "Sets the terminal background color.", "Terminal", SetColor, "set_terminal_bg");
+        registry.RegisterPlayer("term_frame", "term_frame <hexColor>", "Sets the terminal frame color.", "Terminal", SetColor, "set_terminal_frame");
+        registry.RegisterPlayer("term_input", "term_input <hexColor>", "Sets the input-line color.", "Terminal", SetColor, "set_terminal_input");
+        registry.RegisterPlayer("term_output", "term_output <hexColor>", "Sets output text color.", "Terminal", SetColor, "set_terminal_output");
+        registry.RegisterPlayer("term_error", "term_error <hexColor>", "Sets error text color.", "Terminal", SetColor, "set_terminal_error");
+        registry.RegisterPlayer("term_command", "term_command <hexColor>", "Sets help command-name color.", "Terminal", SetColor, "set_terminal_command");
+        registry.RegisterPlayer("term_reset", "term_reset", "Restores default colors, alpha, and size.", "Terminal", Reset, "set_terminal_reset");
+        registry.RegisterPlayer(
             "term_size",
             "term_size " + DebugTerminalWindow.DefaultSizeUsage,
             "Sets the terminal window size in pixels.",

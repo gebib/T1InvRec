@@ -14,19 +14,38 @@ namespace T1InvRec.Sim.Production;
 public sealed class ProductionSystem {
     public List<(int PlayerId, string DefId)> FinishedBuildings { get; } = [];
     public List<(int PlayerId, string DefId, FixedVector2 Position)> FinishedUnits { get; } = [];
+    public List<BuildingState> CompletedThisTick { get; } = [];
 
-    public void Tick(BuildingStore buildings, Func<int, bool>? lowPower = null) {
+    public void Tick(
+        BuildingStore buildings,
+        Func<int, bool>? lowPower = null,
+        Func<string, bool>? slowUnderLowPower = null,
+        int tick = 0) {
         FinishedBuildings.Clear();
         FinishedUnits.Clear();
+        CompletedThisTick.Clear();
         foreach (var building in buildings.Alive.ToArray()) {
-            if (!building.Alive) {
+            if (!building.Alive || building.BuildRemaining <= 0) {
                 continue;
             }
 
             var stall = lowPower?.Invoke(building.PlayerId) == true;
-            if (building.BuildRemaining > 0) {
-                if (!stall || building.BuildRemaining % 2 == 0) {
-                    building.BuildRemaining--;
+            if (!stall) {
+                building.BuildRemaining--;
+                if (building.BuildRemaining <= 0) {
+                    FinishedBuildings.Add((building.PlayerId, building.DefId));
+                    CompletedThisTick.Add(building);
+                }
+
+                continue;
+            }
+
+            var slow = slowUnderLowPower is null || slowUnderLowPower.Invoke(building.DefId);
+            if (slow && (tick & 1) == 0) {
+                building.BuildRemaining--;
+                if (building.BuildRemaining <= 0) {
+                    FinishedBuildings.Add((building.PlayerId, building.DefId));
+                    CompletedThisTick.Add(building);
                 }
             }
         }

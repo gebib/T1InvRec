@@ -203,7 +203,7 @@ export const PHASE_PT04: Phase = {
         "pt04-t2",
         "Built-ins: help, clear, quit, version, data_hash, unlock_campaigns.",
         C,
-        "unlock_campaigns bypasses GDD emblem locks for testing. help lists each command with usage and a short description of what it does.",
+        "unlock_campaigns bypasses GDD emblem locks for testing. help lists commands under [PLAYER] (ships with the game) and [DEVELOPER] (testing only), each with usage and a short description.",
       ),
       todo(
         "pt04-t3",

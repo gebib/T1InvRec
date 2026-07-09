@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Render.Camera;
+using T1InvRec.Render.Effects;
 using T1InvRec.Render.Shaders;
 using T1InvRec.Data.World;
 using T1InvRec.Sim.Snapshots;
@@ -96,9 +97,22 @@ public sealed class TerrainRenderer {
         var minY = Math.Clamp(Math.Min(Math.Min(y0, y1), Math.Min(y2, y3)) - 1, 0, map.Height);
         var maxY = Math.Clamp(Math.Max(Math.Max(y0, y1), Math.Max(y2, y3)) + 2, 0, map.Height);
         if (_treeVariants > 0 && camera.ViewScale >= 0.35f) {
+            var cleared = snapshot.ClearedTrees;
             for (var y = minY; y < maxY; y++) {
                 for (var x = minX; x < maxX; x++) {
                     if (map.TileAt(x, y) != 'T') {
+                        continue;
+                    }
+
+                    var gone = false;
+                    for (var i = 0; i < cleared.Count; i++) {
+                        if (cleared[i].X == x && cleared[i].Y == y) {
+                            gone = true;
+                            break;
+                        }
+                    }
+
+                    if (gone) {
                         continue;
                     }
 
@@ -113,6 +127,7 @@ public sealed class TerrainRenderer {
                     }
 
                     var pos = camera.WorldToView(WorldCoords.TileCenterFixed(x), WorldCoords.TileCenterFixed(y), vw, vh);
+                    pos += TempestFieldFx.Shake(snapshot, WorldCoords.TileCenterFixed(x), WorldCoords.TileCenterFixed(y), x * 31 + y, camera.ViewScale);
                     DrawSprite(spriteBatch, tree, pos + shadowOffset, camera.ViewScale, new Color(0, 0, 0, 90));
                     DrawSprite(spriteBatch, tree, pos, camera.ViewScale, DayNightCycle.Albedo(ambient));
                 }

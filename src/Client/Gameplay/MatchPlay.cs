@@ -5,6 +5,7 @@ using T1InvRec.Audio;
 using T1InvRec.Client.Core;
 using T1InvRec.Client.Debug;
 using T1InvRec.Client.Input;
+using T1InvRec.Data.Campaign;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
@@ -187,26 +188,37 @@ public sealed partial class MatchPlay : IDisposable {
         _matchTime = gameTime.TotalGameTime.TotalSeconds;
 
         var mouse = DeviceInput.Mouse();
+        _loop.Sim.DisableCooldowns = DisableCooldowns;
         var tick0 = _loop.Sim.Tick;
         if (runSim) {
             _loop.Pump(gameTime.ElapsedGameTime.TotalSeconds * _speed, (kind, x, y, playerId) => {
+                if (kind.StartsWith("sw_detected_", StringComparison.Ordinal)) {
+                    _audio.PlayBark(AudioManager.DetectedClip(kind, _localFaction, id => _audio.Sfx.Contains(id)));
+                    return;
+                }
+
                 if (AudioManager.IsBaseControl(kind) && !HearEnemyBaseControl && !IsFriendly(playerId)) {
                     return;
                 }
 
                 var screen = _camera.WorldToView(x, y, worldVw, vh);
                 _audio.PlayWorld(kind, x, y, screen, worldVw, vh, _camera.ViewScale);
-                if (kind is "explode" or "sw_fire" or "burn") {
-                    _world.Vfx.Push(kind, x, y);
+                if (kind is "explode" or "burn"
+                    || (kind.StartsWith("sw_", StringComparison.Ordinal)
+                        && kind != "sw_tempest_alarm"
+                        && kind != "sw_tempest_quake"
+                        && !kind.StartsWith("sw_detected_", StringComparison.Ordinal))) {
+                    _world.Vfx.Push(kind.StartsWith("sw_hit", StringComparison.Ordinal) || kind.StartsWith("sw_fire", StringComparison.Ordinal) ? "sw_fire" : kind, x, y);
                 }
 
-                if (kind.StartsWith("shot", StringComparison.Ordinal) || kind is "explode" or "place" or "sw_fire") {
+                if (kind.StartsWith("shot", StringComparison.Ordinal) || kind is "explode" or "place" || kind.StartsWith("sw_", StringComparison.Ordinal)) {
                     _input.NoteAction(FixedVector2.FromTile(WorldCoords.FixedToTile(x), WorldCoords.FixedToTile(y)));
                 }
             });
             _commands.Bind(_loop.Session);
             if (_loop.Snapshot is { } live) {
                 _hudBridge.ApplyHud(_hud, live, _data, _localPlayer, _localFaction);
+                FillSuperweaponClocks(live);
             }
         }
 
@@ -225,7 +237,7 @@ public sealed partial class MatchPlay : IDisposable {
                     _input.PointerOverBuildGrid = _hud.WantsWheel(new Point(mouse.X, mouse.Y));
                     _input.Update(
                         _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
-                        _hud.Sidebar, _hud.MinimapBounds, _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
+                        _hud.Sidebar, RadarMinimapBounds(), _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
                         (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures, ChatBlock);
                     _hud.RepairMode = _input.RepairMode;
                     _hud.SellMode = _input.SellMode;
@@ -296,14 +308,21 @@ public sealed partial class MatchPlay : IDisposable {
         _hud.RecolorCameo = _device is { } device
             ? (tex, team) => _world.TeamColor.Recolor(device, tex, team)
             : null;
+        var emblemKey = CampaignLocks.EmblemAssetStem(_localFaction);
+        if (_textures.TryGetValue(emblemKey, out var emblem)) {
+            _textures["faction_emblem"] = emblem;
+        }
+
         _hud.Draw(_batch, _pixel, _font, _textures);
         _batch.End();
         DrawBatch.Begin(_batch);
         var worldView = new Rectangle(0, 0, worldVw, vh);
-        _world.Minimap.Draw(
-            _batch, _pixel, _loop.Sim.Map, snapshot, _playerColors, _hud.MinimapBounds, _fog, _localPlayer,
-            _camera, worldVw, vh, worldView, PanUnbound);
-        DrawBeacons(_loop.Sim.Map, _hud.MinimapBounds);
+        if (_hud.HasRadar && !_hud.LowPower) {
+            _world.Minimap.Draw(
+                _batch, _pixel, _loop.Sim.Map, snapshot, _playerColors, _hud.MinimapBounds, _fog, _localPlayer,
+                _camera, worldVw, vh, worldView, PanUnbound);
+            DrawBeacons(_loop.Sim.Map, _hud.MinimapBounds);
+        }
         if (ShowCursor) {
             DrawCursor(_batch);
         }
@@ -365,6 +384,7 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     public bool FreezeGame { get; set; }
+    public bool DisableCooldowns { get; set; }
     public float TimeOfDay => _world.DayNight.TimeOfDay;
     public bool ClockFrozen => _world.DayNight.Frozen;
     public void SetTimeOfDay(float timeOfDay) => _world.DayNight.SetTime(timeOfDay);
@@ -633,7 +653,8 @@ public sealed partial class MatchPlay : IDisposable {
             if (tab == Ra2Tab.Buildings && _hud.BuildingsUnlocked
                 || tab == Ra2Tab.Defense && _hud.DefenseUnlocked
                 || tab == Ra2Tab.Infantry && _hud.InfantryUnlocked
-                || tab == Ra2Tab.Vehicles && _hud.VehiclesUnlocked) {
+                || tab == Ra2Tab.Vehicles && _hud.VehiclesUnlocked
+                || tab == Ra2Tab.Superweapons && _hud.SuperweaponsUnlocked) {
                 _hud.Tab = tab;
             }
         };
@@ -679,7 +700,18 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     private void OnHudAction(string action) {
-        if (_loop.Sim is null || _data is null || !action.StartsWith("produce:", StringComparison.Ordinal)) {
+        if (_loop.Sim is null || _data is null) {
+            return;
+        }
+
+        if (action.StartsWith("sw:", StringComparison.Ordinal) && int.TryParse(action.AsSpan(3), out var swId)) {
+            _input.Selected.Clear();
+            _input.Selected.Add(swId);
+            _audio.PlayUiSfx("click");
+            return;
+        }
+
+        if (!action.StartsWith("produce:", StringComparison.Ordinal)) {
             return;
         }
 
@@ -698,7 +730,17 @@ public sealed partial class MatchPlay : IDisposable {
     }
 
     private void OnHudHoldCancel(string action) {
-        if (_loop.Sim is null || _data is null || !action.StartsWith("produce:", StringComparison.Ordinal)) {
+        if (_loop.Sim is null || _data is null) {
+            return;
+        }
+
+        if (action.StartsWith("sw:", StringComparison.Ordinal) && int.TryParse(action.AsSpan(3), out var swId)) {
+            _input.Selected.Remove(swId);
+            _audio.PlayUiSfx("click");
+            return;
+        }
+
+        if (!action.StartsWith("produce:", StringComparison.Ordinal)) {
             return;
         }
 
@@ -712,6 +754,45 @@ public sealed partial class MatchPlay : IDisposable {
             PlayerId = _localPlayer,
             DefId = defId
         });
+    }
+
+    private Rectangle RadarMinimapBounds() {
+        return _hud.HasRadar && !_hud.LowPower ? _hud.MinimapBounds : Rectangle.Empty;
+    }
+
+    private void FillSuperweaponClocks(Sim.Snapshots.SimSnapshot snapshot) {
+        if (_data is null) {
+            _hud.SuperweaponClocks = [];
+            return;
+        }
+
+        var hz = Math.Max(1, _data.Balance.TicksPerSecond);
+        var rows = new List<HudOverlay.SwClockRow>();
+        foreach (var building in snapshot.Buildings) {
+            if (building.BuildRemaining > 0 || !_data.TryGetBuilding(building.DefId, out var def) || !def.IsSuperweapon) {
+                continue;
+            }
+
+            var ready = building.Cooldown <= 0;
+            var sec = building.Cooldown / hz;
+            var time = (sec / 60).ToString("00") + ":" + (sec % 60).ToString("00");
+            var name = UiLocalizationBridge.Get(def.DisplayNameKey);
+            var color = _playerColors.GetValueOrDefault(building.PlayerId, Color.White);
+            rows.Add(new HudOverlay.SwClockRow(name, color, time, ready));
+        }
+
+        rows.Sort((a, b) => {
+            if (a.Ready != b.Ready) {
+                return a.Ready ? -1 : 1;
+            }
+
+            return string.CompareOrdinal(a.Time, b.Time);
+        });
+        if (rows.Count > 8) {
+            rows.RemoveRange(8, rows.Count - 8);
+        }
+
+        _hud.SuperweaponClocks = rows;
     }
 
     private static Dictionary<string, Texture2D> LoadTextures(GraphicsDevice device, string contentRoot, DefinitionRegistry data) {
@@ -775,10 +856,11 @@ public sealed partial class MatchPlay : IDisposable {
         }
 
         AddPrefer("hud_metal", "_disposable/hud/metal_strip_disposable.png");
-        AddPreferMip("tab_buildings", false, "UI/HUD/tab_buildings.png", "_disposable/hud/tab_buildings_disposable.png");
-        AddPreferMip("tab_defense", false, "UI/HUD/tab_defense.png", "_disposable/hud/tab_defense_disposable.png");
-        AddPreferMip("tab_infantry", false, "UI/HUD/tab_infantry.png", "_disposable/hud/tab_infantry_disposable.png");
-        AddPreferMip("tab_vehicles", false, "UI/HUD/tab_vehicles.png", "_disposable/hud/tab_vehicles_disposable.png");
+        AddPreferMip("tab_buildings", false, "_disposable/hud/icon_hq_disposable.png", "_disposable/hud/tab_buildings_disposable.png", "UI/HUD/tab_buildings.png");
+        AddPreferMip("tab_defense", false, "_disposable/hud/icon_radar_disposable.png", "_disposable/hud/tab_defense_disposable.png", "UI/HUD/tab_defense.png");
+        AddPreferMip("tab_infantry", false, "_disposable/hud/icon_infantry_disposable.png", "_disposable/hud/tab_infantry_disposable.png", "UI/HUD/tab_infantry.png");
+        AddPreferMip("tab_vehicles", false, "_disposable/hud/icon_tank_disposable.png", "_disposable/hud/tab_vehicles_disposable.png", "UI/HUD/tab_vehicles.png");
+        AddPreferMip("tab_superweapons", false, "_disposable/hud/icon_superweapon_disposable.png", "UI/HUD/tab_superweapons.png");
         AddPrefer("btn_repair", "UI/HUD/btn_repair.png", "_disposable/hud/btn_repair_disposable.png");
         AddPrefer("btn_sell", "UI/HUD/btn_sell.png", "_disposable/hud/btn_sell_disposable.png");
         foreach (var cursor in RtsCursor.TextureStems) {
@@ -808,6 +890,19 @@ public sealed partial class MatchPlay : IDisposable {
         foreach (var building in data.Buildings.Values) {
             Add(building.Sprite, building.Sprite);
         }
+
+        var swDir = Path.Combine(contentRoot, "UI", "Superweapons");
+        if (Directory.Exists(swDir)) {
+            foreach (var file in Directory.EnumerateFiles(swDir, "*.png")) {
+                loaded[Path.GetFileNameWithoutExtension(file)] = FromPng(file, mip: true);
+            }
+        }
+
+        var menuDir = Path.Combine(contentRoot, "UI", "Menus");
+        AddPrefer("T_Emblem_NAAF", Path.Combine("UI", "Menus", "T_Emblem_NAAF.png"), Path.Combine("UI", "Menus", "NAAFemblem.png"));
+        AddPrefer("T_Emblem_ACF", Path.Combine("UI", "Menus", "T_Emblem_ACF.png"), Path.Combine("UI", "Menus", "ACFemblem_gray.png"));
+        AddPrefer("T_Emblem_UFO", Path.Combine("UI", "Menus", "T_Emblem_UFO.png"), Path.Combine("UI", "Menus", "KethraneEmblem.png"));
+        _ = menuDir;
 
         return loaded;
     }

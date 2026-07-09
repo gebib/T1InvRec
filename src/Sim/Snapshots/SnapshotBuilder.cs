@@ -22,7 +22,8 @@ public sealed class SnapshotBuilder {
         FogGrid fog,
         ProductionBook orders,
         ContainerStore? containers = null,
-        BridgeStore? bridges = null) {
+        BridgeStore? bridges = null,
+        SuperweaponWorld? superweapons = null) {
         var unitSnaps = new List<SnapshotUnit>(units.Alive.Count);
         foreach (var unit in units.Alive) {
             var def = data.Unit(unit.DefId);
@@ -37,7 +38,7 @@ public sealed class SnapshotBuilder {
             buildingSnaps.Add(new SnapshotBuilding(
                 building.Id, building.PlayerId, building.DefId, building.TileX, building.TileY,
                 building.Hp, def.MaxHp, building.BuildRemaining, building.ProductionDefId, building.ProductionRemaining,
-                building.FootprintW, building.FootprintH, building.Cooldown));
+                building.FootprintW, building.FootprintH, building.Cooldown, building.OverloadTicks));
         }
 
         var ore = economy.Ore.Where(o => o.Remaining > 0)
@@ -48,6 +49,18 @@ public sealed class SnapshotBuilder {
         for (var p = 0; p < 8; p++) {
             foreach (var job in orders.Jobs(p)) {
                 queue.Add(new SnapshotQueueJob(p, job.DefId, job.Remaining, job.Total, job.Standby, job.Ready, job.IsBuilding));
+            }
+        }
+
+        var radar = new bool[8];
+        foreach (var building in buildings.Alive) {
+            if (!building.IsComplete) {
+                continue;
+            }
+
+            var def = data.Building(building.DefId);
+            if (def.Role == "radar" && (uint)building.PlayerId < 8) {
+                radar[building.PlayerId] = true;
             }
         }
 
@@ -76,7 +89,12 @@ public sealed class SnapshotBuilder {
                 : containers.Alive.Select(c => new SnapshotContainer(c.TileX, c.TileY, c.OwnerPlayerId)).ToList(),
             Bridges = bridges is null
                 ? []
-                : bridges.All.Select(b => new SnapshotBridge(b.TileX, b.TileY, b.Hp, b.MaxHp)).ToList()
+                : bridges.All.Select(b => new SnapshotBridge(b.TileX, b.TileY, b.Hp, b.MaxHp)).ToList(),
+            SuperweaponBolts = superweapons is null
+                ? []
+                : superweapons.Bolts.Select(b => new SnapshotSwBolt(b.Kind, b.PlayerId, b.Position.X, b.Position.Y, b.Size)).ToList(),
+            ClearedTrees = superweapons is null ? [] : superweapons.ClearedTrees.ToList(),
+            HasRadar = radar
         };
     }
 }

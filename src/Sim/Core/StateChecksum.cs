@@ -1,3 +1,4 @@
+using T1InvRec.Sim.Combat;
 using T1InvRec.Sim.Economy;
 using T1InvRec.Sim.Production;
 using T1InvRec.Sim.Stores;
@@ -29,7 +30,8 @@ public readonly struct StateChecksum {
         EconomySystem economy,
         ProductionBook? orders = null,
         ContainerStore? containers = null,
-        BridgeStore? bridges = null) {
+        BridgeStore? bridges = null,
+        SuperweaponWorld? superweapons = null) {
         unchecked {
             var h = 2166136261u;
             Mix(ref h, (uint)tick);
@@ -55,6 +57,7 @@ public readonly struct StateChecksum {
                 Mix(ref h, (uint)building.Hp);
                 Mix(ref h, (uint)building.BuildRemaining);
                 Mix(ref h, (uint)building.Cooldown);
+                Mix(ref h, (uint)building.OverloadTicks);
             }
 
             foreach (var ore in economy.Ore) {
@@ -81,6 +84,8 @@ public readonly struct StateChecksum {
                     Mix(ref h, (uint)bridge.Hp);
                 }
             }
+
+            superweapons?.MixChecksum(ref h);
 
             return new StateChecksum(tick, (int)h);
         }

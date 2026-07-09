@@ -21,6 +21,8 @@ public static class GodDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
         registry.Register("god", "god [isEnabled]", "Makes local units invincible. Not implemented yet.", "God", ctx => Stub(ctx, "god"));
         registry.Register("give", "give <resource> <intNumber>", "Adds n of a resource to the local player. Not implemented yet.", "God", ctx => Stub(ctx, "give"));
+        GiveFundDebugCommands.Register(registry);
+        DisableCooldownDebugCommands.Register(registry);
         registry.Register("spawn", "spawn <defId> [intNumber]", "Spawns defId units. Not implemented yet.", "God", ctx => Stub(ctx, "spawn"));
     }
 

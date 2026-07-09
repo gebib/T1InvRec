@@ -94,6 +94,9 @@ public sealed class Simulation {
     public FogGrid Fog { get; }
     public ContainerStore Containers { get; } = new();
     public BridgeStore Bridges { get; } = new();
+    public SuperweaponWorld Superweapons { get; } = new();
+    /// <summary>Debug: skip weapon and superweapon recharge waits.</summary>
+    public bool DisableCooldowns { get; set; }
     public ReplayLog Replay { get; } = new();
     public int WinnerPlayerId { get; private set; } = -1;
     public IReadOnlyList<CombatEvent> LastCombatEvents => _combat.Events;
@@ -150,12 +153,32 @@ public sealed class Simulation {
         MoveUnits();
         Harvest();
         Power.Refresh(_data, Buildings);
+        _combat.DisableCooldowns = DisableCooldowns;
         _combat.Tick(_data, Units, Buildings, _rng);
         TickWrecks();
-        SuperweaponSystem.TickCharge(_data, Buildings);
+        SuperweaponSystem.TickCharge(_data, Buildings, Power, LastWorldEvents, DisableCooldowns);
+        SuperweaponSystem.TickWorld(
+            _data, Buildings, Units, Bridges, PathGrid, Superweapons, _rng, _map.Width, _map.Height,
+            LastWorldEvents, DropContainerWreck);
         ClaimContainers();
         HookLiftContainers();
-        _production.Tick(Buildings, playerId => Power.LowPower(playerId));
+        _production.Tick(
+            Buildings,
+            playerId => Power.LowPower(playerId),
+            defId => _data.HasBuilding(defId) && _data.Building(defId).Role == "power",
+            Tick);
+        foreach (var building in _production.CompletedThisTick) {
+            var def = _data.Building(building.DefId);
+            if (!def.IsSuperweapon) {
+                continue;
+            }
+
+            LastWorldEvents.Add((
+                "sw_detected_" + SuperweaponSystem.SwKind(building.DefId),
+                CombatSystem.BuildingCenter(building),
+                building.PlayerId));
+        }
+
         AdvanceQueues();
 
         foreach (var ev in _combat.Events) {
@@ -168,11 +191,11 @@ public sealed class Simulation {
     }
 
     public SimSnapshot Snapshot() {
-        return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges);
+        return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges, Superweapons);
     }
 
     public StateChecksum Checksum() {
-        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy, _orders, Containers, Bridges);
+        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy, _orders, Containers, Bridges, Superweapons);
     }
 
     private void Apply(GameCommand command) {
@@ -236,7 +259,7 @@ public sealed class Simulation {
                 TryRepair(command);
                 break;
             case CommandType.FireSuperweapon:
-                SuperweaponSystem.TryFire(_data, Buildings, Units, Bridges, PathGrid, command, LastWorldEvents, DropContainerWreck);
+                SuperweaponSystem.TryFire(_data, Buildings, Units, Bridges, PathGrid, Superweapons, command, LastWorldEvents, DropContainerWreck);
                 break;
             case CommandType.Sell:
                 TrySell(command);
@@ -397,6 +420,14 @@ public sealed class Simulation {
             return;
         }
 
+        if (_data.HasBuilding(command.DefId)) {
+            var unique = _data.Building(command.DefId);
+            if (unique.IsSuperweapon
+                && SuperweaponSystem.PlayerHolds(unique.Id, command.PlayerId, Buildings, queued: 0)) {
+                return;
+            }
+        }
+
         if (_orders.TryResume(command.PlayerId, command.DefId)) {
             SyncReady(command.PlayerId);
             return;
@@ -455,6 +486,11 @@ public sealed class Simulation {
                 return;
             }
 
+            if (def.IsSuperweapon
+                && SuperweaponSystem.PlayerHolds(def.Id, command.PlayerId, Buildings, _orders.CountOf(command.PlayerId, def.Id))) {
+                return;
+            }
+
             if (!Economy.TrySpend(command.PlayerId, def.Cost, faction)) {
                 LastWorldEvents.Add(("not_enough_resources", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
                 return;
@@ -479,7 +515,11 @@ public sealed class Simulation {
 
     private void AdvanceQueues() {
         for (var playerId = 0; playerId < 8; playerId++) {
-            var finished = _orders.Advance(playerId, Power.LowPower(playerId));
+            var finished = _orders.Advance(
+                playerId,
+                Power.LowPower(playerId),
+                defId => _data.HasBuilding(defId) && _data.Building(defId).Role == "power",
+                Tick);
             if (finished is null) {
                 SyncReady(playerId);
                 continue;

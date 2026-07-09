@@ -40,6 +40,8 @@ public sealed class DebugRuntimeState {
     public bool PanUnbound { get; set; }
     /// <summary>When true, draw fog of war. Restored from debug prefs; otherwise seeded from player fog.</summary>
     public bool FogOfWar { get; set; }
+    /// <summary>When true, skip weapon and superweapon cooldown waits.</summary>
+    public bool DisableCooldown { get; set; }
     /// <summary>When true, play enemy base-control VO (training, construction complete, etc.). Off by default.</summary>
     public bool HearEnemyBaseControl { get; set; }
     /// <summary>When true, skip menus on boot and launch the default local skirmish.</summary>
@@ -77,6 +79,8 @@ public sealed class DebugRuntimeState {
     public bool QuickySkirmishRequested { get; set; }
     /// <summary>Debug spawn: tab is <c>infantry</c> or <c>vehicles</c>, count is how many. Returns a terminal line.</summary>
     public Func<string, int, string>? SpawnSidebarUnits { get; set; }
+    /// <summary>Debug resources: toAi true fills every match AI; false fills the local player. Returns a terminal line.</summary>
+    public Func<bool, string>? GiveFund { get; set; }
     public DebugTerminalStyle Style { get; } = new();
 
     public bool ConsumeCloseOverlay() {

@@ -46,6 +46,11 @@ public sealed class DebugCommandParamTests {
         Assert.True(DebugCommandParams.HasTemplate(parms));
         Assert.Equal("intNumber", DebugCommandParams.FromUsage("spawn_infantry <intNumber>")[0].Name);
         Assert.Equal("isEnabled", DebugCommandParams.FromUsage("fog [isEnabled]")[0].Name);
+        var giveFund = DebugCommandParams.FromUsage(GiveFundDebugCommands.Usage);
+        Assert.Single(giveFund);
+        Assert.Equal("toAi", giveFund[0].Name);
+        Assert.False(giveFund[0].Required);
+        Assert.Equal("false", giveFund[0].Default);
     }
 
     [Fact]

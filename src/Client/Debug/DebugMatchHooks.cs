@@ -15,4 +15,8 @@ public static class DebugMatchHooks {
     public static IDebugTerminalWork BeginSpawnWork(MatchPlay match, string tab, int count) {
         return match.DebugBeginSpawnWork(tab, count);
     }
+
+    public static string GiveFund(MatchPlay match, bool toAi) {
+        return match.DebugGiveFund(toAi);
+    }
 }

@@ -21,7 +21,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "pan_unbound", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "end_mission" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "pan_unbound", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -39,9 +39,18 @@ public sealed class DebugTerminalTests {
         Assert.Contains("fog [isEnabled]", help, StringComparison.Ordinal);
         Assert.Contains("Turns fog of war on or off.", help, StringComparison.Ordinal);
         Assert.Contains("Closes the terminal, not the game.", help, StringComparison.Ordinal);
+        Assert.Contains("[PLAYER]", help, StringComparison.Ordinal);
+        Assert.Contains("[DEVELOPER]", help, StringComparison.Ordinal);
+        Assert.Contains(DebugCommandLanes.PlayerBlurb, help, StringComparison.Ordinal);
+        Assert.Contains(DebugCommandLanes.DeveloperBlurb, help, StringComparison.Ordinal);
         Assert.Contains("[DEBUG]", help, StringComparison.Ordinal);
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Group && line.Text.Contains("[DEBUG]", StringComparison.Ordinal));
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Group && line.Text.Contains("[PLAYER]", StringComparison.Ordinal));
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Group && line.Text.Contains("[DEVELOPER]", StringComparison.Ordinal));
+        Assert.Contains(DisableCooldownDebugCommands.Usage, help, StringComparison.Ordinal);
         Assert.Contains("start_skirmish", help, StringComparison.Ordinal);
         Assert.Contains("Starts a default local skirmish", help, StringComparison.Ordinal);
         Assert.Contains("auto_skirmish", help, StringComparison.Ordinal);
@@ -49,6 +58,7 @@ public sealed class DebugTerminalTests {
         Assert.Contains("list_maps", help, StringComparison.Ordinal);
         Assert.Contains("spawn_infantry <intNumber>", help, StringComparison.Ordinal);
         Assert.Contains("spawn_vehicle <intNumber>", help, StringComparison.Ordinal);
+        Assert.Contains(GiveFundDebugCommands.Usage, help, StringComparison.Ordinal);
         Assert.Contains("Does not change the clock.", help, StringComparison.Ordinal);
         Assert.Contains("clock and lighting run together", help, StringComparison.Ordinal);
         Assert.Contains(TimeDebugCommands.TimeOfDayUsage, help, StringComparison.Ordinal);
@@ -166,6 +176,81 @@ public sealed class DebugTerminalTests {
         Assert.Equal("vehicles", tab);
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Output && line.Text.Contains("spawn: 3", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GiveFund_RequiresMatchAndDefaultsToLocal() {
+        var menu = CreateSession();
+        menu.InsertText("give_fund");
+        menu.Submit();
+        Assert.Contains(menu.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("needs a match", StringComparison.OrdinalIgnoreCase));
+
+        var match = CreateSession(inMatch: true);
+        var toAi = true;
+        match.Runtime.GiveFund = ai => {
+            toAi = ai;
+            return "give_fund: ok";
+        };
+        match.InsertText("give_fund");
+        match.Submit();
+        Assert.False(toAi);
+        Assert.Contains(match.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("give_fund: ok", StringComparison.Ordinal));
+
+        match.InsertText("give_fund true");
+        match.Submit();
+        Assert.True(toAi);
+
+        match.InsertText("give_fund false");
+        match.Submit();
+        Assert.False(toAi);
+
+        match.InsertText("give_fund 5000");
+        match.Submit();
+        Assert.Contains(match.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: give_fund", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GiveFund_NotWiredInMatch_Errors() {
+        var session = CreateSession(inMatch: true);
+        session.InsertText("give_fund");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("not wired", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DisableCooldown_TogglesAndDefaultsFalse() {
+        var session = CreateSession();
+        Assert.False(session.Runtime.DisableCooldown);
+        session.InsertText("disable_cooldown");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("disable_cooldown: false", StringComparison.Ordinal));
+
+        session.InsertText("disable_cooldown true");
+        session.Submit();
+        Assert.True(session.Runtime.DisableCooldown);
+        session.InsertText("disable_cooldown false");
+        session.Submit();
+        Assert.False(session.Runtime.DisableCooldown);
+
+        session.InsertText("disable_cooldown nope");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: disable_cooldown", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Help_SplitsPlayerAndDeveloperLanes() {
+        var session = CreateSession();
+        Assert.Equal(DebugCommandAudience.Player, session.Registry.Commands.First(c => c.Name == "help").Audience);
+        Assert.Equal(DebugCommandAudience.Player, session.Registry.Commands.First(c => c.Name == "credits").Audience);
+        Assert.Equal(DebugCommandAudience.Developer, session.Registry.Commands.First(c => c.Name == "disable_cooldown").Audience);
+        Assert.Equal(DebugCommandAudience.Developer, session.Registry.Commands.First(c => c.Name == "give_fund").Audience);
+        Assert.Equal(DebugCommandAudience.Developer, session.Registry.Commands.First(c => c.Name == "fog").Audience);
     }
 
     [Fact]
@@ -885,6 +970,11 @@ public sealed class DebugTerminalTests {
         Assert.True(debug.Ink.R > debug.Ink.G + 80);
         Assert.True(debug.Ink.R > debug.Ink.B + 80);
         Assert.True(debug.FillAlpha <= 24);
+        var developer = DebugGroupPalette.Style("  [DEVELOPER]");
+        Assert.Equal(debug.Ink, developer.Ink);
+        var player = DebugGroupPalette.Style("  [PLAYER]");
+        Assert.NotEqual(debug.Ink, player.Ink);
+        Assert.True(player.Ink.G > player.Ink.R);
         var core = DebugGroupPalette.Style("  [Core]");
         Assert.NotEqual(debug.Ink, core.Ink);
         Assert.True(core.FillAlpha <= 20);

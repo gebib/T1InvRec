@@ -20,6 +20,7 @@ public sealed class BuildingState {
     public string? ProductionDefId;
     public int ProductionRemaining;
     public int Cooldown;
+    public int OverloadTicks;
     public int Footprint = 2;
     public int FootprintW = 2;
     public int FootprintH = 2;

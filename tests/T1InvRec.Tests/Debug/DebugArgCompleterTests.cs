@@ -132,4 +132,12 @@ public sealed class DebugArgCompleterTests {
         Assert.True(session.TabComplete());
         Assert.Equal("time_of_day false ", session.InputLine);
     }
+
+    [Fact]
+    public void TabComplete_GiveFundToggle_FillsTrueFalse() {
+        var session = Session();
+        session.InsertText("give_fund t");
+        Assert.True(session.TabComplete());
+        Assert.Equal("give_fund true ", session.InputLine);
+    }
 }

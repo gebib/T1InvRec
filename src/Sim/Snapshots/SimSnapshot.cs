@@ -55,7 +55,8 @@ public readonly struct SnapshotBuilding {
         int productionRemaining,
         int footprintW = 2,
         int footprintH = 2,
-        int cooldown = 0) {
+        int cooldown = 0,
+        int overloadTicks = 0) {
         Id = id;
         PlayerId = playerId;
         DefId = defId;
@@ -69,6 +70,7 @@ public readonly struct SnapshotBuilding {
         FootprintW = Math.Max(1, footprintW);
         FootprintH = Math.Max(1, footprintH);
         Cooldown = cooldown;
+        OverloadTicks = overloadTicks;
     }
 
     public EntityId Id { get; }
@@ -84,6 +86,7 @@ public readonly struct SnapshotBuilding {
     public int FootprintW { get; }
     public int FootprintH { get; }
     public int Cooldown { get; }
+    public int OverloadTicks { get; }
 }
 
 public readonly struct SnapshotOre {
@@ -147,6 +150,22 @@ public readonly struct SnapshotBridge {
     public bool Intact => Hp > 0;
 }
 
+public readonly struct SnapshotSwBolt {
+    public SnapshotSwBolt(string kind, int playerId, int x, int y, int size) {
+        Kind = kind;
+        PlayerId = playerId;
+        X = x;
+        Y = y;
+        Size = size;
+    }
+
+    public string Kind { get; }
+    public int PlayerId { get; }
+    public int X { get; }
+    public int Y { get; }
+    public int Size { get; }
+}
+
 /// <summary>Immutable-enough view of sim state after a tick.</summary>
 public sealed class SimSnapshot {
     public int Tick { get; init; }
@@ -166,6 +185,9 @@ public sealed class SimSnapshot {
     public IReadOnlyList<SnapshotOre> Ore { get; init; } = [];
     public IReadOnlyList<SnapshotContainer> Containers { get; init; } = [];
     public IReadOnlyList<SnapshotBridge> Bridges { get; init; } = [];
+    public IReadOnlyList<SnapshotSwBolt> SuperweaponBolts { get; init; } = [];
+    public IReadOnlyList<(int X, int Y)> ClearedTrees { get; init; } = [];
+    public IReadOnlyList<bool> HasRadar { get; init; } = [];
     public IReadOnlyList<string?> ReadyToPlace { get; init; } = [];
     public IReadOnlyList<SnapshotQueueJob> Production { get; init; } = [];
     public byte[] FogPlayer0 { get; init; } = [];

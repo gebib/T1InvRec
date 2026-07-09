@@ -6,7 +6,7 @@ namespace T1InvRec.Sim.Economy;
 /*
  * File: src/Sim/Economy/PowerSystem.cs
  *
- * Power generation vs draw. Low power halves production speed (GDD-lite).
+ * Power generation vs draw. Low power pauses most production; power buildings keep building slowly.
  */
 
 /// <summary>Power generation, consumption, and low-power penalties.</summary>

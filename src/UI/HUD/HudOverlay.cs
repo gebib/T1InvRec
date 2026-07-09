@@ -18,7 +18,8 @@ public enum Ra2Tab {
     Buildings,
     Defense,
     Infantry,
-    Vehicles
+    Vehicles,
+    Superweapons
 }
 
 public sealed class HudSlot {
@@ -31,9 +32,12 @@ public sealed class HudSlot {
     public float Progress { get; init; }
     public bool Ready { get; init; }
     public bool Standby { get; init; }
+    public HudPauseKind Pause { get; init; }
     public bool Dimmed { get; init; }
     public int QueueCount { get; init; }
     public int OwnedCount { get; init; }
+    public bool CameoClock { get; init; }
+    public bool ReadyDot { get; init; }
 }
 
 /// <summary>In-match RA2-style right sidebar.</summary>
@@ -57,6 +61,10 @@ public sealed class HudOverlay {
     public bool DefenseUnlocked { get; set; }
     public bool InfantryUnlocked { get; set; }
     public bool VehiclesUnlocked { get; set; }
+    public bool SuperweaponsUnlocked { get; set; }
+    public bool SuperweaponReady { get; set; }
+    public bool HasRadar { get; set; }
+    public IReadOnlyList<SwClockRow> SuperweaponClocks { get; set; } = [];
     public IReadOnlyList<HudSlot> Slots { get; set; } = [];
     public int SlotCapacity { get; set; }
     public UiTypeface? Typeface { get; set; }
@@ -84,7 +92,7 @@ public sealed class HudOverlay {
 
     private Rectangle _repairRect;
     private Rectangle _sellRect;
-    private Rectangle[] _tabRects = new Rectangle[4];
+    private Rectangle[] _tabRects = new Rectangle[5];
     private readonly List<Rectangle> _slotRects = [];
     private Rectangle _returnRect;
     private bool _prevDown;
@@ -135,7 +143,7 @@ public sealed class HudOverlay {
 
         int Px(int design) => Math.Max(1, (int)MathF.Round(design * _uiScale));
         _pad = Px(10);
-        _creditsH = Px(62);
+        _creditsH = Px(78);
         var btnH = Px(34);
         var tabH = Px(56);
         var slotH = Px(92);
@@ -151,9 +159,12 @@ public sealed class HudOverlay {
         _repairRect = new Rectangle(x + _pad, y, btnW, btnH);
         _sellRect = new Rectangle(_repairRect.Right + _pad, y, btnW, btnH);
         y = _repairRect.Bottom + _pad;
-        var tabW = inner / 4;
-        for (var i = 0; i < 4; i++) {
-            _tabRects[i] = new Rectangle(x + _pad + i * tabW, y, tabW - 2, tabH);
+        const int tabCount = 5;
+        var tabW = inner / tabCount;
+        for (var i = 0; i < _tabRects.Length; i++) {
+            _tabRects[i] = i < tabCount
+                ? new Rectangle(x + _pad + i * tabW, y, tabW - 2, tabH)
+                : Rectangle.Empty;
         }
 
         y = _tabRects[0].Bottom + _pad;
@@ -218,8 +229,8 @@ public sealed class HudOverlay {
         _hoverRepair = _repairRect.Contains(pos);
         _hoverSell = _sellRect.Contains(pos);
         _hoverTab = -1;
-        for (var i = 0; i < 4; i++) {
-            if (_tabRects[i].Contains(pos)) {
+        for (var i = 0; i < _tabRects.Length; i++) {
+            if (_tabRects[i].Width > 0 && _tabRects[i].Contains(pos)) {
                 _hoverTab = i;
             }
         }
@@ -284,8 +295,8 @@ public sealed class HudOverlay {
             return;
         }
 
-        for (var i = 0; i < 4; i++) {
-            if (_tabRects[i].Contains(pos) && TabUnlocked((Ra2Tab)i)) {
+        for (var i = 0; i < _tabRects.Length; i++) {
+            if (_tabRects[i].Width > 0 && _tabRects[i].Contains(pos) && TabUnlocked((Ra2Tab)i)) {
                 TabPicked?.Invoke((Ra2Tab)i);
                 return;
             }
@@ -300,7 +311,7 @@ public sealed class HudOverlay {
             }
         }
 
-        if (MinimapBounds.Contains(pos)) {
+        if (MinimapBounds.Contains(pos) && HasRadar && !LowPower) {
             var u = (pos.X - MinimapBounds.X) / (float)MinimapBounds.Width;
             var v = (pos.Y - MinimapBounds.Y) / (float)MinimapBounds.Height;
             MinimapClicked?.Invoke(u, v);
@@ -339,18 +350,19 @@ public sealed class HudOverlay {
         }
 
         DrawText(batch, font, line1, new Vector2(bar.X + 8, bar.Y + 6), new Color(232, 196, 110), Type(UiType.Small));
-        DrawText(batch, font, line2, new Vector2(bar.X + 8, bar.Y + 6 + UiTypeface.LineBox(Type(UiType.Small), line1)), LowPower ? UiTheme.Orange : UiTheme.CyanSoft, Type(UiType.Small));
+        DrawText(batch, font, line2, new Vector2(bar.X + 8, bar.Y + 6 + UiTypeface.LineBox(Type(UiType.Small), line1)), LowPower ? new Color(255, 72, 48) : PowerColor(), Type(UiType.Small));
         DrawPowerBar(batch, pixel, bar);
 
         var radar = new Rectangle(MinimapBounds.X - 5, MinimapBounds.Y - 5, MinimapBounds.Width + 10, MinimapBounds.Height + 10);
         Fill(batch, pixel, radar, new Color(52, 58, 66));
         Bevel(batch, pixel, radar, raised: true);
         UiPixel.Border(batch, pixel, MinimapBounds, Color.Black, 2);
+        DrawMinimapPlaceholder(batch, pixel, font, textures);
 
         DrawChromeButton(batch, pixel, font, textures, _repairRect, "REPAIR", "btn_repair", RepairMode, _hoverRepair);
         DrawChromeButton(batch, pixel, font, textures, _sellRect, "SELL", "btn_sell", SellMode, _hoverSell);
 
-        var tabStrip = Rectangle.Union(_tabRects[0], _tabRects[3]);
+        var tabStrip = Rectangle.Union(_tabRects[0], _tabRects[4]);
         tabStrip.Inflate(2, 2);
         Fill(batch, pixel, tabStrip, new Color(58, 64, 72));
         Bevel(batch, pixel, tabStrip, raised: true);
@@ -358,6 +370,7 @@ public sealed class HudOverlay {
         DrawTab(batch, pixel, textures, _tabRects[1], "tab_defense", Tab == Ra2Tab.Defense, DefenseUnlocked, _hoverTab == 1);
         DrawTab(batch, pixel, textures, _tabRects[2], "tab_infantry", Tab == Ra2Tab.Infantry, InfantryUnlocked, _hoverTab == 2);
         DrawTab(batch, pixel, textures, _tabRects[3], "tab_vehicles", Tab == Ra2Tab.Vehicles, VehiclesUnlocked, _hoverTab == 3);
+        DrawTab(batch, pixel, textures, _tabRects[4], "tab_superweapons", Tab == Ra2Tab.Superweapons, SuperweaponsUnlocked, _hoverTab == 4, SuperweaponReady, Time);
 
         for (var i = 0; i < _slotRects.Count; i++) {
             var rect = VisibleSlot(_slotRects[i]);
@@ -381,9 +394,12 @@ public sealed class HudOverlay {
                 var box = SquareInside(new Rectangle(rect.X + 6, rect.Y + 4, rect.Width - 12, Math.Max(24, rect.Height - 24)));
                 var dest = Contain(painted.Width, painted.Height, box);
                 batch.Draw(painted, dest, iconTint);
+                if (slot.CameoClock && slot.Progress < 0.999f) {
+                    DrawCameoClock(batch, pixel, dest, slot.Progress);
+                }
             }
 
-            if (slot.InProgress) {
+            if (slot.InProgress && !slot.CameoClock) {
                 var h = (int)(rect.Height * (1f - slot.Progress));
                 Fill(batch, pixel, new Rectangle(rect.X, rect.Y, rect.Width, h), new Color(0, 0, 0, 160));
             }
@@ -392,20 +408,19 @@ public sealed class HudOverlay {
                 Fill(batch, pixel, rect, new Color(0, 0, 0, 140));
             }
 
-            if (slot.Standby) {
+            if (slot.Pause != HudPauseKind.None) {
                 Fill(batch, pixel, rect, new Color(8, 12, 18, 150));
-                var standby = "STANDBY";
-                var standbySize = Measure(font, standby, Type(UiType.Caption));
-                DrawText(
-                    batch,
-                    font,
-                    standby,
-                    new Vector2(rect.X + (rect.Width - standbySize.X) / 2f, rect.Y + (rect.Height - standbySize.Y) / 2f - 4),
-                    new Color(255, 214, 96),
-                    Type(UiType.Caption));
+                DrawPauseBanner(batch, font, rect, slot.Pause);
             }
 
-            if (slot.Ready && (int)(Time * 4) % 2 == 0) {
+            if (slot.ReadyDot && slot.Ready) {
+                var flash = (int)(Time * 6) % 2 == 0;
+                var dot = new Rectangle(rect.Right - 16, rect.Bottom - 16, 10, 10);
+                Fill(batch, pixel, dot, flash ? new Color(255, 32, 24) : new Color(120, 16, 12));
+                UiPixel.Border(batch, pixel, dot, new Color(40, 0, 0), 1);
+            }
+
+            if (slot.Ready && !slot.ReadyDot && (int)(Time * 4) % 2 == 0) {
                 UiPixel.Border(batch, pixel, rect, Color.Lime, 2);
             }
 
@@ -419,7 +434,7 @@ public sealed class HudOverlay {
             var label = FitLabel(font, slot.Label, rect.Width - 8, Type(UiType.Caption));
             var labelColor = slot.Locked || slot.Dimmed ? UiTheme.TextMuted : hover ? UiTheme.Orange : Color.White;
             var labelH = Measure(font, label, Type(UiType.Caption)).Y;
-            if (rect.Height > labelH + 4 && !slot.Standby) {
+            if (rect.Height > labelH + 4 && slot.Pause == HudPauseKind.None) {
                 DrawText(batch, font, label, new Vector2(rect.X + 4, rect.Bottom - labelH - 3), labelColor, Type(UiType.Caption));
             }
         }
@@ -476,6 +491,7 @@ public sealed class HudOverlay {
         UiPixel.Border(batch, pixel, box, UiTheme.Cyan, 1);
         Fill(batch, pixel, new Rectangle(box.X + 1, box.Y + 1, box.Width - 2, 1), new Color(94, 220, 255, 80));
         DrawText(batch, font, text, new Vector2(box.X + 14, box.Y + 5), UiTheme.CyanSoft, Type(UiType.Title));
+        DrawSuperweaponClocks(batch, pixel, font, box.Bottom + 8);
     }
 
     private void DrawCountBadge(
@@ -508,6 +524,7 @@ public sealed class HudOverlay {
         Ra2Tab.Defense => DefenseUnlocked,
         Ra2Tab.Infantry => InfantryUnlocked,
         Ra2Tab.Vehicles => VehiclesUnlocked,
+        Ra2Tab.Superweapons => SuperweaponsUnlocked,
         _ => false
     };
 
@@ -566,12 +583,19 @@ public sealed class HudOverlay {
         string iconKey,
         bool on,
         bool unlocked,
-        bool hover) {
+        bool hover,
+        bool alert = false,
+        float time = 0f) {
         var fill = !unlocked ? new Color(22, 24, 28) : on ? new Color(16, 42, 56) : hover ? new Color(52, 60, 70) : new Color(40, 46, 54);
+        if (alert && (int)(time * 6) % 2 == 0) {
+            fill = on ? new Color(72, 22, 18) : new Color(96, 28, 22);
+        }
+
         Fill(batch, pixel, rect, fill);
         Bevel(batch, pixel, rect, raised: unlocked && !on);
-        if (unlocked && (on || hover)) {
-            UiPixel.Border(batch, pixel, rect, on ? UiTheme.Cyan : UiTheme.CyanSoft, on ? 2 : 1);
+        if (unlocked && (on || hover || alert)) {
+            var pulse = alert && (int)(time * 6) % 2 == 0;
+            UiPixel.Border(batch, pixel, rect, pulse ? new Color(255, 48, 32) : on ? UiTheme.Cyan : UiTheme.CyanSoft, pulse || on ? 2 : 1);
             if (on) {
                 Fill(batch, pixel, new Rectangle(rect.X + 2, rect.Y + 2, rect.Width - 4, 2), new Color(0, 163, 255, 90));
             }
@@ -581,6 +605,7 @@ public sealed class HudOverlay {
             var dest = Contain(icon.Width, icon.Height, new Rectangle(rect.X + 3, rect.Y + 3, rect.Width - 6, rect.Height - 6));
             var tint = !unlocked
                 ? new Color(118, 152, 162)
+                : alert && (int)(time * 6) % 2 == 0 ? Color.White
                 : on ? Color.White
                 : hover ? new Color(210, 245, 255)
                 : new Color(170, 220, 230);
@@ -651,19 +676,180 @@ public sealed class HudOverlay {
         public Color Color { get; }
     }
 
+    public readonly struct SwClockRow {
+        public SwClockRow(string name, Color color, string time, bool ready) {
+            Name = name;
+            Color = color;
+            Time = time;
+            Ready = ready;
+        }
+
+        public string Name { get; }
+        public Color Color { get; }
+        public string Time { get; }
+        public bool Ready { get; }
+    }
+
     private static void Fill(SpriteBatch batch, Texture2D pixel, Rectangle bounds, Color color) {
         UiPixel.Fill(batch, pixel, bounds, color);
     }
 
     private void DrawPowerBar(SpriteBatch batch, Texture2D pixel, Rectangle bar) {
-        var track = new Rectangle(bar.X + 8, bar.Bottom - 9, bar.Width - 16, 5);
+        var track = new Rectangle(bar.X + 8, bar.Bottom - 16, bar.Width - 16, 10);
         Fill(batch, pixel, track, new Color(8, 10, 14));
-        var need = Math.Max(1, PowerRequired);
-        var frac = PowerRequired <= 0 ? 1f : Math.Clamp(PowerProvided / (float)need, 0f, 1f);
-        var fillW = Math.Max(0, (int)((track.Width - 2) * frac));
-        if (fillW > 0) {
-            Fill(batch, pixel, new Rectangle(track.X + 1, track.Y + 1, fillW, track.Height - 2), LowPower ? UiTheme.Orange : UiTheme.Cyan);
+        UiPixel.Border(batch, pixel, track, new Color(20, 24, 30), 1);
+        var need = Math.Max(0, PowerRequired);
+        var have = Math.Max(0, PowerProvided);
+        var cap = Math.Max(1, Math.Max(need, have));
+        var haveW = Math.Max(0, (int)((track.Width - 2) * (have / (float)cap)));
+        if (haveW > 0) {
+            var fill = PowerBarFill();
+            if (LowPower) {
+                var pulse = 0.55f + 0.45f * (0.5f + 0.5f * MathF.Sin(Time * 8f));
+                fill = Color.Lerp(new Color(90, 12, 8), fill, pulse);
+            }
+
+            Fill(batch, pixel, new Rectangle(track.X + 1, track.Y + 1, haveW, track.Height - 2), fill);
         }
+
+        if (need > 0 && need < cap) {
+            var mark = track.X + 1 + (int)((track.Width - 2) * (need / (float)cap));
+            Fill(batch, pixel, new Rectangle(mark, track.Y - 2, 2, track.Height + 4), Color.White);
+        }
+    }
+
+    private Color PowerBarFill() {
+        if (PowerRequired <= 0) {
+            return new Color(48, 220, 140);
+        }
+
+        var ratio = PowerProvided / (float)PowerRequired;
+        if (ratio < 1f) {
+            return Color.Lerp(new Color(220, 24, 18), new Color(255, 160, 32), Math.Clamp(ratio, 0f, 1f));
+        }
+
+        if (ratio < 1.25f) {
+            return new Color(255, 214, 64);
+        }
+
+        if (ratio < 1.8f) {
+            return new Color(80, 220, 120);
+        }
+
+        return new Color(48, 210, 255);
+    }
+
+    private Color PowerColor() => PowerBarFill();
+
+    private void DrawMinimapPlaceholder(
+        SpriteBatch batch,
+        Texture2D pixel,
+        SpriteFont font,
+        IReadOnlyDictionary<string, Texture2D> textures) {
+        if (HasRadar && !LowPower) {
+            return;
+        }
+
+        Fill(batch, pixel, MinimapBounds, new Color(6, 8, 12));
+        if (HasRadar && LowPower && textures.TryGetValue("faction_emblem", out var emblem)) {
+            var destBox = MinimapBounds;
+            destBox.Inflate(-12, -12);
+            var dest = Contain(emblem.Width, emblem.Height, destBox);
+            var pulse = 0.7f + 0.3f * (0.5f + 0.5f * MathF.Sin(Time * 4f));
+            batch.Draw(emblem, dest, Color.White * pulse);
+            var label = "LOW POWER";
+            var size = Measure(font, label, Type(UiType.Caption));
+            DrawText(batch, font, label, new Vector2(MinimapBounds.X + (MinimapBounds.Width - size.X) / 2f, MinimapBounds.Bottom - size.Y - 6), new Color(255, 80, 48), Type(UiType.Caption));
+            return;
+        }
+
+        var off = HasRadar ? "RADAR OFFLINE" : "NO RADAR";
+        var offSize = Measure(font, off, Type(UiType.Small));
+        DrawText(
+            batch,
+            font,
+            off,
+            new Vector2(MinimapBounds.X + (MinimapBounds.Width - offSize.X) / 2f, MinimapBounds.Y + (MinimapBounds.Height - offSize.Y) / 2f),
+            new Color(120, 140, 150),
+            Type(UiType.Small));
+    }
+
+    private void DrawSuperweaponClocks(SpriteBatch batch, Texture2D pixel, SpriteFont font, int top) {
+        if (SuperweaponClocks.Count == 0) {
+            return;
+        }
+
+        var y = top;
+        foreach (var row in SuperweaponClocks) {
+            var label = row.Ready ? row.Name + "  READY" : row.Name + "  " + row.Time;
+            var size = Measure(font, label, Type(UiType.Small));
+            var box = new Rectangle((Sidebar.X - (int)size.X) / 2 - 16, y, (int)size.X + 32, (int)size.Y + 10);
+            Fill(batch, pixel, box, new Color(8, 12, 18, 230));
+            UiPixel.Border(batch, pixel, box, row.Color, 2);
+            Fill(batch, pixel, new Rectangle(box.X, box.Y, 6, box.Height), row.Color);
+            var ink = row.Ready && (int)(Time * 5) % 2 == 0 ? Color.White : Color.Lerp(row.Color, Color.White, 0.55f);
+            DrawText(batch, font, label, new Vector2(box.X + 14, box.Y + 4), ink, Type(UiType.Small));
+            y = box.Bottom + 4;
+        }
+    }
+
+    private void DrawPauseBanner(SpriteBatch batch, SpriteFont font, Rectangle rect, HudPauseKind kind) {
+        var banner = HudPauseCopy.Banner(kind);
+        if (string.IsNullOrWhiteSpace(banner)) {
+            return;
+        }
+
+        var scale = Type(UiType.Caption);
+        var color = kind == HudPauseKind.Standby ? new Color(255, 214, 96) : new Color(255, 96, 64);
+        var lines = banner.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var fitted = new string[lines.Length];
+        var heights = new float[lines.Length];
+        var totalH = 0f;
+        for (var i = 0; i < lines.Length; i++) {
+            fitted[i] = FitLabel(font, lines[i].Trim(), rect.Width - 8, scale);
+            heights[i] = Measure(font, fitted[i], scale).Y;
+            totalH += heights[i];
+        }
+
+        var y = rect.Y + (rect.Height - totalH) / 2f - 2;
+        for (var i = 0; i < fitted.Length; i++) {
+            var size = Measure(font, fitted[i], scale);
+            DrawText(batch, font, fitted[i], new Vector2(rect.X + (rect.Width - size.X) / 2f, y), color, scale);
+            y += heights[i];
+        }
+    }
+
+    private static void DrawCameoClock(SpriteBatch batch, Texture2D pixel, Rectangle dest, float revealed) {
+        var cx = dest.X + dest.Width / 2f;
+        var cy = dest.Y + dest.Height / 2f;
+        var radius = Math.Max(dest.Width, dest.Height) * 0.72f;
+        const int slices = 28;
+        var start = (int)MathF.Floor(revealed * slices);
+        for (var i = start; i < slices; i++) {
+            var a0 = -MathF.PI / 2f + i * (MathF.PI * 2f / slices);
+            var a1 = a0 + MathF.PI * 2f / slices;
+            var p0 = new Vector2(cx + MathF.Cos(a0) * radius, cy + MathF.Sin(a0) * radius);
+            var p1 = new Vector2(cx + MathF.Cos(a1) * radius, cy + MathF.Sin(a1) * radius);
+            DrawTri(batch, pixel, new Vector2(cx, cy), p0, p1, new Color(0, 0, 0, 170));
+        }
+    }
+
+    private static void DrawTri(SpriteBatch batch, Texture2D pixel, Vector2 a, Vector2 b, Vector2 c, Color color) {
+        DrawSeg(batch, pixel, a, b, color);
+        DrawSeg(batch, pixel, b, c, color);
+        DrawSeg(batch, pixel, c, a, color);
+        var mid = (a + b + c) / 3f;
+        batch.Draw(pixel, new Rectangle((int)mid.X - 1, (int)mid.Y - 1, 3, 3), color);
+    }
+
+    private static void DrawSeg(SpriteBatch batch, Texture2D pixel, Vector2 a, Vector2 b, Color color) {
+        var d = b - a;
+        var len = d.Length();
+        if (len < 1f) {
+            return;
+        }
+
+        batch.Draw(pixel, a, null, color, MathF.Atan2(d.Y, d.X), Vector2.Zero, new Vector2(len, 3f), SpriteEffects.None, 0f);
     }
 
     private static void Bevel(SpriteBatch batch, Texture2D pixel, Rectangle bounds, bool raised) {

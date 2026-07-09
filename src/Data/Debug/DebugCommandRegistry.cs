@@ -6,6 +6,7 @@ public sealed class DebugCommandDefinition {
     public required string Summary { get; init; }
     public required string Group { get; init; }
     public required Action<DebugCommandContext> Execute { get; init; }
+    public DebugCommandAudience Audience { get; init; } = DebugCommandAudience.Developer;
     public IReadOnlyList<DebugCommandParam> Params { get; init; } = [];
 }
 
@@ -78,6 +79,21 @@ public sealed class DebugCommandRegistry {
     }
 
     public void Register(string name, string usage, string summary, string group, Action<DebugCommandContext> execute, params string[] aliases) {
+        Register(name, usage, summary, group, DebugCommandAudience.Developer, execute, aliases);
+    }
+
+    public void RegisterPlayer(string name, string usage, string summary, string group, Action<DebugCommandContext> execute, params string[] aliases) {
+        Register(name, usage, summary, group, DebugCommandAudience.Player, execute, aliases);
+    }
+
+    public void Register(
+        string name,
+        string usage,
+        string summary,
+        string group,
+        DebugCommandAudience audience,
+        Action<DebugCommandContext> execute,
+        params string[] aliases) {
         if (string.IsNullOrWhiteSpace(name)) {
             throw new ArgumentException("Command name is required.", nameof(name));
         }
@@ -87,6 +103,7 @@ public sealed class DebugCommandRegistry {
             Usage = usage,
             Summary = summary ?? "",
             Group = group,
+            Audience = audience,
             Execute = execute,
             Params = DebugCommandParams.FromUsage(usage)
         };

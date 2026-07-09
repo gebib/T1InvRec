@@ -15,6 +15,7 @@ public sealed class PathGrid {
     private readonly byte[] _kind;
     private readonly bool[] _bridgeDown;
     private readonly bool[] _blocked;
+    private readonly bool[] _tree;
 
     public const byte KindLand = 0;
     public const byte KindWater = 1;
@@ -27,6 +28,7 @@ public sealed class PathGrid {
         _kind = new byte[n];
         _bridgeDown = new bool[n];
         _blocked = new bool[n];
+        _tree = new bool[n];
         for (var y = 0; y < Height; y++) {
             for (var x = 0; x < Width; x++) {
                 var i = y * Width + x;
@@ -38,6 +40,10 @@ public sealed class PathGrid {
                 };
                 if (!map.InPlayable(x, y) || t == 'T') {
                     _blocked[i] = true;
+                }
+
+                if (t == 'T') {
+                    _tree[i] = true;
                 }
             }
         }
@@ -80,6 +86,21 @@ public sealed class PathGrid {
         }
 
         return !_blocked[i];
+    }
+
+    public bool ClearTree(int x, int y) {
+        if ((uint)x >= (uint)Width || (uint)y >= (uint)Height) {
+            return false;
+        }
+
+        var i = y * Width + x;
+        if (!_tree[i]) {
+            return false;
+        }
+
+        _tree[i] = false;
+        _blocked[i] = false;
+        return true;
     }
 
     public void SetBridgeDown(int x, int y, bool down) {

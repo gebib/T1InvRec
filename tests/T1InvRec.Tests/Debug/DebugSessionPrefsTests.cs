@@ -12,6 +12,7 @@ public sealed class DebugSessionPrefsTests {
             PanUnbound = true,
             FogOfWar = false,
             HearEnemyBaseControl = true,
+            DisableCooldown = true,
             GameSpeedSetting = 8,
             DayNightCycleSpeed = -2,
             FreezeDay = true,
@@ -39,6 +40,7 @@ public sealed class DebugSessionPrefsTests {
         Assert.True(dest.PanUnbound);
         Assert.False(dest.FogOfWar);
         Assert.True(dest.HearEnemyBaseControl);
+        Assert.True(dest.DisableCooldown);
         Assert.Equal(8, dest.GameSpeedSetting);
         Assert.Equal(8f, dest.SimSpeed);
         Assert.Equal(-2, dest.DayNightCycleSpeed);

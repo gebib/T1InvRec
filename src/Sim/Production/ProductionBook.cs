@@ -146,14 +146,25 @@ public sealed class ProductionBook {
     }
 
     /// <summary>Counts down the front job. Returns a completed unit (removed) or a building that just became ready (kept).</summary>
-    public ProductionJob? Advance(int playerId, bool stall) {
+    public ProductionJob? Advance(int playerId, bool stall, Func<string, bool>? slowUnderStall = null, int tick = 0) {
+        if (stall && slowUnderStall is not null) {
+            PromoteSlowJob(playerId, slowUnderStall);
+        }
+
         var front = Front(playerId);
         if (front is null || front.Standby || front.Ready) {
             return null;
         }
 
-        if (stall && front.Remaining % 2 == 1) {
-            return null;
+        if (stall) {
+            var slow = slowUnderStall?.Invoke(front.DefId) == true;
+            if (slowUnderStall is not null && !slow) {
+                return null;
+            }
+
+            if ((tick & 1) != 0) {
+                return null;
+            }
         }
 
         front.Remaining--;
@@ -168,6 +179,33 @@ public sealed class ProductionBook {
 
         _jobs[playerId].RemoveAt(0);
         return front;
+    }
+
+    private void PromoteSlowJob(int playerId, Func<string, bool> slowUnderStall) {
+        if (!InRange(playerId)) {
+            return;
+        }
+
+        var jobs = _jobs[playerId];
+        if (jobs.Count == 0) {
+            return;
+        }
+
+        var front = jobs[0];
+        if (front.Ready || slowUnderStall(front.DefId)) {
+            return;
+        }
+
+        for (var i = 1; i < jobs.Count; i++) {
+            if (jobs[i].Ready || !slowUnderStall(jobs[i].DefId)) {
+                continue;
+            }
+
+            var job = jobs[i];
+            jobs.RemoveAt(i);
+            jobs.Insert(0, job);
+            return;
+        }
     }
 
     public void MixChecksum(ref uint hash) {

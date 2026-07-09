@@ -11,7 +11,7 @@ public static class MenuDebugCommands {
         registry.Register("mp_intro", "mp_intro [isEnabled]", "Sets the first-time multiplayer flag.", "Menu", MpFirstTime, "mp_first", "mp_first_time", "mp-first-time");
         registry.Register("set_rank", "set_rank <rank>", "Sets player rank by name or 0-11.", "Menu", SetRank, "set-rank");
         registry.Register("hide_status", "hide_status [isEnabled]", "Hides or shows the menu service-status line.", "Menu", HideServiceStatus, "hide_svc", "hide_service_status");
-        registry.Register("show_keys", "show_keys [isEnabled]", "Shows or hides menu keybind hints.", "Menu", ShowMenuKeys, "show_mk", "show_menu_keys", "show-menu-keys");
+        registry.RegisterPlayer("show_keys", "show_keys [isEnabled]", "Shows or hides menu keybind hints.", "Menu", ShowMenuKeys, "show_mk", "show_menu_keys", "show-menu-keys");
         registry.Register("goto", "goto <screen>", "Opens a named menu screen.", "Menu", Goto);
     }
 

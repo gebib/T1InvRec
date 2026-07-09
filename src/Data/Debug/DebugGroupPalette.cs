@@ -13,6 +13,8 @@ public static class DebugGroupPalette {
 
     private static readonly Dictionary<string, DebugRgb> Named = new(StringComparer.OrdinalIgnoreCase) {
         ["DEBUG"] = DebugInk,
+        ["DEVELOPER"] = DebugInk,
+        ["PLAYER"] = new(120, 232, 168),
         ["Core"] = new(186, 224, 255),
         ["Terminal"] = new(255, 198, 104),
         ["Menu"] = new(224, 186, 255),
@@ -53,7 +55,8 @@ public static class DebugGroupPalette {
     }
 
     public static bool IsDebug(string group) {
-        return group.Equals("DEBUG", StringComparison.OrdinalIgnoreCase);
+        return group.Equals("DEBUG", StringComparison.OrdinalIgnoreCase)
+            || group.Equals("DEVELOPER", StringComparison.OrdinalIgnoreCase);
     }
 
     public static DebugRgb InkFor(string group) {

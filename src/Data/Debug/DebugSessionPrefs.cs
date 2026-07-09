@@ -13,6 +13,7 @@ public sealed class DebugSessionPrefs {
     public bool PanUnbound { get; set; }
     public bool FogOfWar { get; set; } = true;
     public bool HearEnemyBaseControl { get; set; }
+    public bool DisableCooldown { get; set; }
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
     /// <summary>When true, the clock and lighting stay at <see cref="TimeOfDay"/> across matches.</summary>
@@ -46,6 +47,7 @@ public sealed class DebugSessionPrefs {
             PanUnbound = runtime.PanUnbound,
             FogOfWar = runtime.FogOfWar,
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
+            DisableCooldown = runtime.DisableCooldown,
             GameSpeedSetting = runtime.GameSpeedSetting,
             DayNightCycleSpeed = runtime.DayNightCycleSpeed,
             FreezeDay = runtime.FreezeDay,
@@ -77,6 +79,7 @@ public sealed class DebugSessionPrefs {
         runtime.PanUnbound = PanUnbound;
         runtime.FogOfWar = FogOfWar;
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;
+        runtime.DisableCooldown = DisableCooldown;
         runtime.GameSpeedSetting = Math.Clamp(GameSpeedSetting, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.DayNightCycleSpeed = Math.Clamp(DayNightCycleSpeed, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.SimSpeed = DebugTimeScale.Multiplier(runtime.GameSpeedSetting);

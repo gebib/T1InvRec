@@ -274,6 +274,7 @@ public class Game1 : Game {
             _match.PanUnbound = _terminal.Session.Runtime.PanUnbound;
             _match.FogOfWar = _terminal.Session.Runtime.FogOfWar;
             _match.HearEnemyBaseControl = _terminal.Session.Runtime.HearEnemyBaseControl;
+            _match.DisableCooldowns = _terminal.Session.Runtime.DisableCooldown;
             _match.AutoSkirmish = _terminal.Session.Runtime.AutoSkirmish;
             _match.AutoSkirmishDifficulty = _terminal.Session.Runtime.AutoSkirmishDifficulty;
             _match.AutoSkirmishMapLabel = AutoSkirmishMaps.Status(
@@ -705,6 +706,7 @@ public class Game1 : Game {
             },
             SpawnSidebarUnits = (tab, count) => DebugMatchHooks.SpawnSidebar(_match, tab, count),
             BeginSpawnWork = (tab, count) => DebugMatchHooks.BeginSpawnWork(_match, tab, count),
+            GiveFund = toAi => DebugMatchHooks.GiveFund(_match, toAi),
             ListMaps = () => AutoSkirmishMaps.All(_pack),
             Assets = () => _pack is null ? DebugAssetIndex.FromMaps(AutoSkirmishMaps.All()) : DebugAssetIndex.FromPack(_pack)
         };

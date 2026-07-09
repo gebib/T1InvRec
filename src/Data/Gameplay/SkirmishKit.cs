@@ -135,10 +135,28 @@ public static class SkirmishKit {
             return "icon_repair";
         }
 
-        if (id.Contains("antimatter", StringComparison.Ordinal) || id.Contains("tempest", StringComparison.Ordinal)
-            || id.Contains("tsar", StringComparison.Ordinal) || id.Contains("swarm", StringComparison.Ordinal)
-            || id.Contains("gravity", StringComparison.Ordinal) || id.Contains("event_horizon", StringComparison.Ordinal)) {
-            return "icon_superweapon";
+        if (id.Contains("antimatter", StringComparison.Ordinal)) {
+            return "AntimatterAnnihilator";
+        }
+
+        if (id.Contains("tempest", StringComparison.Ordinal)) {
+            return "TempestGenerator";
+        }
+
+        if (id.Contains("tsar", StringComparison.Ordinal)) {
+            return "TsarDevastator";
+        }
+
+        if (id.Contains("swarm", StringComparison.Ordinal)) {
+            return "SwarmProtocol";
+        }
+
+        if (id.Contains("gravity", StringComparison.Ordinal)) {
+            return "GravityInverter";
+        }
+
+        if (id.Contains("event_horizon", StringComparison.Ordinal)) {
+            return "EventHorizonWeapon";
         }
 
         if (id.Contains("ranger", StringComparison.Ordinal) || id.Contains("red_guard", StringComparison.Ordinal)
