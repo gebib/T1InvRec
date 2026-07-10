@@ -25,7 +25,7 @@ public static class FormationLine {
     public const int StampRadius = 26;
     public const int MinMembers = 2;
     public const int MaxStrokes = 50;
-    public const float GhostSeconds = 8f;
+    public const float GhostSeconds = 10f;
 
     /// <summary>Comfortable stand spacing (~one infantry diameter plus a little air).</summary>
     public static int Spacing => CollisionBody.InfantryRadius * 2 + 40;
@@ -72,6 +72,18 @@ public static class FormationLine {
         public IReadOnlyList<Point> Points { get; }
         public float Alpha { get; }
         public IReadOnlyList<Stamp> Dots { get; }
+    }
+
+    /// <summary>Currently selected units leave their old line and take the new one.</summary>
+    public static List<Member> Followers(IReadOnlyList<Member> squad, IReadOnlyCollection<int> selected) {
+        var follow = new List<Member>();
+        foreach (var member in squad) {
+            if (selected.Contains(member.Id)) {
+                follow.Add(member);
+            }
+        }
+
+        return follow;
     }
 
     public static void CapOldest<T>(List<T> items, int max) {

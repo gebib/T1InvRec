@@ -202,6 +202,20 @@ public static class PlacementRules {
         int nearY,
         int width,
         int height) {
+        return FindSpot(grid, buildings, units, economy, playerId, nearX, nearY, width, height, requireShore: false);
+    }
+
+    public static (int X, int Y)? FindSpot(
+        PathGrid grid,
+        BuildingStore buildings,
+        UnitStore units,
+        EconomySystem economy,
+        int playerId,
+        int nearX,
+        int nearY,
+        int width,
+        int height,
+        bool requireShore) {
         for (var r = 0; r < BuildRadiusTiles + 4; r++) {
             for (var dy = -r; dy <= r; dy++) {
                 for (var dx = -r; dx <= r; dx++) {
@@ -211,10 +225,42 @@ public static class PlacementRules {
 
                     var x = nearX + dx;
                     var y = nearY + dy;
-                    if (CanPlace(grid, buildings, units, economy, playerId, x, y, width, height, requireRadius: true)) {
-                        return (x, y);
+                    if (!CanPlace(grid, buildings, units, economy, playerId, x, y, width, height, requireRadius: true)) {
+                        continue;
                     }
+
+                    if (requireShore && !grid.AdjacentWater(x, y, width, height)) {
+                        continue;
+                    }
+
+                    return (x, y);
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Search around every completed owned building so a growing base can still place.</summary>
+    public static (int X, int Y)? FindSpotInBase(
+        PathGrid grid,
+        BuildingStore buildings,
+        UnitStore units,
+        EconomySystem economy,
+        int playerId,
+        int width,
+        int height,
+        bool requireShore) {
+        foreach (var building in buildings.Alive) {
+            if (building.PlayerId != playerId || !building.IsComplete) {
+                continue;
+            }
+
+            var hit = FindSpot(
+                grid, buildings, units, economy, playerId,
+                building.TileX, building.TileY, width, height, requireShore);
+            if (hit is not null) {
+                return hit;
             }
         }
 

@@ -216,6 +216,18 @@ public sealed class FormationLineTests {
     }
 
     [Fact]
+    public void Followers_AreTheSelectedUnitsEvenIfOthersAreSeated() {
+        var squad = new List<FormationLine.Member> { new(1, 1), new(2, 1), new(3, 1) };
+        var follow = FormationLine.Followers(squad, new HashSet<int> { 2, 3 });
+        Assert.Equal(new[] { 2, 3 }, follow.Select(m => m.Id).ToArray());
+    }
+
+    [Fact]
+    public void Ghosts_LastTenSeconds() {
+        Assert.Equal(10f, FormationLine.GhostSeconds);
+    }
+
+    [Fact]
     public void Paint_IncludesLiveTipWhilePaused() {
         var poly = new List<FormationLine.Point> { new(0, 0), new(200, 0) };
         var paint = FormationLine.Paint(poly, 800, 40);

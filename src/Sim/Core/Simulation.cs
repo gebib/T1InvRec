@@ -833,7 +833,7 @@ public sealed class Simulation {
             }
 
             var onCell = BuildingFootprint.Contains(ox, oy, w, h, unit.Position.TileX, unit.Position.TileY);
-            var steal = unit.Order is UnitOrder.Idle or UnitOrder.Harvest or UnitOrder.ReturnOre;
+            var steal = unit.Order == UnitOrder.Idle;
             if (onCell && steal) {
                 var dest = FindVacateGoal(unit, ox, oy, w, h);
                 if (dest is { } goal) {
@@ -1344,10 +1344,7 @@ public sealed class Simulation {
 
                 var dist = Math.Abs(node.TileX - unit.Position.TileX) + Math.Abs(node.TileY - unit.Position.TileY);
                 if (dist > 1) {
-                    if (unit.RegionPath.Count == 0 && unit.Path.Count == 0) {
-                        SetPath(unit, FixedVector2.FromTile(node.TileX, node.TileY));
-                    }
-
+                    PathToHarvest(unit, node.TileX, node.TileY);
                     continue;
                 }
 
@@ -1370,10 +1367,7 @@ public sealed class Simulation {
 
                 var dist = Math.Abs(drop.TileX - unit.Position.TileX) + Math.Abs(drop.TileY - unit.Position.TileY);
                 if (dist > 2) {
-                    if (unit.RegionPath.Count == 0 && unit.Path.Count == 0) {
-                        SetPath(unit, FixedVector2.FromTile(drop.TileX, drop.TileY));
-                    }
-
+                    PathToHarvest(unit, drop.TileX, drop.TileY);
                     continue;
                 }
 
@@ -1383,15 +1377,24 @@ public sealed class Simulation {
                 var ore = Economy.NearestOre(unit.Position.TileX, unit.Position.TileY);
                 if (ore is not null) {
                     unit.Order = UnitOrder.Harvest;
-                    SetPath(unit, FixedVector2.FromTile(ore.TileX, ore.TileY));
+                    SetPath(unit, FixedVector2.FromTile(ore.TileX, ore.TileY), exact: true);
                 } else {
                     unit.Order = UnitOrder.Idle;
                 }
-            } else if (unit.Order == UnitOrder.Idle && unit.Cargo == 0) {
+            } else if (unit.Order == UnitOrder.Idle
+                       || (unit.Order == UnitOrder.Move
+                           && !unit.Moving
+                           && unit.Path.Count == 0
+                           && unit.RegionPath.Count == 0)) {
+                if (unit.Cargo > 0) {
+                    ReturnToHq(unit);
+                    continue;
+                }
+
                 var ore = Economy.NearestOre(unit.Position.TileX, unit.Position.TileY);
                 if (ore is not null) {
                     unit.Order = UnitOrder.Harvest;
-                    SetPath(unit, FixedVector2.FromTile(ore.TileX, ore.TileY));
+                    SetPath(unit, FixedVector2.FromTile(ore.TileX, ore.TileY), exact: true);
                 }
             }
         }
@@ -1405,7 +1408,17 @@ public sealed class Simulation {
         }
 
         unit.Order = UnitOrder.ReturnOre;
-        SetPath(unit, FixedVector2.FromTile(drop.TileX, drop.TileY));
+        SetPath(unit, FixedVector2.FromTile(drop.TileX, drop.TileY), exact: true);
+    }
+
+    private void PathToHarvest(UnitState unit, int tileX, int tileY) {
+        var arrived = unit.RegionPath.Count == 0 && unit.Path.Count == 0;
+        var wrongPad = unit.NavAnchor.TileX != tileX || unit.NavAnchor.TileY != tileY;
+        if (!wrongPad && !arrived && unit.StuckTicks < 2) {
+            return;
+        }
+
+        SetPath(unit, FixedVector2.FromTile(tileX, tileY), exact: true);
     }
 
     private BuildingState? FindDropoff(int playerId) {

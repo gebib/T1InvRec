@@ -220,7 +220,7 @@ export const PHASE_PT10: Phase = {
       todo("pt10-l4", "Wire HUD view-model to SimSnapshotBridge.", C),
       confirm(
         "pt10-l5",
-        "Drawn formation lines work in the match: 2+ selected + LMB drag paints; release FormUp; seated stay; extra strokes peel farthest in-transit only.",
+        "Drawn formation lines work in the match: 2+ selected + LMB drag paints; a new stroke takes the current selection even if they were seated; ghosts are faction-colored and vanish after 10s.",
         C,
         "GDD §12.5 core tactic-assist pillar. Do not replace this with a click-dump blob.",
       ),

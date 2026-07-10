@@ -1141,8 +1141,6 @@ public sealed partial class MatchPlay : IDisposable {
             return;
         }
 
-        var night = 1f - (_world.DayNight.Ambient.R + _world.DayNight.Ambient.G + _world.DayNight.Ambient.B) / (3f * 255f);
-        night = Math.Clamp(night, 0f, 1f);
         var tiles = FormationLine.StampRadius * 2f / IsometricCamera.WorldPerTile;
         var size = new Vector2(
             IsometricCamera.TileWidth * tiles,
@@ -1153,14 +1151,15 @@ public sealed partial class MatchPlay : IDisposable {
                 continue;
             }
 
-            var ink = (byte)Math.Clamp((int)((220 + 30 * night) * stroke.Alpha), 0, 255);
-            var dark = new Color((byte)8, (byte)7, (byte)5, ink);
+            var team = _playerColors.GetValueOrDefault(_localPlayer, Color.White);
+            var ink = (byte)Math.Clamp((int)(255 * stroke.Alpha), 0, 255);
+            var fill = new Color(team.R, team.G, team.B, ink);
             foreach (var dot in stroke.Dots) {
                 batch.Draw(
                     _pixel,
                     _camera.WorldToView(dot.X, dot.Y, worldVw, vh),
                     null,
-                    dark,
+                    fill,
                     0f,
                     origin,
                     size,

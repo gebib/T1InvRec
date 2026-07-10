@@ -23,7 +23,7 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
   ["Walls", "One shared fully segmentable type (16 NESW tiles + destroyed)"],
   ["Fog", "Start fully fogged. No re-fog after reveal. Debug fog [isEnabled]."],
   ["Esc / mouse back", "Back only (Esc or mouse XButton1). Mouse forward (XButton2) restores the screen you just left. Quit only from a Quit button. Never Esc-to-quit."],
-  ["Drawn formations", "Confirmed core tactic-assist pillar (GDD §2 / §9.1 / §12.5). 2+ selected + LMB drag paints a freehand ground band; units wait until release; seated never leave; extra strokes peel farthest in-transit only. Keep it."],
+  ["Drawn formations", "Confirmed core tactic-assist pillar (GDD §2 / §9.1 / §12.5). 2+ selected + LMB drag paints a freehand ground band. A new stroke always takes the current selection, including units already seated on an older line. Ghosts are faction-colored and disappear after 10 seconds."],
   ["Binds", "Every GDD default action id exists; unused (Cheer/C, …) are no-ops"],
   ["Languages", "Globe UI: en, zh-Hans, ru, de, es, pt-BR, fr, ja, ko, pl, it, tr, cs, uk. Extra OFL faces stay input fallbacks (chat/nicknames), not extra globe locales."],
 ]);
@@ -33,7 +33,7 @@ export const TABLE_DONE_VS_LATER: InfoTable = tbl("What “prototype done” mea
   "Production later (not a missing system)",
 ], [
   ["Every menu and HUD widget; UI emits commands only", "Polished Ui_atlas / unit sprites"],
-  ["Drawn formation lines: paint, exact FormUp slots, peel, fade ghosts", "Stipple art polish / extra ranks"],
+  ["Drawn formation lines: paint, FormUp, reassign selection, 10s faction-colored ghosts", "Stipple art polish / extra ranks"],
   ["Tech-tree spine + both superweapons per faction", "Remaining units, buildings, specialists"],
   ["Two missions per faction; M2 win = campaign done", "Missions 3+ and Defector campaign maps"],
   ["GDD default bindings; remap-shaped action map", "Remap UI, DualShock, analog"],
