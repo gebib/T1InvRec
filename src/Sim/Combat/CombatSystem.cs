@@ -1,6 +1,9 @@
+using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
+using T1InvRec.Data.World;
 using T1InvRec.Sim.Core;
+using T1InvRec.Sim.Pathfinding;
 using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Sim.Combat;
@@ -9,6 +12,7 @@ namespace T1InvRec.Sim.Combat;
  * File: src/Sim/Combat/CombatSystem.cs
  *
  * Auto-acquires hostiles in range and applies weapon damage on cooldown.
+ * ForceAttack keeps firing at a ground point until a new order.
  * - Emits WorldEvent via callback for 3D audio (shot/death) without referencing Audio.
  */
 
@@ -35,8 +39,18 @@ public sealed class CombatSystem {
     /// <summary>When true, unit and turret weapons do not wait between shots.</summary>
     public bool DisableCooldowns { get; set; }
 
-    public void Tick(DefinitionRegistry data, UnitStore units, BuildingStore buildings, DeterministicRng rng) {
+    /// <summary>True when this tick destroyed a bridge (nav must rebuild).</summary>
+    public bool GeometryDirty { get; private set; }
+
+    public void Tick(
+        DefinitionRegistry data,
+        UnitStore units,
+        BuildingStore buildings,
+        DeterministicRng rng,
+        BridgeStore? bridges = null,
+        PathGrid? pathGrid = null) {
         Events.Clear();
+        GeometryDirty = false;
         foreach (var unit in units.Alive.ToArray()) {
             if (!unit.Alive || unit.WreckTicks > 0) {
                 continue;
@@ -59,6 +73,11 @@ public sealed class CombatSystem {
             }
 
             if (unit.Order is UnitOrder.Move or UnitOrder.Harvest or UnitOrder.ReturnOre) {
+                continue;
+            }
+
+            if (unit.Order == UnitOrder.ForceAttack) {
+                TickForceAttack(units, buildings, bridges, pathGrid, rng, unit, weapon);
                 continue;
             }
 
@@ -157,6 +176,98 @@ public sealed class CombatSystem {
         }
 
         return best;
+    }
+
+    private void TickForceAttack(
+        UnitStore units,
+        BuildingStore buildings,
+        BridgeStore? bridges,
+        PathGrid? pathGrid,
+        DeterministicRng rng,
+        UnitState unit,
+        WeaponDef weapon) {
+        Face(unit, unit.Goal);
+        if (!InWeaponRange(unit, weapon, unit.Goal)) {
+            return;
+        }
+
+        if (unit.Cooldown > 0) {
+            return;
+        }
+
+        unit.Cooldown = NextFireCooldown(weapon.CooldownTicks, rng);
+        unit.FireFlash = 3;
+        Events.Add(new CombatEvent(ShotKind(weapon.ProjectileFamily), unit.Position, unit.PlayerId));
+        StrikePoint(units, buildings, bridges, pathGrid, unit, unit.Goal, weapon);
+    }
+
+    /// <summary>True when <paramref name="aim"/> is inside the weapon's circular range.</summary>
+    public static bool InWeaponRange(UnitState unit, WeaponDef weapon, FixedVector2 aim) {
+        var range = weapon.RangeTiles * FixedVector2.UnitsPerTile;
+        return (aim - unit.Position).LengthSquared <= (long)range * range;
+    }
+
+    private void StrikePoint(
+        UnitStore units,
+        BuildingStore buildings,
+        BridgeStore? bridges,
+        PathGrid? pathGrid,
+        UnitState shooter,
+        FixedVector2 aim,
+        WeaponDef weapon) {
+        var blast = BlastRadius(weapon);
+        var blastSq = (long)blast * blast;
+        foreach (var other in units.Alive.ToArray()) {
+            if (!other.Alive || other.WreckTicks > 0 || other.Id.Value == shooter.Id.Value) {
+                continue;
+            }
+
+            if ((other.Position - aim).LengthSquared > blastSq) {
+                continue;
+            }
+
+            other.Hp -= weapon.Damage;
+            if (other.Hp <= 0) {
+                ResolveUnitDeath(units, other);
+                shooter.Xp += VeterancySystem.KillXp;
+            }
+        }
+
+        foreach (var building in buildings.Alive.ToArray()) {
+            if (!building.Alive) {
+                continue;
+            }
+
+            var center = BuildingCenter(building);
+            var onFootprint = BuildingFootprint.Contains(
+                building.TileX, building.TileY, building.FootprintW, building.FootprintH, aim.TileX, aim.TileY);
+            if (!onFootprint && (center - aim).LengthSquared > blastSq) {
+                continue;
+            }
+
+            building.Hp -= weapon.Damage;
+            if (building.Hp <= 0) {
+                Events.Add(new CombatEvent("explode", center, building.PlayerId));
+                buildings.Kill(building);
+                shooter.Xp += VeterancySystem.StructureXp;
+            }
+        }
+
+        if (bridges is not null && pathGrid is not null) {
+            var before = bridges.At(aim.TileX, aim.TileY);
+            if (before is { Intact: true }) {
+                bridges.ApplyDamage(pathGrid, aim.TileX, aim.TileY, weapon.Damage);
+                if (!before.Intact) {
+                    GeometryDirty = true;
+                    Events.Add(new CombatEvent("explode", aim, shooter.PlayerId));
+                }
+            }
+        }
+    }
+
+    private static int BlastRadius(WeaponDef weapon) {
+        var tiles = weapon.RadiusTiles > 0 ? weapon.RadiusTiles : 1;
+        return tiles * WorldMetrics.UnitsPerTile / 2;
     }
 
     private static void Face(UnitState unit, FixedVector2 target) {

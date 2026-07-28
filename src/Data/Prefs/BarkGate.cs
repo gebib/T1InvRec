@@ -2,6 +2,7 @@ namespace T1InvRec.Data.Prefs;
 
 /// <summary>
 ///     Classic RTS voice lock: rapid click-move-attack does not stack a bark per click.
+///     EVA train / insufficient-funds lines use the same order lock.
 ///     Westwood-style — one acknowledge, then silence until the gap elapses.
 /// </summary>
 public sealed class BarkGate {

@@ -32,6 +32,17 @@ public sealed class HudOverlayTests {
     }
 
     [Fact]
+    public void TabReady_HasASlotForEachTab() {
+        var hud = new HudOverlay();
+        Assert.Equal(5, hud.TabReady.Length);
+        hud.TabReady[0] = true;
+        hud.TabReady[4] = true;
+        Assert.True(hud.TabReady[0]);
+        Assert.True(hud.TabReady[4]);
+        Assert.False(hud.TabReady[1]);
+    }
+
+    [Fact]
     public void Grid_StaysShortWhenFewOptions() {
         var hud = new HudOverlay { Slots = Slots(4) };
         hud.Layout(1920, 1080, 1f);

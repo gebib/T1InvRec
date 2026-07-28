@@ -29,6 +29,7 @@ public sealed class InputLayoutTests {
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ToggleTerminal && b.Contexts.Contains(InputContext.Always));
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Pan && b.Mouse == "Right" && b.Hold);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.AttackMove && b.Mouse == "Left" && b.Ctrl && b.Shift);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.ForceAttack && b.Mouse == "Left" && b.Ctrl && !b.Shift);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ControlGroupAssign && b.Ctrl && b.Slot == 1);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.CameraBookmark && b.Ctrl && b.Slot == 12);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Ally && b.Key == "A");
@@ -62,6 +63,7 @@ public sealed class InputLayoutTests {
         Assert.Contains(InputAction.Pan, actions);
         Assert.Contains(InputAction.Command, actions);
         Assert.Contains(InputAction.AttackMove, actions);
+        Assert.Contains(InputAction.ForceAttack, actions);
         Assert.DoesNotContain(InputAction.PauseOrBack, actions);
         Assert.DoesNotContain(InputAction.ToggleTerminal, actions);
         Assert.DoesNotContain(InputAction.MenuForward, actions);

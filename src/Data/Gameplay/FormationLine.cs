@@ -7,8 +7,9 @@ namespace T1InvRec.Data.Gameplay;
  * File: src/Data/Gameplay/FormationLine.cs
  *
  * Cheap group-move layout: sample a freehand polyline, spread units along it,
- * extra ranks stacked behind. Heavy firepower takes the front-center. Not a sim
- * tick — the client emits ordinary move goals from the slots.
+ * extra ranks stacked behind. Heavy firepower takes the front-center. 2+ selected
+ * + LMB-drag paints the freehand stroke. Not a sim tick — the client emits ordinary
+ * move goals from the slots.
  */
 
 /// <summary>Geometric slots for a drawn defense line.</summary>
@@ -86,6 +87,33 @@ public static class FormationLine {
         return follow;
     }
 
+    /// <summary>Split a squad into <paramref name="lines"/> groups of as-even counts, heaviest first.</summary>
+    public static List<Member>[] SplitEvenly(IReadOnlyList<Member> members, int lines) {
+        var n = Math.Max(1, lines);
+        var buckets = new List<Member>[n];
+        for (var i = 0; i < n; i++) {
+            buckets[i] = [];
+        }
+
+        if (members.Count == 0) {
+            return buckets;
+        }
+
+        var ranked = members.ToArray();
+        Array.Sort(ranked, (a, b) => b.Weight.CompareTo(a.Weight));
+        var size = ranked.Length / n;
+        var extra = ranked.Length % n;
+        var k = 0;
+        for (var i = 0; i < n; i++) {
+            var take = size + (i < extra ? 1 : 0);
+            for (var j = 0; j < take; j++) {
+                buckets[i].Add(ranked[k++]);
+            }
+        }
+
+        return buckets;
+    }
+
     public static void CapOldest<T>(List<T> items, int max) {
         var cap = Math.Max(1, max);
         while (items.Count > cap) {
@@ -119,7 +147,7 @@ public static class FormationLine {
     /// <summary>
     /// Commit a sample when the cursor has moved far enough from the last
     /// vertex. The live tip is painted separately so the stroke stays fluid.
-    /// Shape is never simplified or "corrected."
+    /// Freehand is kept as drawn.
     /// </summary>
     public static bool TryAppend(List<Point> poly, int x, int y) {
         var p = new Point(x, y);

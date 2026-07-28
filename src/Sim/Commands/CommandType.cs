@@ -21,5 +21,6 @@ public enum CommandType {
     HoldCancel = 10,
     PlaceCursor = 11,
     FormUp = 12,
-    FireSuperweapon = 13
+    FireSuperweapon = 13,
+    ForceAttack = 14
 }

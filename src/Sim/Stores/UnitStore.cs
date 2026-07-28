@@ -13,6 +13,7 @@ public enum UnitOrder {
     Move,
     Attack,
     AttackMove,
+    ForceAttack,
     Harvest,
     ReturnOre
 }

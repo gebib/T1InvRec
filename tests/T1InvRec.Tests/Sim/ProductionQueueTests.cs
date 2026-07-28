@@ -40,6 +40,13 @@ public sealed class ProductionQueueTests {
     }
 
     [Fact]
+    public void Produce_EmitsTrainingAck_ForBuildingsAndUnits() {
+        var sim = Fresh();
+        Produce(sim, "naaf_power_plant");
+        Assert.Contains(sim.LastWorldEvents, e => e.Kind == "training");
+    }
+
+    [Fact]
     public void ReadyBuilding_BlocksNextUntilPlaced() {
         var sim = Fresh();
         Produce(sim, "naaf_power_plant");

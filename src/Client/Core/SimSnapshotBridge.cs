@@ -53,6 +53,11 @@ public sealed class SimSnapshotBridge {
         var infantry = UnitSlots(data, faction, owned, snapshot, localPlayer, queue, front, "infantry", hud.LowPower);
         var vehicles = UnitSlots(data, faction, owned, snapshot, localPlayer, queue, front, "vehicles", hud.LowPower);
         var superweapons = SuperweaponSlots(data, swMine, hud.LowPower);
+        hud.TabReady[0] = buildings.Any(s => s.Ready);
+        hud.TabReady[1] = defense.Any(s => s.Ready);
+        hud.TabReady[2] = infantry.Any(s => s.Ready);
+        hud.TabReady[3] = vehicles.Any(s => s.Ready);
+        hud.TabReady[4] = superweapons.Any(s => s.Ready) || hud.SuperweaponReady;
         hud.Slots = hud.Tab switch {
             Ra2Tab.Defense => defense,
             Ra2Tab.Infantry => infantry,
@@ -171,6 +176,7 @@ public sealed class SimSnapshotBridge {
                 InProgress = active,
                 Progress = active ? 1f - front.Remaining / (float)Math.Max(1, front.Total) : 0,
                 Standby = standby,
+                Ready = ofDef.Any(j => j.Ready),
                 Pause = HudPauseCopy.Resolve(standby, stalled: active, lowPower, noFund: false),
                 QueueCount = ofDef.Count,
                 OwnedCount = snapshot.Units.Count(u => u.PlayerId == localPlayer && u.DefId == unit.Id)

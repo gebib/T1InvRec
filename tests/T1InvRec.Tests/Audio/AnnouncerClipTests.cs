@@ -15,4 +15,13 @@ public sealed class AnnouncerClipTests {
             "construction_complete",
             AudioManager.DetectedClip("sw_detected_tempest", FactionId.NAAF, _ => false));
     }
+
+    [Fact]
+    public void TrainingAndInsufficientFunds_AreOrderAcks_ReadyLinesAreNot() {
+        Assert.True(AudioManager.IsOrderAck("training"));
+        Assert.True(AudioManager.IsOrderAck("not_enough_resources"));
+        Assert.False(AudioManager.IsOrderAck("unit_ready"));
+        Assert.False(AudioManager.IsOrderAck("construction_complete"));
+        Assert.False(AudioManager.IsOrderAck("battle_control_online"));
+    }
 }

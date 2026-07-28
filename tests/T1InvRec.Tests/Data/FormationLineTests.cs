@@ -223,6 +223,20 @@ public sealed class FormationLineTests {
     }
 
     [Fact]
+    public void SplitEvenly_BalancesCountsAcrossLines() {
+        var members = Enumerable.Range(1, 10).Select(id => new FormationLine.Member(id, 11 - id)).ToList();
+        var two = FormationLine.SplitEvenly(members, 2);
+        Assert.Equal(2, two.Length);
+        Assert.Equal(5, two[0].Count);
+        Assert.Equal(5, two[1].Count);
+        var three = FormationLine.SplitEvenly(members, 3);
+        Assert.Equal(4, three[0].Count);
+        Assert.Equal(3, three[1].Count);
+        Assert.Equal(3, three[2].Count);
+        Assert.Equal(10, three.Sum(g => g.Count));
+    }
+
+    [Fact]
     public void Ghosts_LastTenSeconds() {
         Assert.Equal(10f, FormationLine.GhostSeconds);
     }

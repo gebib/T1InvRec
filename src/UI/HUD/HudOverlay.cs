@@ -63,6 +63,8 @@ public sealed class HudOverlay {
     public bool VehiclesUnlocked { get; set; }
     public bool SuperweaponsUnlocked { get; set; }
     public bool SuperweaponReady { get; set; }
+    /// <summary>Per-tab ready pulse (buildings / defense / infantry / vehicles / superweapons).</summary>
+    public bool[] TabReady { get; } = new bool[5];
     public bool HasRadar { get; set; }
     public IReadOnlyList<SwClockRow> SuperweaponClocks { get; set; } = [];
     public IReadOnlyList<HudSlot> Slots { get; set; } = [];
@@ -366,11 +368,11 @@ public sealed class HudOverlay {
         tabStrip.Inflate(2, 2);
         Fill(batch, pixel, tabStrip, new Color(58, 64, 72));
         Bevel(batch, pixel, tabStrip, raised: true);
-        DrawTab(batch, pixel, textures, _tabRects[0], "tab_buildings", Tab == Ra2Tab.Buildings, BuildingsUnlocked, _hoverTab == 0);
-        DrawTab(batch, pixel, textures, _tabRects[1], "tab_defense", Tab == Ra2Tab.Defense, DefenseUnlocked, _hoverTab == 1);
-        DrawTab(batch, pixel, textures, _tabRects[2], "tab_infantry", Tab == Ra2Tab.Infantry, InfantryUnlocked, _hoverTab == 2);
-        DrawTab(batch, pixel, textures, _tabRects[3], "tab_vehicles", Tab == Ra2Tab.Vehicles, VehiclesUnlocked, _hoverTab == 3);
-        DrawTab(batch, pixel, textures, _tabRects[4], "tab_superweapons", Tab == Ra2Tab.Superweapons, SuperweaponsUnlocked, _hoverTab == 4, SuperweaponReady, Time);
+        DrawTab(batch, pixel, textures, _tabRects[0], "tab_buildings", Tab == Ra2Tab.Buildings, BuildingsUnlocked, _hoverTab == 0, TabReady[0], Time);
+        DrawTab(batch, pixel, textures, _tabRects[1], "tab_defense", Tab == Ra2Tab.Defense, DefenseUnlocked, _hoverTab == 1, TabReady[1], Time);
+        DrawTab(batch, pixel, textures, _tabRects[2], "tab_infantry", Tab == Ra2Tab.Infantry, InfantryUnlocked, _hoverTab == 2, TabReady[2], Time);
+        DrawTab(batch, pixel, textures, _tabRects[3], "tab_vehicles", Tab == Ra2Tab.Vehicles, VehiclesUnlocked, _hoverTab == 3, TabReady[3], Time);
+        DrawTab(batch, pixel, textures, _tabRects[4], "tab_superweapons", Tab == Ra2Tab.Superweapons, SuperweaponsUnlocked, _hoverTab == 4, TabReady[4] || SuperweaponReady, Time);
 
         for (var i = 0; i < _slotRects.Count; i++) {
             var rect = VisibleSlot(_slotRects[i]);
@@ -593,7 +595,7 @@ public sealed class HudOverlay {
 
         Fill(batch, pixel, rect, fill);
         Bevel(batch, pixel, rect, raised: unlocked && !on);
-        if (unlocked && (on || hover || alert)) {
+        if (alert || (unlocked && (on || hover))) {
             var pulse = alert && (int)(time * 6) % 2 == 0;
             UiPixel.Border(batch, pixel, rect, pulse ? new Color(255, 48, 32) : on ? UiTheme.Cyan : UiTheme.CyanSoft, pulse || on ? 2 : 1);
             if (on) {

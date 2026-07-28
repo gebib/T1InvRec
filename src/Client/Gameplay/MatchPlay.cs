@@ -226,6 +226,10 @@ public sealed partial class MatchPlay : IDisposable {
 
         _hud.Layout(vw, vh, UiScale);
 
+        if (_loop.Snapshot is { } ghosts) {
+            _input.AgeFormationGhosts(ghosts);
+        }
+
         if (runSim) {
             if (_loop.Snapshot is { } live) {
                 if (!acceptInput) {
@@ -1147,7 +1151,7 @@ public sealed partial class MatchPlay : IDisposable {
             IsometricCamera.TileHeight * tiles) * _camera.ViewScale;
         var origin = new Vector2(0.5f, 0.5f);
         foreach (var stroke in _input.FormationGhosts) {
-            if (stroke.Dots.Count == 0 || stroke.Alpha <= 0.02f) {
+            if (stroke.Dots.Count == 0 || stroke.Alpha <= 0f) {
                 continue;
             }
 

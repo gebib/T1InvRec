@@ -331,6 +331,10 @@ public sealed class AudioManager {
     public void PlayBark(string id) => PlayAnnouncer(id);
 
     public void PlayAnnouncer(string id) {
+        if (IsOrderAck(id) && !_barks.TryOrder(_mix.UnitBarkFrequency)) {
+            return;
+        }
+
         var volume = AudioMixer.Voice(_mix, AudioMixer.VoiceBase);
         _announcer?.Stop();
         _announcer?.Dispose();
@@ -341,6 +345,14 @@ public sealed class AudioManager {
         }
 
         _announcer.Play();
+    }
+
+    /// <summary>
+    ///     Repeatable EVA confirms (train / insufficient funds). Same lock as soldier
+    ///     order barks — spam-clicking the sidebar does not stack a line per click.
+    /// </summary>
+    public static bool IsOrderAck(string kind) {
+        return kind is "training" or "not_enough_resources";
     }
 
     public void PlayUnitBark(string defId, string action) {

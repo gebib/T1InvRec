@@ -138,7 +138,7 @@ export const PHASE_PT03: Phase = {
         ),
         confirm(
           "pt03-a7",
-          "LMB: empty drag = box select; 2+ selected drag = paint formation (wait until release); click without drag = command.",
+          "LMB: empty drag = box select; click = command. With 2+ selected, LMB-drag paints a formation (wait until release); a second stroke before the last ghost dies splits the selection evenly across every living line. Ctrl+LMB force-fires the clicked ground until a new order.",
           C,
           "Locked GDD §2 pillar / §9.1 / §12.5. Drawn formations are the core tactic-assist system — not a debug overlay. Keep them.",
         ),

@@ -154,7 +154,10 @@ public sealed class Simulation {
         Harvest();
         Power.Refresh(_data, Buildings);
         _combat.DisableCooldowns = DisableCooldowns;
-        _combat.Tick(_data, Units, Buildings, _rng);
+        _combat.Tick(_data, Units, Buildings, _rng, Bridges, PathGrid);
+        if (_combat.GeometryDirty) {
+            _navDirty = true;
+        }
         TickWrecks();
         SuperweaponSystem.TickCharge(_data, Buildings, Power, LastWorldEvents, DisableCooldowns);
         SuperweaponSystem.TickWorld(
@@ -222,6 +225,14 @@ public sealed class Simulation {
 
                 unit.Target = command.Target;
                 QueueGroupPath(unit, command.Destination, UnitOrder.AttackMove);
+                break;
+            case CommandType.ForceAttack:
+                if (Units.Get(command.Source) is { } force) {
+                    force.Target = EntityId.None;
+                    force.Order = UnitOrder.ForceAttack;
+                    SetPath(force, command.Destination, exact: true);
+                }
+
                 break;
             case CommandType.Stop:
                 if (Units.Get(command.Source) is { } stop) {
@@ -497,6 +508,7 @@ public sealed class Simulation {
             }
 
             _orders.Enqueue(command.PlayerId, def.Id, isBuilding: true, def.BuildTicks);
+            LastWorldEvents.Add(("training", FixedVector2.FromTile(building.TileX, building.TileY), command.PlayerId));
             SyncReady(command.PlayerId);
         }
     }
@@ -962,6 +974,14 @@ public sealed class Simulation {
                 unit.RegionPath.Clear();
                 unit.Peeling = false;
                 continue;
+            }
+
+            if (unit.Order == UnitOrder.ForceAttack) {
+                var weapon = _data.Weapon(_data.Unit(unit.DefId).WeaponId);
+                if (weapon is not null && CombatSystem.InWeaponRange(unit, weapon, unit.Goal)) {
+                    unit.Moving = false;
+                    continue;
+                }
             }
 
             var waypoint = Steer(unit);
