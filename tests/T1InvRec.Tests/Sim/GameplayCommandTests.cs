@@ -1,3 +1,4 @@
+using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
@@ -734,6 +735,158 @@ public sealed class GameplayCommandTests {
         Assert.True(
             TileDist(after.Position.TileX, after.Position.TileY, dx, dy) < startDist,
             "a soldier in the middle of an idle crowd should still close on its destination");
+    }
+
+    [Fact]
+    public void BlockedStandTile_RestsAndStopsSpinning() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [
+                new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 },
+                new SimPlayerSlot { PlayerId = 1, Faction = FactionId.ACF, IsHuman = false, SpawnSlot = 1 }
+            ]
+        });
+        var corridor = FindStraightCorridor(sim, 8);
+        Assert.True(corridor.HasValue);
+        var (sx, sy, _, _, dx, dy) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var enemyDef = pack.Registry.UnitsFor(FactionId.ACF).First(u => !u.CanHarvest);
+        var parked = sim.Units.Create(1, enemyDef.Id, FixedVector2.FromTile(dx, dy), enemyDef.HitPoints);
+        parked.Order = UnitOrder.Idle;
+        var mover = sim.Units.Create(0, infantry.DefId, FixedVector2.FromTile(sx, sy), infantry.Hp);
+        sim.Enqueue(new GameCommand {
+            Type = CommandType.FormUp,
+            PlayerId = 0,
+            Source = mover.Id,
+            Destination = FixedVector2.FromTile(dx, dy)
+        });
+        for (var i = 0; i < 90; i++) {
+            sim.Step();
+        }
+
+        var after = sim.Units.Get(mover.Id)!;
+        Assert.Equal(UnitOrder.Idle, after.Order);
+        Assert.True(
+            FormationMotion.NearStand(after),
+            "blocked mover should rest near the stand tile, not wander off");
+        var facing = after.Facing;
+        var flips = 0;
+        for (var i = 0; i < 24; i++) {
+            sim.Step();
+            var now = sim.Units.Get(mover.Id)!;
+            if (now.Facing != facing) {
+                flips++;
+                facing = now.Facing;
+            }
+        }
+
+        Assert.True(flips <= 2, $"resting unit kept spinning ({flips} facing changes)");
+    }
+
+    [Fact]
+    public void CrowdedGroupMove_AllUnitsRestWithoutSpinning() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = pack.Registry.Map("hilo_bay");
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        var corridor = FindStraightCorridor(sim, 10);
+        Assert.True(corridor.HasValue);
+        var (sx, sy, _, _, dx, dy) = corridor!.Value;
+        var infantry = sim.Units.Alive.First(u => u.PlayerId == 0 && !pack.Registry.Unit(u.DefId).CanHarvest);
+        var origin = FixedVector2.FromTile(sx, sy);
+        var dest = FixedVector2.FromTile(dx, dy);
+        var ids = new List<int>();
+        for (var i = 0; i < 16; i++) {
+            var unit = sim.Units.Create(0, infantry.DefId, origin, infantry.Hp);
+            ids.Add(unit.Id.Value);
+            sim.Enqueue(new GameCommand { Type = CommandType.Move, PlayerId = 0, Source = unit.Id, Destination = dest });
+        }
+
+        for (var i = 0; i < 120; i++) {
+            sim.Step();
+        }
+
+        var movers = ids.Select(id => sim.Units.Get(new EntityId(id))!).ToList();
+        Assert.All(movers, u => Assert.Equal(UnitOrder.Idle, u.Order));
+        var facings = movers.ToDictionary(u => u.Id.Value, u => u.Facing);
+        var flips = 0;
+        for (var i = 0; i < 24; i++) {
+            sim.Step();
+            foreach (var unit in movers) {
+                var now = sim.Units.Get(unit.Id)!;
+                if (now.Facing != facings[now.Id.Value]) {
+                    flips++;
+                    facings[now.Id.Value] = now.Facing;
+                }
+            }
+        }
+
+        Assert.True(flips <= 4, $"crowd kept spinning after rest ({flips} facing changes)");
+    }
+
+    [Fact]
+    public void TankClump_ShortMove_StopsSpinning() {
+        var pack = new DataLoader().Load(TestPaths.ContentRoot);
+        var map = new MapDef { Id = "tank-clump", Width = 48, Height = 48 };
+        map.Spawns.Add(new MapSpawnDef { Slot = 0, X = 2, Y = 2 });
+        var sim = new Simulation(pack.Registry, map, new SimulationSettings {
+            Seed = 3,
+            EnableAi = false,
+            HumanPlayerCount = 1,
+            StartingCredits = 8000,
+            Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
+        });
+        const int n = 6;
+        const int spacing = 420;
+        var origin = FixedVector2.FromTile(16, 16);
+        var dest = FixedVector2.FromTile(16, 18);
+        var tanks = new List<UnitState>();
+        for (var gy = 0; gy < n; gy++) {
+            for (var gx = 0; gx < n; gx++) {
+                var unit = sim.Units.Create(
+                    0,
+                    "naaf_sentinel_tank",
+                    new FixedVector2(origin.X + gx * spacing, origin.Y + gy * spacing),
+                    800);
+                tanks.Add(unit);
+                sim.Enqueue(new GameCommand {
+                    Type = CommandType.Move,
+                    PlayerId = 0,
+                    Source = unit.Id,
+                    Destination = dest
+                });
+            }
+        }
+
+        for (var i = 0; i < 80; i++) {
+            sim.Step();
+        }
+
+        Assert.All(tanks, u => Assert.Equal(UnitOrder.Idle, sim.Units.Get(u.Id)!.Order));
+        var facings = tanks.ToDictionary(u => u.Id.Value, u => sim.Units.Get(u.Id)!.Facing);
+        var flips = 0;
+        for (var i = 0; i < 24; i++) {
+            sim.Step();
+            foreach (var tank in tanks) {
+                var now = sim.Units.Get(tank.Id)!;
+                if (now.Facing != facings[now.Id.Value]) {
+                    flips++;
+                    facings[now.Id.Value] = now.Facing;
+                }
+            }
+        }
+
+        Assert.True(flips <= 4, $"tanks kept spinning after a short crowded move ({flips} facing changes)");
     }
 
     [Fact]

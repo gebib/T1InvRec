@@ -1,5 +1,6 @@
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
@@ -134,6 +135,37 @@ public sealed class HierarchicalNavTests {
         Assert.True(unit.Peeling);
         unit.Position = FixedVector2.FromTile(4, 10);
         Assert.Equal(unit.Goal, FormationMotion.Follow(unit, flow));
+    }
+
+    [Fact]
+    public void FormationMotion_ShouldRest_WhenStuckNearStand() {
+        var goal = FixedVector2.FromTile(4, 4);
+        var unit = new UnitState {
+            DefId = "naaf_ranger_squad",
+            Position = goal + new FixedVector2(400, 0),
+            Goal = goal,
+            Peeling = true,
+            NoProgressTicks = FormationMotion.NoProgressSettle
+        };
+        Assert.True(FormationMotion.NearStand(unit));
+        Assert.False(FormationMotion.Arrived(unit, CollisionBody.InfantryRadius));
+        Assert.True(FormationMotion.ShouldRest(unit, CollisionBody.InfantryRadius));
+        unit.NoProgressTicks = 0;
+        Assert.False(FormationMotion.ShouldRest(unit, CollisionBody.InfantryRadius));
+        unit.Position = FixedVector2.FromTile(0, 0);
+        unit.NoProgressTicks = FormationMotion.NoProgressSettle;
+        Assert.False(FormationMotion.NearStand(unit));
+        Assert.False(FormationMotion.ShouldRest(unit, CollisionBody.InfantryRadius));
+        unit.ReverseTicks = FormationMotion.ReverseSettle;
+        Assert.True(FormationMotion.ShouldRest(unit, CollisionBody.InfantryRadius));
+    }
+
+    [Fact]
+    public void FormationMotion_ReversedStep_DetectsHeadingFlip() {
+        Assert.False(FormationMotion.ReversedStep(10, 0, 0, 0));
+        Assert.False(FormationMotion.ReversedStep(10, 0, 10, 0));
+        Assert.True(FormationMotion.ReversedStep(-10, 0, 10, 0));
+        Assert.True(FormationMotion.ReversedStep(0, 10, 0, -8));
     }
 
     [Fact]

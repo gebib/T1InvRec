@@ -394,6 +394,11 @@ public sealed class Simulation {
         unit.Peeling = false;
         unit.PathIndex = 0;
         unit.StuckTicks = 0;
+        unit.NoProgressTicks = 0;
+        unit.ClosestGoalSq = long.MaxValue;
+        unit.LastStepX = 0;
+        unit.LastStepY = 0;
+        unit.ReverseTicks = 0;
         if (IsNaval(unit)) {
             unit.RegionPath.Clear();
             unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY, naval: true);
@@ -419,6 +424,7 @@ public sealed class Simulation {
             }
 
             if (other.Order == UnitOrder.Idle) {
+                _claimedSlots.Add(GoalSlots.Pack(other.Position.TileX, other.Position.TileY));
                 continue;
             }
 
@@ -964,15 +970,9 @@ public sealed class Simulation {
                 continue;
             }
 
-            var arrived = unit.Order == UnitOrder.Move
-                && FormationMotion.Arrived(unit, UnitCollisionRadius(unit.DefId));
-            if (arrived) {
-                unit.Order = UnitOrder.Idle;
-                unit.Moving = false;
-                unit.StuckTicks = 0;
-                unit.Path.Clear();
-                unit.RegionPath.Clear();
-                unit.Peeling = false;
+            NoteGoalProgress(unit);
+            if (ShouldRestMove(unit)) {
+                IdleFromMove(unit);
                 continue;
             }
 
@@ -1014,13 +1014,67 @@ public sealed class Simulation {
             unit.Moving = dx != 0 || dy != 0;
             if (unit.Moving) {
                 unit.StuckTicks = 0;
-                unit.Facing = UnitFacing.FromDelta(dx, dy);
+                if (FormationMotion.ReversedStep(dx, dy, unit.LastStepX, unit.LastStepY)) {
+                    unit.ReverseTicks++;
+                } else {
+                    unit.ReverseTicks = 0;
+                    unit.Facing = UnitFacing.FromDelta(dx, dy);
+                }
+
+                unit.LastStepX = dx;
+                unit.LastStepY = dy;
             } else {
+                unit.LastStepX = 0;
+                unit.LastStepY = 0;
                 NoteStuck(unit);
             }
         }
 
         SeparateUnits();
+    }
+
+    private void NoteGoalProgress(UnitState unit) {
+        if (unit.Order is not (UnitOrder.Move or UnitOrder.AttackMove)) {
+            return;
+        }
+
+        if (!FormationMotion.NearStand(unit)) {
+            unit.ClosestGoalSq = long.MaxValue;
+            unit.NoProgressTicks = 0;
+            return;
+        }
+
+        var d = (unit.Position - unit.Goal).LengthSquared;
+        if (d < unit.ClosestGoalSq) {
+            unit.ClosestGoalSq = d;
+            unit.NoProgressTicks = 0;
+            return;
+        }
+
+        unit.NoProgressTicks++;
+    }
+
+    private bool ShouldRestMove(UnitState unit) {
+        if (!FormationMotion.ShouldRest(unit, UnitCollisionRadius(unit.DefId))) {
+            return false;
+        }
+
+        return unit.Order == UnitOrder.Move
+            || (unit.Order == UnitOrder.AttackMove && unit.Target.IsNone);
+    }
+
+    private static void IdleFromMove(UnitState unit) {
+        unit.Order = UnitOrder.Idle;
+        unit.Moving = false;
+        unit.StuckTicks = 0;
+        unit.NoProgressTicks = 0;
+        unit.ClosestGoalSq = long.MaxValue;
+        unit.LastStepX = 0;
+        unit.LastStepY = 0;
+        unit.ReverseTicks = 0;
+        unit.Path.Clear();
+        unit.RegionPath.Clear();
+        unit.Peeling = false;
     }
 
     private void NoteStuck(UnitState unit) {
@@ -1296,9 +1350,6 @@ public sealed class Simulation {
         }
 
         unit.Moving = true;
-        if (unit.Order == UnitOrder.Idle) {
-            unit.Facing = UnitFacing.FromDelta(dx, dy);
-        }
     }
 
     private FixedVector2 SidestepUnits(UnitState unit, FixedVector2 proposed) {

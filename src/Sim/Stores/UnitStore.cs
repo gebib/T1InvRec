@@ -43,6 +43,14 @@ public sealed class UnitState {
     public bool Alive = true;
     public int Xp;
     public int StuckTicks;
+    /// <summary>Ticks near the stand tile without beating the closest approach.</summary>
+    public int NoProgressTicks;
+    /// <summary>Best squared distance to <see cref="Goal"/> this order; <see cref="long.MaxValue"/> until near.</summary>
+    public long ClosestGoalSq = long.MaxValue;
+    public int LastStepX;
+    public int LastStepY;
+    /// <summary>Consecutive move steps that reversed heading. Cleared by a forward step or a new order.</summary>
+    public int ReverseTicks;
     /// <summary>Wrecked trucks burn for this many ticks, then despawn. Skipped by combat and movement.</summary>
     public int WreckTicks;
 }
