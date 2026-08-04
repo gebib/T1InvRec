@@ -34,7 +34,7 @@ public sealed class DebugRuntimeState {
     public bool ShowTileGrid { get; set; }
     /// <summary>When true, draw unit collision circles and building footprint rectangles.</summary>
     public bool ShowCollisionBox { get; set; }
-    /// <summary>When true, draw the live gameplay debug overlay (top-left). Off by default.</summary>
+    /// <summary>When true, draw the live telemetry overlay from boot (top-left). Off by default.</summary>
     public bool ShowDebugInfo { get; set; }
     /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
     public bool PanUnbound { get; set; }

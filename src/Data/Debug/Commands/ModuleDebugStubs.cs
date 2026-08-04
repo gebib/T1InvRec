@@ -228,7 +228,7 @@ public static class RenderDebugCommands {
             ShowCollisionBox,
             "show_collition_box",
             "show_collision_box");
-        registry.Register("debug_hud", "debug_hud [isEnabled]", "Shows or hides the live gameplay debug overlay.", "Render", ShowDebugInfo, "show_debug_info");
+        registry.Register("debug_hud", "debug_hud [isEnabled]", "Shows or hides the live telemetry overlay from boot (FPS, sim, memory).", "Render", ShowDebugInfo, "show_debug_info");
         registry.Register("pan_unbound", "pan_unbound [isEnabled]", "Debug: pan to the outer red map edge and show red/blue bounds. Off = minimap and scroll stay inside the blue limit.", "Render", PanUnbound);
     }
 

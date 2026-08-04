@@ -46,7 +46,7 @@ public sealed class UserPrefs {
     public bool HideServiceStatus { get; set; }
     /// <summary>Debug: show the frozen menu-key legend tab in Settings. Off by default.</summary>
     public bool ShowMenuKeys { get; set; }
-    /// <summary>Debug: live gameplay overlay (FPS, sim, camera). Off by default; persists once toggled.</summary>
+    /// <summary>Debug: live telemetry overlay from boot (FPS, sim, memory). Off by default; persists once toggled.</summary>
     public bool ShowDebugInfo { get; set; }
     public bool InvertScrollVertical { get; set; }
     public bool InvertScrollHorizontal { get; set; }

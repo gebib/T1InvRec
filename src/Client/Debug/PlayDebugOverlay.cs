@@ -8,7 +8,8 @@ using T1InvRec.UI.Core;
 namespace T1InvRec.Client.Debug;
 
 /// <summary>
-///     Live gameplay overlay clipped to the inner blue playable rect.
+///     Live telemetry overlay. When the debug_hud flag is on it draws from the first
+///     running frame (menus, loading, match). In a match it clips to the inner blue playable rect.
 ///     Left stack is color-coded by topic; rules are dark gray section breaks.
 /// </summary>
 public sealed class PlayDebugOverlay {
@@ -87,10 +88,16 @@ public sealed class PlayDebugOverlay {
         _gc0 = GC.CollectionCount(0);
     }
 
-    public void Draw(SpriteBatch batch, Texture2D pixel, CodeFont font, MatchPlay match, Rectangle viewport) {
+    public void Draw(
+        SpriteBatch batch,
+        Texture2D pixel,
+        CodeFont font,
+        MatchPlay match,
+        Rectangle viewport,
+        bool inMatch = false) {
         _rows.Clear();
-        var info = match.CaptureDebug();
-        BuildRows(info);
+        var info = inMatch ? match.CaptureDebug() : new MatchDebugInfo();
+        BuildRows(info, inMatch);
 
         var pad = 8;
         var x = viewport.X + pad;
@@ -137,18 +144,27 @@ public sealed class PlayDebugOverlay {
         device.ScissorRectangle = prevScissor;
     }
 
-    private void BuildRows(MatchDebugInfo info) {
+    private void BuildRows(MatchDebugInfo info, bool inMatch) {
         Add("DEBUG", Header);
         RuleOff();
         Add($"FPS   {_fps,5:0.0}  {_frameMs,5:0.0} ms/f  draw {_drawMs,4:0.0}  {_spriteCount} spr", Render);
         RuleOff();
-        _avgSimSteps.Push(info.SimSteps);
-        Add($"SIM   t {info.Tick}  +{info.SimSteps}/{info.TickRateHz}Hz  x{info.GameSpeed:0.00}  upd {_updateMs,4:0.0} ms", Cpu);
-        var day = info.GameFrozen || info.ClockFrozen ? "day-hold" : $"day x{info.DayNightSpeed:0.00}";
-        var simHold = info.GameFrozen ? "sim-freeze" : "running";
-        Add($"TIME  {info.Clock}  {simHold}  {day}", World);
+        if (inMatch) {
+            _avgSimSteps.Push(info.SimSteps);
+            Add($"SIM   t {info.Tick}  +{info.SimSteps}/{info.TickRateHz}Hz  x{info.GameSpeed:0.00}  upd {_updateMs,4:0.0} ms", Cpu);
+            var day = info.GameFrozen || info.ClockFrozen ? "day-hold" : $"day x{info.DayNightSpeed:0.00}";
+            var simHold = info.GameFrozen ? "sim-freeze" : "running";
+            Add($"TIME  {info.Clock}  {simHold}  {day}", World);
+        } else {
+            Add($"UPD   {_updateMs,4:0.0} ms", Cpu);
+        }
+
         RuleOff();
         Add($"GC    {_mem / (1024f * 1024f):0.0} MB   gen0 {_gc0}", Memory);
+        if (!inMatch) {
+            return;
+        }
+
         RuleOff();
         Add($"UNITS {info.UnitsAll}", Player);
         Add($"INF   {info.InfantryAll}", Player);

@@ -119,6 +119,8 @@ public class Game1 : Game {
         _uiFont = Content.Load<SpriteFont>("UI/UiMain");
         _uiFont.DefaultCharacter = ' ';
         _pixel = UiPixel.Create(GraphicsDevice);
+        _codeFont = CodeFont.Load();
+        _terminal.Font = _codeFont;
         var sdf = TryLoadEffect(UiSdfText.ContentName);
         var typeface = UiTypeface.Load();
         _ui.Initialize(GraphicsDevice, _spriteBatch, _uiFont, _pixel, sdf, typeface);
@@ -143,8 +145,6 @@ public class Game1 : Game {
         LoadCursors();
         LoadSteamAvatar();
 
-        _codeFont = CodeFont.Load();
-        _terminal.Font = _codeFont;
         SdlClipboard.Bind();
         ApplyVideoPrefs(_prefs.Prefs);
         _display.ApplyOsMinimumSize();
@@ -260,6 +260,7 @@ public class Game1 : Game {
             StartQuickySkirmish();
         }
 
+        _match.ShowDebugInfo = _terminal.Session.Runtime.ShowDebugInfo;
         if (_shell.InMatch) {
             var runtime = _terminal.Session.Runtime;
             _match.FreezeGame = runtime.FreezeGame;
@@ -270,7 +271,6 @@ public class Game1 : Game {
             runtime.TimeOfDay = _match.TimeOfDay;
             _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
             _match.ShowCollisionBox = _terminal.Session.Runtime.ShowCollisionBox;
-            _match.ShowDebugInfo = _terminal.Session.Runtime.ShowDebugInfo;
             _match.PanUnbound = _terminal.Session.Runtime.PanUnbound;
             _match.FogOfWar = _terminal.Session.Runtime.FogOfWar;
             _match.HearEnemyBaseControl = _terminal.Session.Runtime.HearEnemyBaseControl;
@@ -359,11 +359,15 @@ public class Game1 : Game {
         }
 
         _debugHud.EndDraw(GraphicsDevice);
-        if (_shell.ShowsWorld && _match.ShowDebugInfo && _codeFont is { } debugFont) {
+        if (_terminal.Session.Runtime.ShowDebugInfo && _codeFont is { } debugFont) {
             var vp = GraphicsDevice.Viewport;
-            var safe = _match.ChatSafeArea();
-            safe.Offset(vp.X, vp.Y);
-            _debugHud.Draw(_spriteBatch, _pixel, debugFont, _match, safe);
+            var area = new Rectangle(vp.X, vp.Y, vp.Width, vp.Height);
+            if (_shell.ShowsWorld) {
+                area = _match.ChatSafeArea();
+                area.Offset(vp.X, vp.Y);
+            }
+
+            _debugHud.Draw(_spriteBatch, _pixel, debugFont, _match, area, _shell.InMatch && _match.Running);
         }
 
         if (_input.Stack.TerminalOpen) {

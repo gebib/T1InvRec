@@ -847,7 +847,7 @@ public sealed class GameplayCommandTests {
             Players = [new SimPlayerSlot { PlayerId = 0, Faction = FactionId.NAAF, IsHuman = true, SpawnSlot = 0 }]
         });
         const int n = 6;
-        const int spacing = 420;
+        const int spacing = FixedVector2.UnitsPerTile;
         var origin = FixedVector2.FromTile(16, 16);
         var dest = FixedVector2.FromTile(16, 18);
         var tanks = new List<UnitState>();
