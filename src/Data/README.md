@@ -17,7 +17,7 @@ Data/
 ├── Localization/   ILocalizationService, LocaleCatalog, SpriteFontPolicy
 ├── Hashing/        data pack + sim hash helpers
 ├── Input/          GDD action map, frozen menu/text chords, context stack (no MonoGame)
-├── Debug/          command registry + terminal session (no MonoGame)
+├── Debug/          command registry + terminal session + RtsProfiler (no MonoGame)
 ├── Layout/         1920×1080 menu frame (centered, never upscale)
 ├── Validation/     DefinitionValidator
 └── Schemas/        JSON schema notes (see README there)
@@ -25,6 +25,8 @@ Data/
 
 **On disk:** shipped JSON/maps/locales live under `content/T1InvRec/`. This project is the **C# shape + loaders**, not the files themselves.
 
-Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`, `DebugTerminalTests`, `LetterboxMathTests`. Input layouts (gameplay remap shape, frozen menu chords, frozen text-edit) live in `Input/` — see GDD `a0` §9.
+Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`, `DebugTerminalTests`, `RtsProfilerTests`, `LetterboxMathTests`. Input layouts (gameplay remap shape, frozen menu chords, frozen text-edit) live in `Input/` — see GDD `a0` §9.
+
+**`RtsProfiler`:** pooled hierarchical wall-clock (`hp_debug`). Sim and Client wrap `using (RtsProfiler.Scope("…"))`. When tracking is off, a scope is a bool check (no GC). The ImGui window lives in `UI.ImGui`, not here.
 
 **Why separate from Sim?** So tools can validate a data pack without spinning a full match, and so UI can look up strings without referencing Sim internals.

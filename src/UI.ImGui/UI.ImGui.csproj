@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <RootNamespace>T1InvRec.UI.ImGui</RootNamespace>
         <AssemblyName>T1InvRec.UI.ImGui</AssemblyName>
     </PropertyGroup>

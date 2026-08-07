@@ -1,4 +1,5 @@
 using T1InvRec.Data.Gameplay;
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Loading;
 using T1InvRec.Net.Lockstep;
 using T1InvRec.Sim.Core;
@@ -40,6 +41,7 @@ public sealed class ClientGameLoop {
             return;
         }
 
+        using var pumpScope = RtsProfiler.Scope("SimPump");
         var steps = TickLoop.Consume(dt);
         for (var i = 0; i < steps; i++) {
             var tick = Sim.Tick;
@@ -60,7 +62,9 @@ public sealed class ClientGameLoop {
             }
         }
 
-        Snapshot = Sim.Snapshot();
+        using (RtsProfiler.Scope("Snapshot")) {
+            Snapshot = Sim.Snapshot();
+        }
     }
 
     /// <summary>Rebuilds the presentation snapshot without advancing the sim (debug cheats).</summary>

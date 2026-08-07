@@ -1,18 +1,25 @@
 using ImGuiNET;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using T1InvRec.Data.Debug;
+using T1InvRec.UI.ImGui.DebugOverlays;
 using Vector2 = System.Numerics.Vector2;
 
 namespace T1InvRec.UI.ImGui;
 
 /// <summary>
-///     ImGui shell for the in-game editor mode.
+///     ImGui shell: paused editor mode, plus a live in-game overlay that never stops the sim.
 /// </summary>
 public sealed class ImGuiHost : IDisposable {
     private readonly ImGuiMonoGameRenderer _renderer = new();
+    private bool _ready;
+
+    public bool WantCaptureMouse =>
+        _ready && RtsProfiler.IsTrackingActive && ImGuiNET.ImGui.GetIO().WantCaptureMouse;
 
     public void Dispose() {
         _renderer.Dispose();
+        _ready = false;
     }
 
     public void Initialize(Game game) {
@@ -20,6 +27,7 @@ public sealed class ImGuiHost : IDisposable {
         _renderer.OnResolutionChanged(
             game.GraphicsDevice.PresentationParameters.BackBufferWidth,
             game.GraphicsDevice.PresentationParameters.BackBufferHeight);
+        _ready = true;
     }
 
     public void OnResolutionChanged(int width, int height) {
@@ -30,8 +38,25 @@ public sealed class ImGuiHost : IDisposable {
     public bool Draw(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput = true) {
         _renderer.BeginFrame(gameTime, updateInput);
         var exitRequested = DrawEditorWindow();
+        PerformancePanel.Draw();
         _renderer.EndFrame(spriteBatch);
         return exitRequested;
+    }
+
+    /// <summary>
+    ///     Hierarchical profiler on top of the live game. No-op when <c>hp_debug</c> is off.
+    ///     Does not switch to editor mode and does not freeze sim.
+    /// </summary>
+    public void DrawLiveOverlay(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput) {
+        if (!_ready || !RtsProfiler.IsTrackingActive) {
+            return;
+        }
+
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        _renderer.BeginFrame(gameTime, updateInput);
+        PerformancePanel.Draw();
+        _renderer.EndFrame(spriteBatch);
+        spriteBatch.End();
     }
 
     private static bool DrawEditorWindow() {

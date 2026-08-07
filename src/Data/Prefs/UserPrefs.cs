@@ -18,8 +18,8 @@ public sealed class UserPrefs {
     public string AudioQuality { get; set; } = QualityPresets.UltraHighest;
     public string Resolution { get; set; } = "1920x1080";
     public string DisplayMode { get; set; } = "Windowed";
-    public bool VSync { get; set; } = true;
-    public int FrameCap { get; set; } = 60;
+    public bool VSync { get; set; }
+    public int FrameCap { get; set; }
     public bool IntegerScaling { get; set; } = true;
     public string GraphicsQuality { get; set; } = QualityPresets.UltraHighest;
     public string SpriteQuality { get; set; } = QualityPresets.High;

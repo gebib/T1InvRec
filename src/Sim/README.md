@@ -28,6 +28,8 @@ Sim/
 
 **🚫 Forbidden references:** MonoGame, `UI`, ImGui, Steam, sockets, file pickers.
 
+**Perf scopes:** `Simulation.Step` wraps `RtsProfiler.Scope("AI"|"Pathfinding"|"Collision"|"Combat")` from `Data.Debug` only. That is allowed. Do not take an ImGui dependency to “see” timings — `hp_debug` draws in the client.
+
 **How others use it:** Client feeds validated commands each tick → Sim.Step → SnapshotBuilder → Render/Audio/HUD. Net replicates the **same commands** to every peer’s Sim.
 
 **Does not belong here:** drawing, sound, menus, Steam APIs.

@@ -1,0 +1,134 @@
+using System.Diagnostics;
+using T1InvRec.Data.Debug;
+
+namespace T1InvRec.Tests.Debug;
+
+[Collection("RtsProfilerStatic")]
+public sealed class RtsProfilerTests : IDisposable {
+    public RtsProfilerTests() {
+        RtsProfiler.Reset();
+    }
+
+    public void Dispose() {
+        RtsProfiler.Reset();
+    }
+
+    [Fact]
+    public void Scope_WhenTrackingOff_IsNoOp() {
+        Assert.False(RtsProfiler.IsTrackingActive);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++) {
+            using (RtsProfiler.Scope("Pathfinding")) {
+                using (RtsProfiler.Scope("Collision")) {
+                }
+            }
+        }
+
+        RtsProfiler.BeginFrame();
+        RtsProfiler.EndFrame();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+        Assert.Equal(0, RtsProfiler.SampleCount);
+    }
+
+    [Fact]
+    public void HandleDebugCommand_TrueStartsTracking_FalseStops() {
+        RtsProfiler.HandleDebugCommand(["hp_debug", "true"]);
+        Assert.True(RtsProfiler.IsTrackingActive);
+        RtsProfiler.HandleDebugCommand(["false"]);
+        Assert.False(RtsProfiler.IsTrackingActive);
+        RtsProfiler.HandleDebugCommand(RtsProfiler.EnableArgs);
+        Assert.True(RtsProfiler.IsTrackingActive);
+        RtsProfiler.HandleDebugCommand(RtsProfiler.DisableArgs);
+        Assert.False(RtsProfiler.IsTrackingActive);
+    }
+
+    [Fact]
+    public void HandleDebugCommand_InvalidToken_DoesNotChange() {
+        RtsProfiler.HandleDebugCommand(["maybe"]);
+        Assert.False(RtsProfiler.IsTrackingActive);
+        RtsProfiler.SetActive(true);
+        RtsProfiler.HandleDebugCommand(["maybe"]);
+        Assert.True(RtsProfiler.IsTrackingActive);
+    }
+
+    [Fact]
+    public void NestedScopes_RecordHierarchyAndAverages() {
+        RtsProfiler.SetActive(true);
+        for (var i = 0; i < 8; i++) {
+            RtsProfiler.BeginFrame();
+            using (RtsProfiler.Scope("AI")) {
+                Busy(Stopwatch.Frequency / 20000);
+                using (RtsProfiler.Scope("Pathfinding")) {
+                    Busy(Stopwatch.Frequency / 20000);
+                }
+            }
+
+            using (RtsProfiler.Scope("Collision")) {
+                Busy(Stopwatch.Frequency / 20000);
+            }
+
+            RtsProfiler.EndFrame();
+        }
+
+        Assert.True(RtsProfiler.FrameMs > 0f);
+        Assert.True(RtsProfiler.FrameAvg60Ms > 0f);
+        Assert.True(RtsProfiler.FramePeak120Ms >= RtsProfiler.FrameAvg60Ms);
+        Assert.True(RtsProfiler.SampleCount >= 4);
+
+        Assert.Equal("Frame", RtsProfiler.SampleAt(0).Name);
+        Assert.Equal(0, RtsProfiler.SampleAt(0).Depth);
+
+        var ai = Find("AI");
+        var path = Find("Pathfinding");
+        var collision = Find("Collision");
+        Assert.Equal(1, ai.Depth);
+        Assert.Equal(2, path.Depth);
+        Assert.Equal(1, collision.Depth);
+        Assert.True(ai.CurrentMs > 0f);
+        Assert.True(path.CurrentMs > 0f);
+        Assert.True(collision.CurrentMs > 0f);
+        Assert.True(ai.Avg60Ms > 0f);
+        Assert.True(ai.Peak120Ms >= path.CurrentMs * 0.25f);
+    }
+
+    [Fact]
+    public void ActiveScope_DoesNotAllocate() {
+        RtsProfiler.SetActive(true);
+        RtsProfiler.BeginFrame();
+        using (RtsProfiler.Scope("warmup")) {
+        }
+
+        RtsProfiler.EndFrame();
+
+        RtsProfiler.BeginFrame();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        using (RtsProfiler.Scope("AI")) {
+            using (RtsProfiler.Scope("Pathfinding")) {
+                using (RtsProfiler.Scope("Collision")) {
+                }
+            }
+        }
+
+        RtsProfiler.EndFrame();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+    }
+
+    private static ProfileSample Find(string name) {
+        for (var i = 0; i < RtsProfiler.SampleCount; i++) {
+            var sample = RtsProfiler.SampleAt(i);
+            if (sample.Name == name) {
+                return sample;
+            }
+        }
+
+        throw new InvalidOperationException("missing sample " + name);
+    }
+
+    private static void Busy(long minTicks) {
+        var start = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetTimestamp() - start < minTicks) {
+        }
+    }
+}

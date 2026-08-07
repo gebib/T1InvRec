@@ -73,7 +73,7 @@ public static class DebugArgCompleter {
     private static bool ToggleCommand(string name) {
         return name is "fog" or "unlock_campaigns" or "unlock_speedrun"
             or "mp_intro" or "hide_status" or "show_keys"
-            or "tile_grid" or "collision_box" or "debug_hud"
+            or "tile_grid" or "collision_box" or "debug_hud" or "hp_debug"
             or "pan_unbound" or "hear_enemy"
             or "god" or "ai" or "give_fund"
             or "freeze_the_game";

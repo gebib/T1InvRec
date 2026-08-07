@@ -36,6 +36,11 @@ public sealed class DebugRuntimeState {
     public bool ShowCollisionBox { get; set; }
     /// <summary>When true, draw the live telemetry overlay from boot (top-left). Off by default.</summary>
     public bool ShowDebugInfo { get; set; }
+    /// <summary>When true, show the hierarchical Performance Analytics Dashboard on the live game loop.</summary>
+    public bool ShowHpDebug {
+        get => RtsProfiler.IsTrackingActive;
+        set => RtsProfiler.SetActive(value);
+    }
     /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
     public bool PanUnbound { get; set; }
     /// <summary>When true, draw fog of war. Restored from debug prefs; otherwise seeded from player fog.</summary>

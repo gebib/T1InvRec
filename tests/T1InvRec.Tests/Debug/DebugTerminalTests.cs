@@ -4,6 +4,7 @@ using T1InvRec.Data.Input;
 
 namespace T1InvRec.Tests.Debug;
 
+[Collection("RtsProfilerStatic")]
 public sealed class DebugTerminalTests {
     private static DebugTerminalSession CreateSession(bool inMatch = false) {
         var runtime = new DebugRuntimeState {
@@ -21,7 +22,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "pan_unbound", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "hp_debug", "pan_unbound", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -767,6 +768,29 @@ public sealed class DebugTerminalTests {
         Assert.Equal(new[] { true, false }, persisted);
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Error && line.Text.Contains("usage: debug_hud", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void HpDebug_TogglesProfilerAndPersists() {
+        RtsProfiler.Reset();
+        try {
+            var session = CreateSession();
+            Assert.False(session.Runtime.ShowHpDebug);
+            session.InsertText("hp_debug true");
+            session.Submit();
+            Assert.True(session.Runtime.ShowHpDebug);
+            Assert.True(RtsProfiler.IsTrackingActive);
+            session.InsertText("hp_debug false");
+            session.Submit();
+            Assert.False(session.Runtime.ShowHpDebug);
+            session.InsertText("hp_debug maybe");
+            session.Submit();
+            Assert.False(session.Runtime.ShowHpDebug);
+            Assert.Contains(session.Scrollback, line =>
+                line.Kind == DebugLogKind.Error && line.Text.Contains("usage: hp_debug", StringComparison.OrdinalIgnoreCase));
+        } finally {
+            RtsProfiler.Reset();
+        }
     }
 
     [Fact]

@@ -10,6 +10,7 @@ public sealed class DebugSessionPrefs {
     public bool ShowTileGrid { get; set; }
     public bool ShowCollisionBox { get; set; }
     public bool ShowDebugInfo { get; set; }
+    public bool ShowHpDebug { get; set; }
     public bool PanUnbound { get; set; }
     public bool FogOfWar { get; set; } = true;
     public bool HearEnemyBaseControl { get; set; }
@@ -44,6 +45,7 @@ public sealed class DebugSessionPrefs {
             ShowTileGrid = runtime.ShowTileGrid,
             ShowCollisionBox = runtime.ShowCollisionBox,
             ShowDebugInfo = runtime.ShowDebugInfo,
+            ShowHpDebug = runtime.ShowHpDebug,
             PanUnbound = runtime.PanUnbound,
             FogOfWar = runtime.FogOfWar,
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
@@ -76,6 +78,7 @@ public sealed class DebugSessionPrefs {
         runtime.ShowTileGrid = ShowTileGrid;
         runtime.ShowCollisionBox = ShowCollisionBox;
         runtime.ShowDebugInfo = ShowDebugInfo;
+        runtime.ShowHpDebug = ShowHpDebug;
         runtime.PanUnbound = PanUnbound;
         runtime.FogOfWar = FogOfWar;
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;

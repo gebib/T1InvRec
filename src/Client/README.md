@@ -30,4 +30,6 @@ Client/
 
 **Debug terminal:** grave / `~`, Ctrl+grave, or Ctrl+Alt+T opens a typed overlay (Source Code Pro 18px / line height 1) on the bottom-center of the 1920×1080 frame — 90% width, nearly full height, wheel / PgUp / PgDn to scroll. **Ctrl+Shift+T is not this** (that chord reopens a custom-match chat tab). Commands are registered on `DebugCommandRegistry` — not a switch in `Game1`. `quit` closes the overlay, never the process. `credits` opens the credits screen. Esc still closes via `PauseOrBack`. If the window is not the OS foreground, `InputListen` drops all device input.
 
+**Live profiler vs SpriteBatch telemetry:** `debug_hud [isEnabled]` is the SpriteBatch overlay from boot (FPS, GC, unit counts). `hp_debug [isEnabled]` turns on `RtsProfiler` and the ImGui **Performance Analytics Dashboard** on the **running** match — it does not switch to Editor mode and does not pause Sim. Window X = `hp_debug false`. See GDD `a3` §7.1 and `src/UI.ImGui/README.md`.
+
 **Does not belong here:** simulation rules, JSON definitions, GDD docs.

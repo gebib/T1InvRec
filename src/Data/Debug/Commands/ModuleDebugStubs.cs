@@ -1,3 +1,5 @@
+using T1InvRec.Data.Debug;
+
 namespace T1InvRec.Data.Debug.Commands;
 
 /// <summary>
@@ -229,6 +231,7 @@ public static class RenderDebugCommands {
             "show_collition_box",
             "show_collision_box");
         registry.Register("debug_hud", "debug_hud [isEnabled]", "Shows or hides the live telemetry overlay from boot (FPS, sim, memory).", "Render", ShowDebugInfo, "show_debug_info");
+        registry.Register("hp_debug", "hp_debug [isEnabled]", "Shows the live hierarchical Performance Analytics Dashboard on the running game. Off = zero-cost scopes.", "Render", HpDebug);
         registry.Register("pan_unbound", "pan_unbound [isEnabled]", "Debug: pan to the outer red map edge and show red/blue bounds. Off = minimap and scroll stay inside the blue limit.", "Render", PanUnbound);
     }
 
@@ -279,6 +282,22 @@ public static class RenderDebugCommands {
         ctx.Runtime.ShowDebugInfo = parsed.Value;
         ctx.Runtime.PersistShowDebugInfo?.Invoke(parsed.Value);
         ctx.Print("debug_hud: " + CoreDebugCommands.Flag(parsed.Value));
+    }
+
+    private static void HpDebug(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print("hp_debug: " + CoreDebugCommands.Flag(RtsProfiler.IsTrackingActive));
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: hp_debug [isEnabled]");
+            return;
+        }
+
+        RtsProfiler.HandleDebugCommand(parsed.Value ? RtsProfiler.EnableArgs : RtsProfiler.DisableArgs);
+        ctx.Print("hp_debug: " + CoreDebugCommands.Flag(RtsProfiler.IsTrackingActive));
     }
 
     private static void PanUnbound(DebugCommandContext ctx) {

@@ -110,8 +110,8 @@ public static class QualityPresets {
                 prefs.GlobalIllumination = Ultra;
                 break;
             default:
-                prefs.VSync = true;
-                prefs.FrameCap = 60;
+                prefs.VSync = false;
+                prefs.FrameCap = 0;
                 prefs.IntegerScaling = true;
                 prefs.SpriteQuality = High;
                 prefs.DynamicLightLimit = Severe;

@@ -2,13 +2,17 @@ using T1InvRec.Data.Debug;
 
 namespace T1InvRec.Tests.Debug;
 
+[Collection("RtsProfilerStatic")]
 public sealed class DebugSessionPrefsTests {
     [Fact]
     public void FromRuntime_ApplyTo_RoundTripsSessionFlags() {
-        var source = new DebugRuntimeState {
+        RtsProfiler.Reset();
+        try {
+            var source = new DebugRuntimeState {
             ShowTileGrid = true,
             ShowCollisionBox = true,
             ShowDebugInfo = true,
+            ShowHpDebug = true,
             PanUnbound = true,
             FogOfWar = false,
             HearEnemyBaseControl = true,
@@ -37,6 +41,7 @@ public sealed class DebugSessionPrefsTests {
         Assert.True(dest.ShowTileGrid);
         Assert.True(dest.ShowCollisionBox);
         Assert.True(dest.ShowDebugInfo);
+        Assert.True(dest.ShowHpDebug);
         Assert.True(dest.PanUnbound);
         Assert.False(dest.FogOfWar);
         Assert.True(dest.HearEnemyBaseControl);
@@ -58,6 +63,9 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(new DebugRgb(1, 2, 3), dest.Style.Background);
         Assert.Equal(800, dest.Style.WindowWidth);
         Assert.Equal(600, dest.Style.WindowHeight);
+        } finally {
+            RtsProfiler.Reset();
+        }
     }
 
     [Fact]
@@ -68,6 +76,7 @@ public sealed class DebugSessionPrefsTests {
             Assert.True(store.CreatedNew);
             store.Prefs.ShowTileGrid = true;
             store.Prefs.ShowCollisionBox = true;
+            store.Prefs.ShowHpDebug = true;
             store.Prefs.AutoSkirmish = true;
             store.Prefs.AutoSkirmishDifficulty = 0;
             store.Prefs.FogOfWar = false;
@@ -80,6 +89,7 @@ public sealed class DebugSessionPrefsTests {
             Assert.False(loaded.CreatedNew);
             Assert.True(loaded.Prefs.ShowTileGrid);
             Assert.True(loaded.Prefs.ShowCollisionBox);
+            Assert.True(loaded.Prefs.ShowHpDebug);
             Assert.True(loaded.Prefs.AutoSkirmish);
             Assert.Equal(0, loaded.Prefs.AutoSkirmishDifficulty);
             Assert.False(loaded.Prefs.FogOfWar);

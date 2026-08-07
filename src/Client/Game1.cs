@@ -57,6 +57,7 @@ public class Game1 : Game {
     private Texture2D? _steamAvatar;
     private DebugTerminalOverlay _terminal = null!;
     private readonly InGameChatController _chat = new();
+    private bool _hpDebugWasOn;
     private readonly RtsCursor _shellCursor = new();
     private Dictionary<string, Texture2D> _cursorTextures = new(StringComparer.OrdinalIgnoreCase);
     private SpriteFont _uiFont = null!;
@@ -76,7 +77,7 @@ public class Game1 : Game {
         _graphics.PreparingDeviceSettings += (_, e) => {
             e.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = 4;
         };
-        _graphics.SynchronizeWithVerticalRetrace = true;
+        _graphics.SynchronizeWithVerticalRetrace = false;
         _display = new DisplayPolicy(this, _graphics);
         _display.ApplyLaunch();
         _display.ResolutionChanged += OnResolutionChanged;
@@ -90,6 +91,9 @@ public class Game1 : Game {
         _prefs = UserPreferencesStore.LoadOrCreate();
         _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
         _debugHistory = DebugCommandHistoryStore.LoadOrCreate();
+        // Temporary: start uncapped so hp_debug can see true FPS. Options VSync / frame cap still apply this session.
+        _prefs.Prefs.VSync = false;
+        _prefs.Prefs.FrameCap = 0;
         var native = DisplayPolicy.NativeDesktopSize();
         var recommended = DisplayResolutions.Recommend(native.Width, native.Height);
         if (_prefs.CreatedNew) {
@@ -104,6 +108,7 @@ public class Game1 : Game {
         _steamSession = new OnlineSessionAdapter(_steam);
         UiLocalizationBridge.TrySetLocale(_prefs.Prefs.Locale);
         _terminal = CreateTerminal();
+        _hpDebugWasOn = RtsProfiler.IsTrackingActive;
         ApplyInputBase();
         _backend = BackendApiClient.FromConfig();
         _studio = new StudioMenuClient(_backend);
@@ -172,6 +177,8 @@ public class Game1 : Game {
     }
 
     protected override void Update(GameTime gameTime) {
+        RtsProfiler.BeginFrame();
+        using (RtsProfiler.Scope("Update")) {
         _debugHud.BeginUpdate();
         InputListen.WindowActive = IsActive;
         UiCursor.BeginFrame();
@@ -296,7 +303,13 @@ public class Game1 : Game {
                 events = events.Where(e => e.Action != InputAction.Zoom).ToList();
             }
 
-            _match.ChatBlock = _chat.HitBounds;
+            var pointerBlock = _chat.HitBounds;
+            if (_editor.WantCaptureMouse) {
+                var vp = GraphicsDevice.Viewport;
+                pointerBlock = new Rectangle(vp.X, vp.Y, vp.Width, vp.Height);
+            }
+
+            _match.ChatBlock = pointerBlock;
             _match.Update(gameTime, playable, events, acceptInput);
             if (!_leaveBattlePending) {
                 var vp = GraphicsDevice.Viewport;
@@ -327,12 +340,19 @@ public class Game1 : Game {
 
         UiCursor.Apply();
         _debugHud.EndUpdate();
+        if (_hpDebugWasOn != RtsProfiler.IsTrackingActive) {
+            _hpDebugWasOn = RtsProfiler.IsTrackingActive;
+            _terminal.Session.Runtime.PersistSession?.Invoke();
+        }
+
         base.Update(gameTime);
         PumpSdlText();
+        }
     }
 
     protected override void Draw(GameTime gameTime) {
         // Back → front: gameplay (+ HUD) → menu environment (still / later 3D) → 1920×1080 plate → overlays.
+        using (RtsProfiler.Scope("Draw")) {
         _debugHud.SampleFps(gameTime);
         _debugHud.BeginDraw();
         GraphicsDevice.Clear(Color.Black);
@@ -348,7 +368,10 @@ public class Game1 : Game {
 
             _spriteBatch.End();
         } else if (_shell.ShowsWorld) {
-            _match.Draw();
+            using (RtsProfiler.Scope("WorldRender")) {
+                _match.Draw();
+            }
+
             if (_shell.ShowsPauseChrome) {
                 _ui.DrawPause();
             }
@@ -368,6 +391,12 @@ public class Game1 : Game {
             }
 
             _debugHud.Draw(_spriteBatch, _pixel, debugFont, _match, area, _shell.InMatch && _match.Running);
+        }
+        }
+
+        RtsProfiler.EndFrame();
+        if (!_shell.ShowsEditor) {
+            _editor.DrawLiveOverlay(gameTime, _spriteBatch, IsActive && !_input.Stack.TerminalOpen);
         }
 
         if (_input.Stack.TerminalOpen) {

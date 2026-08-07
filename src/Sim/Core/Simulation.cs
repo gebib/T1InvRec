@@ -1,3 +1,4 @@
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
@@ -130,12 +131,14 @@ public sealed class Simulation {
     }
 
     public void Step() {
+        using var simScope = RtsProfiler.Scope("Simulation");
         LastWorldEvents.Clear();
         if (WinnerPlayerId >= 0) {
             return;
         }
 
         if (_settings.EnableAi) {
+            using var aiScope = RtsProfiler.Scope("AI");
             foreach (var slot in ActivePlayers()) {
                 if (!slot.IsHuman) {
                     _ai.Tick(slot.PlayerId, Tick, slot.Difficulty, _data, Units, Buildings, Economy, Queue, this);
@@ -154,7 +157,9 @@ public sealed class Simulation {
         Harvest();
         Power.Refresh(_data, Buildings);
         _combat.DisableCooldowns = DisableCooldowns;
-        _combat.Tick(_data, Units, Buildings, _rng, Bridges, PathGrid);
+        using (RtsProfiler.Scope("Combat")) {
+            _combat.Tick(_data, Units, Buildings, _rng, Bridges, PathGrid);
+        }
         if (_combat.GeometryDirty) {
             _navDirty = true;
         }
@@ -964,7 +969,11 @@ public sealed class Simulation {
         }
 
         VacatePlaceSites();
-        SeparateUnits();
+        using (RtsProfiler.Scope("Collision")) {
+            SeparateUnits();
+        }
+
+        using (RtsProfiler.Scope("Pathfinding")) {
         foreach (var unit in Units.Alive) {
             if (unit.WreckTicks > 0 || unit.Order is UnitOrder.Idle) {
                 continue;
@@ -1029,8 +1038,11 @@ public sealed class Simulation {
                 NoteStuck(unit);
             }
         }
+        }
 
-        SeparateUnits();
+        using (RtsProfiler.Scope("Collision")) {
+            SeparateUnits();
+        }
     }
 
     private void NoteGoalProgress(UnitState unit) {

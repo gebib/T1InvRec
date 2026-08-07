@@ -6,6 +6,7 @@ using T1InvRec.Client.Core;
 using T1InvRec.Client.Debug;
 using T1InvRec.Client.Input;
 using T1InvRec.Data.Campaign;
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
@@ -174,6 +175,8 @@ public sealed partial class MatchPlay : IDisposable {
         if (_loop.Sim is null || _data is null || _device is null) {
             return;
         }
+
+        using var matchScope = RtsProfiler.Scope("Match");
 
         var vw = _device.Viewport.Width;
         var vh = _device.Viewport.Height;
