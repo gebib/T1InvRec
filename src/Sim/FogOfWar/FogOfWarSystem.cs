@@ -1,4 +1,5 @@
 using T1InvRec.Data.Loading;
+using T1InvRec.Sim.Core;
 using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Sim.FogOfWar;
@@ -7,13 +8,19 @@ namespace T1InvRec.Sim.FogOfWar;
  * File: src/Sim/FogOfWar/FogOfWarSystem.cs
  *
  * Chebyshev vision. Once revealed, a tile stays fully visible forever (no return to black).
+ * Unit scans are TickBucket-strided so 300 units do not all flood Reveal on the same tick.
+ * Buildings (few, large radius) still run every tick.
  */
 
 /// <summary>Updates permanent explored fog from living friendly entities.</summary>
 public sealed class FogOfWarSystem {
-    public void Tick(FogGrid grid, DefinitionRegistry data, UnitStore units, BuildingStore buildings) {
+    public void Tick(FogGrid grid, DefinitionRegistry data, UnitStore units, BuildingStore buildings, int tick) {
         // Do not Clear — explored tiles remain bright.
         foreach (var unit in units.Alive) {
+            if (!TickBucket.Due(tick, unit.Id.Value, TickBucket.VisionStride)) {
+                continue;
+            }
+
             var range = Math.Max(1, data.Unit(unit.DefId).VisionTiles);
             Reveal(grid, unit.PlayerId, unit.Position.TileX, unit.Position.TileY, range);
         }

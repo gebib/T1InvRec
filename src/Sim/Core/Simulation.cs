@@ -54,6 +54,8 @@ public sealed class Simulation {
     private readonly SnapshotBuilder _snapshots = new();
     private readonly DeterministicRng _rng;
     private readonly SimulationSettings _settings;
+    private readonly SpatialGrid _space;
+    private readonly List<UnitState> _nearby = new(64);
 
     public Simulation(DefinitionRegistry data, MapDef map, int seed = 1)
         : this(data, map, new SimulationSettings { Seed = seed, EnableAi = true, HumanPlayerCount = 1 }) {
@@ -65,6 +67,7 @@ public sealed class Simulation {
         _settings = settings;
         _rng = new DeterministicRng(settings.Seed);
         PathGrid = new PathGrid(map);
+        _space = new SpatialGrid(map.Width, map.Height);
         Fog = new FogGrid(map.Width, map.Height);
         Economy.LoadFromMap(map.Ore);
         var credits = settings.StartingCredits >= 0 ? settings.StartingCredits : data.Balance.StartingCredits;
@@ -193,7 +196,7 @@ public sealed class Simulation {
             LastWorldEvents.Add((ev.Kind, ev.Position, ev.PlayerId));
         }
 
-        _fog.Tick(Fog, _data, Units, Buildings);
+        _fog.Tick(Fog, _data, Units, Buildings, Tick);
         EvaluateVictory();
         Tick++;
     }
@@ -1018,6 +1021,7 @@ public sealed class Simulation {
             }
 
             unit.Position = proposed;
+            _space.Relocate(unit);
             var dx = proposed.X - before.X;
             var dy = proposed.Y - before.Y;
             unit.Moving = dx != 0 || dy != 0;
@@ -1215,7 +1219,10 @@ public sealed class Simulation {
         var step = LocalAvoidance.YieldSpeed(speed);
         var ra = UnitCollisionRadius(mover.DefId);
         var moverGoing = mover.Order != UnitOrder.Idle && (mover.Moving || mover.StuckTicks == 0);
-        foreach (var other in Units.Alive) {
+        FillNearby(mover.Position.X, mover.Position.Y, LocalAvoidance.LookAhead(
+            CollisionBody.Separation(ra, CollisionBody.McvRadius)));
+        for (var n = 0; n < _nearby.Count; n++) {
+            var other = _nearby[n];
             if (other.Id.Value == mover.Id.Value || !BlockerYieldsTo(mover, other)) {
                 continue;
             }
@@ -1285,20 +1292,27 @@ public sealed class Simulation {
         return LocalAvoidance.PassagePriority(unit.Order);
     }
 
+    private void FillNearby(int x, int y, int radius) {
+        _space.GetNearby(x, y, radius, _nearby);
+    }
+
     private void SeparateUnits() {
+        _space.Rebuild(Units.Alive);
         var alive = Units.Alive;
         for (var i = 0; i < alive.Count; i++) {
             var a = alive[i];
-            if (a.WreckTicks > 0) {
+            if (a.WreckTicks > 0 || !TickBucket.Due(Tick, a.Id.Value, TickBucket.EveryTick)) {
                 continue;
             }
 
             var ra = UnitCollisionRadius(a.DefId);
-            for (var j = i + 1; j < alive.Count; j++) {
-                var b = alive[j];
-                if (b.WreckTicks > 0) {
+            FillNearby(a.Position.X, a.Position.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius));
+            for (var n = 0; n < _nearby.Count; n++) {
+                var b = _nearby[n];
+                if (b.Id.Value <= a.Id.Value || b.WreckTicks > 0) {
                     continue;
                 }
+
                 var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(b.DefId));
                 var minSq = (long)minDist * minDist;
                 var delta = a.Position - b.Position;
@@ -1357,6 +1371,7 @@ public sealed class Simulation {
         }
 
         unit.Position = next;
+        _space.Relocate(unit);
         if (!animate || (long)dx * dx + (long)dy * dy < (long)ShiftAnimMin * ShiftAnimMin) {
             return;
         }
@@ -1366,7 +1381,9 @@ public sealed class Simulation {
 
     private FixedVector2 SidestepUnits(UnitState unit, FixedVector2 proposed) {
         var ra = UnitCollisionRadius(unit.DefId);
-        foreach (var other in Units.Alive) {
+        FillNearby(proposed.X, proposed.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius));
+        for (var n = 0; n < _nearby.Count; n++) {
+            var other = _nearby[n];
             if (other.Id.Value == unit.Id.Value
                 || LocalAvoidance.ShouldYield(
                     PassagePriority(other),

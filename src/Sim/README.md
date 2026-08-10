@@ -10,7 +10,7 @@
 
 ```text
 Sim/
-├── Core/         tick loop, RNG, entity IDs, checksum, spatial grid
+├── Core/         tick loop, RNG, entity IDs, checksum, spatial grid (wired collision broad-phase)
 ├── Commands/     GameCommand queue + validation
 ├── Stores/       UnitStore, BuildingStore
 ├── Combat/       damage, veterancy

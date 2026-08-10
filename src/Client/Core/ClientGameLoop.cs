@@ -11,6 +11,7 @@ namespace T1InvRec.Client.Core;
  * File: src/Client/Core/ClientGameLoop.cs
  *
  * Single-player match orchestration: offline lockstep (delay 0) → Simulation.Step → snapshot.
+ * Valley render frames (Consume returns 0) skip Snapshot — the world did not change.
  */
 
 /// <summary>Wires sim tick and snapshot for the playing state.</summary>
@@ -60,6 +61,10 @@ public sealed class ClientGameLoop {
                     worldAudio(kind, pos.X, pos.Y, playerId);
                 }
             }
+        }
+
+        if (steps == 0) {
+            return;
         }
 
         using (RtsProfiler.Scope("Snapshot")) {
