@@ -10,6 +10,12 @@ public sealed class DebugSessionPrefs {
     public bool ShowTileGrid { get; set; }
     public bool ShowCollisionBox { get; set; }
     public bool ShowDebugInfo { get; set; }
+    public bool RememberGameWindow { get; set; } = true;
+    public int GameWindowX { get; set; }
+    public int GameWindowY { get; set; }
+    public int GameWindowW { get; set; }
+    public int GameWindowH { get; set; }
+    public bool GameWindowMaximized { get; set; }
     public bool ShowHpDebug { get; set; }
     public bool PanUnbound { get; set; }
     public bool FogOfWar { get; set; } = true;
@@ -45,6 +51,12 @@ public sealed class DebugSessionPrefs {
             ShowTileGrid = runtime.ShowTileGrid,
             ShowCollisionBox = runtime.ShowCollisionBox,
             ShowDebugInfo = runtime.ShowDebugInfo,
+            RememberGameWindow = runtime.RememberGameWindow,
+            GameWindowX = runtime.GameWindowX,
+            GameWindowY = runtime.GameWindowY,
+            GameWindowW = runtime.GameWindowW,
+            GameWindowH = runtime.GameWindowH,
+            GameWindowMaximized = runtime.GameWindowMaximized,
             ShowHpDebug = runtime.ShowHpDebug,
             PanUnbound = runtime.PanUnbound,
             FogOfWar = runtime.FogOfWar,
@@ -78,6 +90,8 @@ public sealed class DebugSessionPrefs {
         runtime.ShowTileGrid = ShowTileGrid;
         runtime.ShowCollisionBox = ShowCollisionBox;
         runtime.ShowDebugInfo = ShowDebugInfo;
+        runtime.RememberGameWindow = RememberGameWindow || (GameWindowW <= 0 && GameWindowH <= 0);
+        runtime.GameWindow = new GameWindowPlacement(GameWindowX, GameWindowY, GameWindowW, GameWindowH, GameWindowMaximized);
         runtime.ShowHpDebug = ShowHpDebug;
         runtime.PanUnbound = PanUnbound;
         runtime.FogOfWar = FogOfWar;

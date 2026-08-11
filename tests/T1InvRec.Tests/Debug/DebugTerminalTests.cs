@@ -22,7 +22,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "hp_debug", "pan_unbound", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "hp_debug", "pan_unbound", "remember_window_pos_and_size", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -748,6 +748,27 @@ public sealed class DebugTerminalTests {
         Assert.False(session.Runtime.PanUnbound);
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Error && line.Text.Contains("usage: pan_unbound", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void WindowRemember_TogglesFlag() {
+        var session = CreateSession();
+        Assert.True(session.Runtime.RememberGameWindow);
+        session.InsertText("remember_window_pos_and_size");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("remember_window_pos_and_size: true", StringComparison.Ordinal));
+        session.InsertText("remember_window_pos_and_size false");
+        session.Submit();
+        Assert.False(session.Runtime.RememberGameWindow);
+        session.InsertText("remember_window_pos_and_size true");
+        session.Submit();
+        Assert.True(session.Runtime.RememberGameWindow);
+        session.InsertText("remember_window_pos_and_size maybe");
+        session.Submit();
+        Assert.True(session.Runtime.RememberGameWindow);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: remember_window_pos_and_size", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

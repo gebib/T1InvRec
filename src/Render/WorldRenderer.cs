@@ -1,13 +1,15 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.World;
 using T1InvRec.Render.Camera;
-using T1InvRec.Render.Selection;
 using T1InvRec.Render.Effects;
 using T1InvRec.Render.FogOfWar;
+using T1InvRec.Render.Instancing;
+using T1InvRec.Render.Selection;
 using T1InvRec.Render.Shaders;
 using T1InvRec.Render.Sprites;
 using T1InvRec.Render.Terrain;
@@ -18,20 +20,29 @@ namespace T1InvRec.Render;
 /*
  * File: src/Render/WorldRenderer.cs
  *
- * Orchestrates terrain + entity draw. Map boundary = C&C-style screen rectangles
- * (red outer tile AABB, blue inner playable / camera limit).
+ * Orchestrates terrain + GPU-instanced unit bodies + SpriteBatch overlays.
+ * Map boundary = C&C-style screen rectangles (red outer tile AABB, blue inner
+ * playable / camera limit). Render never writes Sim; formation ghosts are painted
+ * by MatchPlay via afterGround.
  */
 
 /// <summary>World draw entry used by Game1 during skirmish.</summary>
-public sealed class WorldRenderer {
+public sealed class WorldRenderer : IDisposable {
     private readonly TerrainRenderer _terrain = new();
     private readonly SpriteBatchRenderer _sprites = new();
     private readonly FogOfWarRenderer _fog = new();
+    private InstancedSpriteRenderer? _instancedSprites;
     public VfxRenderer Vfx { get; } = new();
     public SuperweaponFxRenderer Superweapons { get; } = new();
     public MinimapRenderer Minimap { get; } = new();
     public DayNightCycle DayNight { get; } = new();
     public TeamColorPass TeamColor { get; } = new();
+
+    /// <summary>Binds the atlas instancing effect. Null effect keeps SpriteBatch unit bodies.</summary>
+    public void BindInstancedSprites(GraphicsDevice device, Effect? effect) {
+        _instancedSprites?.Dispose();
+        _instancedSprites = new InstancedSpriteRenderer(device, effect);
+    }
 
     public void Draw(
         GraphicsDevice device,
@@ -61,7 +72,31 @@ public sealed class WorldRenderer {
         afterGround?.Invoke(spriteBatch);
         _terrain.DrawProps(spriteBatch, map, snapshot, camera, textures, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer);
         spriteBatch.End();
-        _sprites.Draw(spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers, worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId, TeamColor);
+        var gpuUnits = false;
+        if (_instancedSprites is { CanDraw: true }) {
+            using (RtsProfiler.Scope("InstancedSprites")) {
+                gpuUnits = InstancedSpriteScene.SubmitUnits(
+                    _instancedSprites,
+                    device,
+                    data,
+                    snapshot,
+                    camera,
+                    textures,
+                    playerColors,
+                    worldVw,
+                    worldVh,
+                    DayNight.Ambient,
+                    DayNight.ShadowOffset,
+                    fogEnabled,
+                    localPlayer,
+                    TeamColor);
+            }
+        }
+
+        _sprites.Draw(
+            spriteBatch, data, snapshot, camera, textures, pixel, playerColors, selected, friendlyPlayers,
+            worldVw, worldVh, DayNight.Ambient, DayNight.ShadowOffset, fogEnabled, localPlayer, hoveredId, TeamColor,
+            drawUnitBodies: !gpuUnits);
         DrawBatch.Begin(spriteBatch);
         Vfx.Draw(spriteBatch, pixel, camera, worldVw, worldVh);
         Superweapons.Draw(spriteBatch, pixel, data, snapshot, camera, playerColors, worldVw, worldVh, snapshot.Tick * 0.1f);
@@ -217,5 +252,11 @@ public sealed class WorldRenderer {
             var angle = MathF.Atan2(d.Y, d.X);
             spriteBatch.Draw(pixel, a, null, color, angle, Vector2.Zero, new Vector2(len, thickness), SpriteEffects.None, 0f);
         }
+    }
+
+    public void Dispose() {
+        _instancedSprites?.Dispose();
+        _instancedSprites = null;
+        TeamColor.Dispose();
     }
 }

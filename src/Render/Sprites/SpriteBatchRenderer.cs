@@ -5,6 +5,7 @@ using T1InvRec.Data.Loading;
 using T1InvRec.Data.World;
 using T1InvRec.Render.Camera;
 using T1InvRec.Render.Effects;
+using T1InvRec.Render.Instancing;
 using T1InvRec.Render.Shaders;
 using T1InvRec.Sim.Snapshots;
 
@@ -36,11 +37,13 @@ public sealed class SpriteBatchRenderer {
         bool fogEnabled = false,
         int localPlayer = 0,
         int hoveredId = -1,
-        TeamColorPass? teamColor = null) {
+        TeamColorPass? teamColor = null,
+        bool drawUnitBodies = true) {
         teamColor ??= new TeamColorPass();
         var entities = new List<(float sort, Action draw)>();
         var overlays = new List<(float sort, Action draw)>();
         var lod = UnitSpriteSheets.LodDirs(camera.Zoom, snapshot.Units.Count);
+        ViewCull.UnitPad(camera.ViewScale, out var unitPadX, out var unitPadY);
 
         foreach (var building in snapshot.Buildings) {
             if (fogEnabled && building.PlayerId != localPlayer
@@ -112,6 +115,9 @@ public sealed class SpriteBatchRenderer {
             var sheetKey = stem + "_" + anim + "_32";
             var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
             pos += TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, camera.ViewScale);
+            if (!ViewCull.OnScreen(pos, unitPadX, unitPadY, vw, vh)) {
+                continue;
+            }
             var team = playerColors.GetValueOrDefault(unit.PlayerId, Color.White);
             var color = teamColor.Paint(team);
             if (unit.Wrecking) {
@@ -122,10 +128,12 @@ public sealed class SpriteBatchRenderer {
 
             if (textures.TryGetValue(sheetKey, out var sheet)) {
                 var cell = UnitSpriteSheets.Cell(unit.Facing, frame, lod, frameCount);
-                entities.Add((pos.Y, () => {
-                    DrawCell(spriteBatch, sheet, cell, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90));
-                    DrawCell(spriteBatch, sheet, cell, pos, camera.ViewScale, color);
-                }));
+                if (drawUnitBodies) {
+                    entities.Add((pos.Y, () => {
+                        DrawCell(spriteBatch, sheet, cell, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90));
+                        DrawCell(spriteBatch, sheet, cell, pos, camera.ViewScale, color);
+                    }));
+                }
                 overlays.Add((pos.Y, () => {
                     if (showBar) {
                         DrawBar(spriteBatch, pixel, pos, camera.ViewScale, hp, UnitSpriteSheets.CellWidth, UnitSpriteSheets.CellHeight, overHead: true);
@@ -138,10 +146,12 @@ public sealed class SpriteBatchRenderer {
                 }
 
                 var flip = unit.Facing is >= 12 and <= 20 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
-                entities.Add((pos.Y, () => {
-                    DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90), flip);
-                    DrawSprite(spriteBatch, tex, pos, camera.ViewScale, color, flip);
-                }));
+                if (drawUnitBodies) {
+                    entities.Add((pos.Y, () => {
+                        DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90), flip);
+                        DrawSprite(spriteBatch, tex, pos, camera.ViewScale, color, flip);
+                    }));
+                }
                 overlays.Add((pos.Y, () => {
                     if (showBar) {
                         DrawBar(spriteBatch, pixel, pos, camera.ViewScale, hp, tex.Width, tex.Height, overHead: true);

@@ -1,6 +1,6 @@
 # `Render` — isometric world draw
 
-🖼️ **Paints the match.** Camera, terrain, Y-sorted sprites, fog overlay, selection rings, VFX, minimap/health bars. Reads **sim snapshots** only — never writes Sim state.
+🖼️ **Paints the match.** Camera, terrain, GPU-instanced unit bodies, SpriteBatch buildings/overlays, fog, VFX, minimap. Reads **sim snapshots** only — never writes Sim state. Formation, steering, and facing stay in Sim.
 
 |                          |                            |
 |--------------------------|----------------------------|
@@ -11,17 +11,23 @@
 ```text
 Render/
 ├── WorldRenderer.cs
-├── Instancing/     GPU instancing + Texture2DArray (50k units; no SpriteBatch)
+├── Instancing/
+│   ├── InstancedSpriteRenderer.cs  LIVE atlas GPU instancing (50k / 60k buffer)
+│   ├── InstancedSpriteScene.cs     snapshot → cull → DrawSprite (no per-unit Update)
+│   ├── InstanceData.cs             64-byte instance stream
+│   ├── ViewCull.cs                 2D viewport AABB
+│   ├── InstancedSpriteMesh.cs      shared 0–1 quad
+│   └── InstancedUnitRenderer.cs    unused Texture2DArray experiment
 ├── Camera/         isometric camera + map AABB fit
-├── Terrain/        diamond tiles
-├── Sprites/        leftover SpriteBatch helper (units do not use this)
+├── Terrain/        diamond tiles (viewport culled)
+├── Sprites/        SpriteBatch buildings, HP bars, muzzle; unit-body fallback
 ├── FogOfWar/       revealed vs never-seen
 ├── Selection/      rings / boxes
 ├── Effects/        VFX
-├── Shaders/        RtsInstancing.fx, day/night tint
+├── Shaders/        InstancedSprite.fx (live), TeamColor.fx, RtsInstancing.fx (unused)
 └── Cutscenes/      video layer stub
 ```
 
-**Why not UI?** Thousands of world sprites must be instanced. Menus/HUD *chrome* (buttons, panels) belong in `src/UI/`. Minimap and mass health bars stay here.
+**Units (live):** `InstancedSpriteRenderer` — static quad + `DynamicVertexBuffer` of `InstanceData`, `DrawInstancedPrimitives`, `SetDataOptions.Discard`. Atlas UV from the unit sheet cell. Off-screen units never enter the buffer (`ViewCull`). If the effect is missing, `SpriteBatchRenderer` still draws unit bodies.
 
-**Units:** `InstancedUnitRenderer` binds a static quad (stream 0) and a `DynamicVertexBuffer` of `RtsInstanceData` (stream 1), then `DrawInstancedPrimitives`. Slice index selects a `Texture2DArray` layer so zoom does not bleed atlas frames. Draw records are `UnitDrawItem` structs — never live Sim objects.
+**Do not** put player HUD chrome here (`src/UI/`).

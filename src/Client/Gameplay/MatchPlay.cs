@@ -79,6 +79,12 @@ public sealed partial class MatchPlay : IDisposable {
         WireHud();
     }
 
+    public void BindInstancedSprites(Effect? effect) {
+        if (_device is not null) {
+            _world.BindInstancedSprites(_device, effect);
+        }
+    }
+
     public void BindMenuAudio(T1InvRec.UI.Menus.MenuAudioHook hook) {
         hook.PlaySfx = id => _audio.PlayUiSfx(id);
     }
@@ -591,6 +597,7 @@ public sealed partial class MatchPlay : IDisposable {
     public void Dispose() {
         Stop();
         DisposeTextures();
+        _world.Dispose();
     }
 
     private void FocusLocalHq() => FocusLocalHq(resetZoom: false);

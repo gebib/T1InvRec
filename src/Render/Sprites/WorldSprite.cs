@@ -34,13 +34,13 @@ public static class WorldSprite {
         }
 
         var stem = Stem(def.Sprite);
-        var anim = unit.Firing ? "attack" : unit.Moving ? "walk" : "idle";
-        var frameCount = unit.Firing ? UnitSpriteSheets.AttackFrames
-            : unit.Moving ? UnitSpriteSheets.WalkFrames
-            : UnitSpriteSheets.IdleFrames;
-        var frame = unit.Firing
+        var anim = unit.Wrecking ? "idle" : unit.Firing ? "attack" : unit.Moving ? "walk" : "idle";
+        var frameCount = unit.Wrecking || (!unit.Firing && !unit.Moving) ? UnitSpriteSheets.IdleFrames
+            : unit.Firing ? UnitSpriteSheets.AttackFrames
+            : UnitSpriteSheets.WalkFrames;
+        var frame = unit.Firing && !unit.Wrecking
             ? tick % UnitSpriteSheets.AttackFrames
-            : unit.Moving
+            : unit.Moving && !unit.Wrecking
                 ? (tick / 2 + unit.Id.Value) % UnitSpriteSheets.WalkFrames
                 : (tick / 8 + unit.Id.Value) % UnitSpriteSheets.IdleFrames;
         if (textures.TryGetValue(stem + "_" + anim + "_32", out var sheet) && sheet is not null) {

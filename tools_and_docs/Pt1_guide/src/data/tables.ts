@@ -209,7 +209,7 @@ export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command se
   ["Developer", "AI", "ai [isEnabled]"],
   ["Developer", "Net", "net <mode>"],
   ["Developer", "Save", "save [slot], load [slot]"],
-  ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], hp_debug [isEnabled], pan_unbound [isEnabled]"],
+  ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], hp_debug [isEnabled], pan_unbound [isEnabled], remember_window_pos_and_size [isEnabled]"],
   ["Developer", "Audio", "audio <mode> [bus]"],
   ["Developer", "DEBUG", "start_skirmish, auto_skirmish, list_maps, spawn_infantry, spawn_vehicle"],
 ]);

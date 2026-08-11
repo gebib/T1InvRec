@@ -12,6 +12,12 @@ public sealed class DebugSessionPrefsTests {
             ShowTileGrid = true,
             ShowCollisionBox = true,
             ShowDebugInfo = true,
+            RememberGameWindow = true,
+            GameWindowX = 120,
+            GameWindowY = 80,
+            GameWindowW = 2560,
+            GameWindowH = 1440,
+            GameWindowMaximized = true,
             ShowHpDebug = true,
             PanUnbound = true,
             FogOfWar = false,
@@ -41,6 +47,12 @@ public sealed class DebugSessionPrefsTests {
         Assert.True(dest.ShowTileGrid);
         Assert.True(dest.ShowCollisionBox);
         Assert.True(dest.ShowDebugInfo);
+        Assert.True(dest.RememberGameWindow);
+        Assert.Equal(120, dest.GameWindowX);
+        Assert.Equal(80, dest.GameWindowY);
+        Assert.Equal(2560, dest.GameWindowW);
+        Assert.Equal(1440, dest.GameWindowH);
+        Assert.True(dest.GameWindowMaximized);
         Assert.True(dest.ShowHpDebug);
         Assert.True(dest.PanUnbound);
         Assert.False(dest.FogOfWar);
@@ -77,6 +89,10 @@ public sealed class DebugSessionPrefsTests {
             store.Prefs.ShowTileGrid = true;
             store.Prefs.ShowCollisionBox = true;
             store.Prefs.ShowHpDebug = true;
+            store.Prefs.RememberGameWindow = true;
+            store.Prefs.GameWindowX = 40;
+            store.Prefs.GameWindowW = 2560;
+            store.Prefs.GameWindowH = 1440;
             store.Prefs.AutoSkirmish = true;
             store.Prefs.AutoSkirmishDifficulty = 0;
             store.Prefs.FogOfWar = false;
@@ -90,6 +106,10 @@ public sealed class DebugSessionPrefsTests {
             Assert.True(loaded.Prefs.ShowTileGrid);
             Assert.True(loaded.Prefs.ShowCollisionBox);
             Assert.True(loaded.Prefs.ShowHpDebug);
+            Assert.True(loaded.Prefs.RememberGameWindow);
+            Assert.Equal(40, loaded.Prefs.GameWindowX);
+            Assert.Equal(2560, loaded.Prefs.GameWindowW);
+            Assert.Equal(1440, loaded.Prefs.GameWindowH);
             Assert.True(loaded.Prefs.AutoSkirmish);
             Assert.Equal(0, loaded.Prefs.AutoSkirmishDifficulty);
             Assert.False(loaded.Prefs.FogOfWar);
@@ -147,6 +167,25 @@ public sealed class DebugSessionPrefsTests {
         session.InsertText("not-a-real-command");
         session.Submit();
         Assert.Equal(0, persisted);
+    }
+
+    [Fact]
+    public void ApplyTo_TurnsRememberWindowOnWhenNoSavedBox() {
+        var dest = new DebugRuntimeState { RememberGameWindow = false };
+        new DebugSessionPrefs { RememberGameWindow = false }.ApplyTo(dest);
+        Assert.True(dest.RememberGameWindow);
+    }
+
+    [Fact]
+    public void ApplyTo_KeepsRememberWindowOffWhenUserSavedABox() {
+        var dest = new DebugRuntimeState();
+        new DebugSessionPrefs {
+            RememberGameWindow = false,
+            GameWindowW = 2560,
+            GameWindowH = 1440
+        }.ApplyTo(dest);
+        Assert.False(dest.RememberGameWindow);
+        Assert.Equal(2560, dest.GameWindowW);
     }
 
     [Fact]

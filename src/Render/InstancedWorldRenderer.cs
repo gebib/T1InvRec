@@ -5,7 +5,8 @@ using T1InvRec.Render.Instancing;
 namespace T1InvRec.Render;
 
 /// <summary>
-///     Future 50k-unit draw path: GPU instancing + Texture2DArray, not SpriteBatch.
+///     Unused Texture2DArray experiment. Live unit draw is
+///     <see cref="InstancedSpriteRenderer"/> (atlas UV, DesktopGL).
 /// </summary>
 public sealed class InstancedWorldRenderer : IDisposable {
     private readonly InstancedUnitRenderer _units;

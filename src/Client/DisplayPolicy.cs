@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Layout;
 
 namespace T1InvRec.Client;
@@ -113,6 +114,69 @@ public sealed class DisplayPolicy {
     }
 
     public event Action<int, int>? ResolutionChanged;
+
+    /// <summary>
+    ///     Reads the OS window when it is a normal windowed (or maximized) frame.
+    ///     Skips fullscreen and minimized so we do not persist a 0×0 or off-desktop box.
+    /// </summary>
+    public bool TryReadPlacement(out GameWindowPlacement placement) {
+        placement = default;
+        var handle = _game.Window.Handle;
+        if (handle == IntPtr.Zero) {
+            return false;
+        }
+
+        var flags = SdlWindow.GetWindowFlags(handle);
+        if (SdlWindow.IsExclusiveOrDesktopFullscreen(flags)
+            || (flags & SdlWindow.WindowMinimized) != 0) {
+            return false;
+        }
+
+        SdlWindow.GetWindowPosition(handle, out var x, out var y);
+        SdlWindow.GetWindowSize(handle, out var w, out var h);
+        if (w < LetterboxMath.DesignWidth || h < LetterboxMath.DesignHeight) {
+            var bounds = _game.Window.ClientBounds;
+            if (bounds.Width > 0 && bounds.Height > 0) {
+                w = bounds.Width;
+                h = bounds.Height;
+            }
+        }
+
+        placement = new GameWindowPlacement(x, y, w, h, (flags & SdlWindow.WindowMaximized) != 0);
+        return placement.HasSize;
+    }
+
+    public void ApplyPlacement(GameWindowPlacement placement) {
+        if (_graphics.IsFullScreen || !placement.HasSize) {
+            return;
+        }
+
+        var desktop = NativeDesktopSize();
+        var box = placement.ClampToDesktop(desktop.Width, desktop.Height);
+        var handle = _game.Window.Handle;
+        _syncing = true;
+        try {
+            _graphics.IsFullScreen = false;
+            _graphics.PreferredBackBufferWidth = box.Width;
+            _graphics.PreferredBackBufferHeight = box.Height;
+            _graphics.ApplyChanges();
+            if (handle != IntPtr.Zero) {
+                SdlWindow.SetWindowSize(handle, box.Width, box.Height);
+                SdlWindow.SetWindowPosition(handle, box.X, box.Y);
+                if (box.Maximized) {
+                    SdlWindow.MaximizeWindow(handle);
+                }
+            }
+
+            ApplyOsMinimumSize();
+        } finally {
+            _syncing = false;
+        }
+
+        ResolutionChanged?.Invoke(
+            _graphics.PreferredBackBufferWidth,
+            _graphics.PreferredBackBufferHeight);
+    }
 
     public static (int Width, int Height) NativeDesktopSize() {
         try {

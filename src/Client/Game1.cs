@@ -22,6 +22,7 @@ using T1InvRec.Data.Replays;
 using T1InvRec.Platform.Interfaces;
 using T1InvRec.Platform.Online;
 using T1InvRec.Render;
+using T1InvRec.Render.Instancing;
 using T1InvRec.Render.Shaders;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.HUD;
@@ -58,6 +59,8 @@ public class Game1 : Game {
     private DebugTerminalOverlay _terminal = null!;
     private readonly InGameChatController _chat = new();
     private bool _hpDebugWasOn;
+    private bool _windowRememberReady;
+    private double _rememberWindowPersistAt;
     private readonly RtsCursor _shellCursor = new();
     private Dictionary<string, Texture2D> _cursorTextures = new(StringComparer.OrdinalIgnoreCase);
     private SpriteFont _uiFont = null!;
@@ -108,6 +111,7 @@ public class Game1 : Game {
         _steamSession = new OnlineSessionAdapter(_steam);
         UiLocalizationBridge.TrySetLocale(_prefs.Prefs.Locale);
         _terminal = CreateTerminal();
+        Exiting += (_, _) => PersistRememberedGameWindow();
         _hpDebugWasOn = RtsProfiler.IsTrackingActive;
         ApplyInputBase();
         _backend = BackendApiClient.FromConfig();
@@ -132,6 +136,7 @@ public class Game1 : Game {
         if (_pack is not null) {
             _match.Load(GraphicsDevice, _spriteBatch, _pixel, _uiFont, typeface, _pack);
             _match.TeamColor.Effect = TryLoadEffect(TeamColorPass.ContentName);
+            _match.BindInstancedSprites(TryLoadEffect(InstancedSpriteRenderer.EffectContentName));
             _match.ReturnedToMenu += RequestLeaveBattle;
         }
 
@@ -143,16 +148,19 @@ public class Game1 : Game {
         }
 
         _ui.LoadPrimaryScreen();
-        if (_terminal.Session.Runtime.AutoSkirmish) {
-            StartQuickySkirmish();
-        }
 
         LoadCursors();
         LoadSteamAvatar();
 
         SdlClipboard.Bind();
         ApplyVideoPrefs(_prefs.Prefs);
+        RestoreRememberedGameWindow();
         _display.ApplyOsMinimumSize();
+        _windowRememberReady = true;
+
+        if (_terminal.Session.Runtime.AutoSkirmish) {
+            StartQuickySkirmish();
+        }
 
         _editor.Initialize(this);
     }
@@ -174,6 +182,7 @@ public class Game1 : Game {
         _codeFont?.Dispose();
         _backend?.Dispose();
         _steamAvatar?.Dispose();
+        PersistRememberedGameWindow();
     }
 
     protected override void Update(GameTime gameTime) {
@@ -345,6 +354,8 @@ public class Game1 : Game {
             _terminal.Session.Runtime.PersistSession?.Invoke();
         }
 
+        TickRememberedGameWindow(gameTime);
+
         base.Update(gameTime);
         PumpSdlText();
         }
@@ -512,8 +523,14 @@ public class Game1 : Game {
     }
 
     private void ApplyVideoPrefs(UserPrefs prefs) {
-        var size = prefs.ParseResolution();
-        _display.ApplyPreferred(size.Width, size.Height, prefs.IsFullscreen, prefs.VSync);
+        var runtime = _terminal.Session.Runtime;
+        var useRemembered = runtime.RememberGameWindow && runtime.GameWindow.HasSize && !prefs.IsFullscreen;
+        if (useRemembered) {
+            _display.ApplyPreferred(runtime.GameWindow.Width, runtime.GameWindow.Height, false, prefs.VSync);
+        } else {
+            var size = prefs.ParseResolution();
+            _display.ApplyPreferred(size.Width, size.Height, prefs.IsFullscreen, prefs.VSync);
+        }
         if (prefs.FrameCap <= 0) {
             IsFixedTimeStep = false;
             return;
@@ -521,6 +538,58 @@ public class Game1 : Game {
 
         IsFixedTimeStep = true;
         TargetElapsedTime = TimeSpan.FromTicks(Math.Max(1, TimeSpan.TicksPerSecond / prefs.FrameCap));
+    }
+
+    private void RestoreRememberedGameWindow() {
+        var runtime = _terminal.Session.Runtime;
+        if (!runtime.RememberGameWindow || _prefs.Prefs.IsFullscreen || !runtime.GameWindow.HasSize) {
+            return;
+        }
+
+        _display.ApplyPlacement(runtime.GameWindow);
+    }
+
+    private void CaptureGameWindow(DebugRuntimeState runtime) {
+        if (!_windowRememberReady || !runtime.RememberGameWindow) {
+            return;
+        }
+
+        if (_display.TryReadPlacement(out var box)) {
+            runtime.GameWindow = box;
+        }
+    }
+
+    private void PersistRememberedGameWindow() {
+        var runtime = _terminal?.Session.Runtime;
+        if (runtime is null || !runtime.RememberGameWindow) {
+            return;
+        }
+
+        runtime.PersistSession?.Invoke();
+    }
+
+    private void TickRememberedGameWindow(GameTime gameTime) {
+        var runtime = _terminal.Session.Runtime;
+        if (!_windowRememberReady || !runtime.RememberGameWindow || !_display.TryReadPlacement(out var box)) {
+            return;
+        }
+
+        var previous = runtime.GameWindow;
+        if (previous.X == box.X
+            && previous.Y == box.Y
+            && previous.Width == box.Width
+            && previous.Height == box.Height
+            && previous.Maximized == box.Maximized) {
+            if (_rememberWindowPersistAt > 0 && gameTime.TotalGameTime.TotalSeconds >= _rememberWindowPersistAt) {
+                _rememberWindowPersistAt = 0;
+                runtime.PersistSession?.Invoke();
+            }
+
+            return;
+        }
+
+        runtime.GameWindow = box;
+        _rememberWindowPersistAt = gameTime.TotalGameTime.TotalSeconds + 0.35;
     }
 
     private void ApplyInputBase() {
@@ -752,6 +821,7 @@ public class Game1 : Game {
         }
 
         runtime.PersistSession = () => {
+            CaptureGameWindow(runtime);
             _debugPrefs.Prefs = DebugSessionPrefs.FromRuntime(runtime);
             _debugPrefs.Save();
             if (_prefs.Prefs.ShowDebugInfo == runtime.ShowDebugInfo) {
@@ -958,6 +1028,9 @@ public class Game1 : Game {
 
     private void OnResolutionChanged(int width, int height) {
         _editor.OnResolutionChanged(width, height);
+        if (_windowRememberReady) {
+            PersistRememberedGameWindow();
+        }
     }
 
     private static string ReadVersion() {

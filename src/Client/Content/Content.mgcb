@@ -28,6 +28,11 @@
 /processor:EffectProcessor
 /build:Shaders/RtsInstancing.fx
 
+#begin Shaders/InstancedSprite.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:Shaders/InstancedSprite.fx
+
 #begin Shaders/TeamColor.fx
 /importer:EffectImporter
 /processor:EffectProcessor
