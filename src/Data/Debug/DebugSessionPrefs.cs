@@ -1,3 +1,4 @@
+using T1InvRec.Data.Layout;
 using T1InvRec.Data.Menus;
 
 namespace T1InvRec.Data.Debug;
@@ -10,13 +11,16 @@ public sealed class DebugSessionPrefs {
     public bool ShowTileGrid { get; set; }
     public bool ShowCollisionBox { get; set; }
     public bool ShowDebugInfo { get; set; }
-    public bool RememberGameWindow { get; set; } = true;
     public int GameWindowX { get; set; }
     public int GameWindowY { get; set; }
-    public int GameWindowW { get; set; }
-    public int GameWindowH { get; set; }
+    public int GameWindowW { get; set; } = LetterboxMath.DesignWidth;
+    public int GameWindowH { get; set; } = LetterboxMath.DesignHeight;
     public bool GameWindowMaximized { get; set; }
     public bool ShowHpDebug { get; set; }
+    public bool TurnOffAi { get; set; }
+    public bool TurnOffPathFinding { get; set; }
+    public bool TurnOffCollision { get; set; }
+    public bool TurnOffSpatialQueries { get; set; }
     public bool PanUnbound { get; set; }
     public bool FogOfWar { get; set; } = true;
     public bool HearEnemyBaseControl { get; set; }
@@ -51,13 +55,16 @@ public sealed class DebugSessionPrefs {
             ShowTileGrid = runtime.ShowTileGrid,
             ShowCollisionBox = runtime.ShowCollisionBox,
             ShowDebugInfo = runtime.ShowDebugInfo,
-            RememberGameWindow = runtime.RememberGameWindow,
             GameWindowX = runtime.GameWindowX,
             GameWindowY = runtime.GameWindowY,
             GameWindowW = runtime.GameWindowW,
             GameWindowH = runtime.GameWindowH,
             GameWindowMaximized = runtime.GameWindowMaximized,
             ShowHpDebug = runtime.ShowHpDebug,
+            TurnOffAi = runtime.TurnOffAi,
+            TurnOffPathFinding = runtime.TurnOffPathFinding,
+            TurnOffCollision = runtime.TurnOffCollision,
+            TurnOffSpatialQueries = runtime.TurnOffSpatialQueries,
             PanUnbound = runtime.PanUnbound,
             FogOfWar = runtime.FogOfWar,
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
@@ -90,9 +97,14 @@ public sealed class DebugSessionPrefs {
         runtime.ShowTileGrid = ShowTileGrid;
         runtime.ShowCollisionBox = ShowCollisionBox;
         runtime.ShowDebugInfo = ShowDebugInfo;
-        runtime.RememberGameWindow = RememberGameWindow || (GameWindowW <= 0 && GameWindowH <= 0);
-        runtime.GameWindow = new GameWindowPlacement(GameWindowX, GameWindowY, GameWindowW, GameWindowH, GameWindowMaximized);
+        var width = GameWindowW >= LetterboxMath.DesignWidth ? GameWindowW : LetterboxMath.DesignWidth;
+        var height = GameWindowH >= LetterboxMath.DesignHeight ? GameWindowH : LetterboxMath.DesignHeight;
+        runtime.GameWindow = new GameWindowPlacement(GameWindowX, GameWindowY, width, height, false);
         runtime.ShowHpDebug = ShowHpDebug;
+        runtime.TurnOffAi = TurnOffAi;
+        runtime.TurnOffPathFinding = TurnOffPathFinding;
+        runtime.TurnOffCollision = TurnOffCollision;
+        runtime.TurnOffSpatialQueries = TurnOffSpatialQueries;
         runtime.PanUnbound = PanUnbound;
         runtime.FogOfWar = FogOfWar;
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;

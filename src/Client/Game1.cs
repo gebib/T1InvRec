@@ -59,8 +59,6 @@ public class Game1 : Game {
     private DebugTerminalOverlay _terminal = null!;
     private readonly InGameChatController _chat = new();
     private bool _hpDebugWasOn;
-    private bool _windowRememberReady;
-    private double _rememberWindowPersistAt;
     private readonly RtsCursor _shellCursor = new();
     private Dictionary<string, Texture2D> _cursorTextures = new(StringComparer.OrdinalIgnoreCase);
     private SpriteFont _uiFont = null!;
@@ -94,7 +92,7 @@ public class Game1 : Game {
         _prefs = UserPreferencesStore.LoadOrCreate();
         _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
         _debugHistory = DebugCommandHistoryStore.LoadOrCreate();
-        // Temporary: start uncapped so hp_debug can see true FPS. Options VSync / frame cap still apply this session.
+        // Temporary: start uncapped so t1_profiler can see true FPS. Options VSync / frame cap still apply this session.
         _prefs.Prefs.VSync = false;
         _prefs.Prefs.FrameCap = 0;
         var native = DisplayPolicy.NativeDesktopSize();
@@ -111,7 +109,6 @@ public class Game1 : Game {
         _steamSession = new OnlineSessionAdapter(_steam);
         UiLocalizationBridge.TrySetLocale(_prefs.Prefs.Locale);
         _terminal = CreateTerminal();
-        Exiting += (_, _) => PersistRememberedGameWindow();
         _hpDebugWasOn = RtsProfiler.IsTrackingActive;
         ApplyInputBase();
         _backend = BackendApiClient.FromConfig();
@@ -154,9 +151,8 @@ public class Game1 : Game {
 
         SdlClipboard.Bind();
         ApplyVideoPrefs(_prefs.Prefs);
-        RestoreRememberedGameWindow();
+        ApplyStoredDefaultWindow();
         _display.ApplyOsMinimumSize();
-        _windowRememberReady = true;
 
         if (_terminal.Session.Runtime.AutoSkirmish) {
             StartQuickySkirmish();
@@ -182,7 +178,6 @@ public class Game1 : Game {
         _codeFont?.Dispose();
         _backend?.Dispose();
         _steamAvatar?.Dispose();
-        PersistRememberedGameWindow();
     }
 
     protected override void Update(GameTime gameTime) {
@@ -354,8 +349,6 @@ public class Game1 : Game {
             _terminal.Session.Runtime.PersistSession?.Invoke();
         }
 
-        TickRememberedGameWindow(gameTime);
-
         base.Update(gameTime);
         PumpSdlText();
         }
@@ -524,8 +517,7 @@ public class Game1 : Game {
 
     private void ApplyVideoPrefs(UserPrefs prefs) {
         var runtime = _terminal.Session.Runtime;
-        var useRemembered = runtime.RememberGameWindow && runtime.GameWindow.HasSize && !prefs.IsFullscreen;
-        if (useRemembered) {
+        if (!prefs.IsFullscreen && runtime.GameWindow.HasSize) {
             _display.ApplyPreferred(runtime.GameWindow.Width, runtime.GameWindow.Height, false, prefs.VSync);
         } else {
             var size = prefs.ParseResolution();
@@ -540,56 +532,29 @@ public class Game1 : Game {
         TargetElapsedTime = TimeSpan.FromTicks(Math.Max(1, TimeSpan.TicksPerSecond / prefs.FrameCap));
     }
 
-    private void RestoreRememberedGameWindow() {
+    private void ApplyStoredDefaultWindow() {
+        if (_prefs.Prefs.IsFullscreen) {
+            return;
+        }
+
         var runtime = _terminal.Session.Runtime;
-        if (!runtime.RememberGameWindow || _prefs.Prefs.IsFullscreen || !runtime.GameWindow.HasSize) {
+        if (!runtime.GameWindow.HasSize) {
             return;
         }
 
-        _display.ApplyPlacement(runtime.GameWindow);
+        ApplyDefaultWindowSize(runtime.GameWindow.Width, runtime.GameWindow.Height);
     }
 
-    private void CaptureGameWindow(DebugRuntimeState runtime) {
-        if (!_windowRememberReady || !runtime.RememberGameWindow) {
-            return;
-        }
-
-        if (_display.TryReadPlacement(out var box)) {
-            runtime.GameWindow = box;
-        }
-    }
-
-    private void PersistRememberedGameWindow() {
-        var runtime = _terminal?.Session.Runtime;
-        if (runtime is null || !runtime.RememberGameWindow) {
-            return;
-        }
-
-        runtime.PersistSession?.Invoke();
-    }
-
-    private void TickRememberedGameWindow(GameTime gameTime) {
+    private void ApplyDefaultWindowSize(int width, int height) {
         var runtime = _terminal.Session.Runtime;
-        if (!_windowRememberReady || !runtime.RememberGameWindow || !_display.TryReadPlacement(out var box)) {
-            return;
-        }
-
-        var previous = runtime.GameWindow;
-        if (previous.X == box.X
-            && previous.Y == box.Y
-            && previous.Width == box.Width
-            && previous.Height == box.Height
-            && previous.Maximized == box.Maximized) {
-            if (_rememberWindowPersistAt > 0 && gameTime.TotalGameTime.TotalSeconds >= _rememberWindowPersistAt) {
-                _rememberWindowPersistAt = 0;
-                runtime.PersistSession?.Invoke();
-            }
-
-            return;
-        }
-
+        var desktop = DisplayPolicy.NativeDesktopSize();
+        var box = DebugWindowSize.Centered(width, height, desktop.Width, desktop.Height);
         runtime.GameWindow = box;
-        _rememberWindowPersistAt = gameTime.TotalGameTime.TotalSeconds + 0.35;
+        if (_prefs.Prefs.IsFullscreen) {
+            return;
+        }
+
+        _display.ApplyPlacement(box);
     }
 
     private void ApplyInputBase() {
@@ -820,8 +785,8 @@ public class Game1 : Game {
             _prefs.Prefs.ShowDebugInfo = runtime.ShowDebugInfo;
         }
 
+        runtime.ApplyDefaultWindowSize = (width, height) => ApplyDefaultWindowSize(width, height);
         runtime.PersistSession = () => {
-            CaptureGameWindow(runtime);
             _debugPrefs.Prefs = DebugSessionPrefs.FromRuntime(runtime);
             _debugPrefs.Save();
             if (_prefs.Prefs.ShowDebugInfo == runtime.ShowDebugInfo) {
@@ -834,6 +799,7 @@ public class Game1 : Game {
                 _ui.Host.Prefs.ShowDebugInfo = runtime.ShowDebugInfo;
             }
         };
+        SimPerfCuts.Persist = () => runtime.PersistSession?.Invoke();
 
         if (_pack is not null) {
             Trace.WriteLine($"T1InvRec data_hash={_pack.DataHash}");
@@ -1028,9 +994,6 @@ public class Game1 : Game {
 
     private void OnResolutionChanged(int width, int height) {
         _editor.OnResolutionChanged(width, height);
-        if (_windowRememberReady) {
-            PersistRememberedGameWindow();
-        }
     }
 
     private static string ReadVersion() {

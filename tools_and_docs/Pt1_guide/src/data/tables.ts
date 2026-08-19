@@ -209,7 +209,7 @@ export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command se
   ["Developer", "AI", "ai [isEnabled]"],
   ["Developer", "Net", "net <mode>"],
   ["Developer", "Save", "save [slot], load [slot]"],
-  ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], hp_debug [isEnabled], pan_unbound [isEnabled], remember_window_pos_and_size [isEnabled]"],
+  ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], t1_profiler [isEnabled], pan_unbound [isEnabled], set_default_window_size [hd | 2k | widthxheight]"],
   ["Developer", "Audio", "audio <mode> [bus]"],
   ["Developer", "DEBUG", "start_skirmish, auto_skirmish, list_maps, spawn_infantry, spawn_vehicle"],
 ]);
@@ -303,5 +303,5 @@ export const TABLE_PERF_BUDGETS: InfoTable = tbl("Measure sim separately from re
   ["Spatial queries", "Query count, candidates, time"],
   ["Networking", "Command bandwidth, checksum cost, snapshot size"],
   ["Rendering", "Visible sprites, draw calls, batching, overdraw, animation"],
-  ["How to watch live", "`hp_debug true` — ImGui hierarchical dashboard on the running match (does not pause). `debug_hud true` — SpriteBatch FPS/GC overlay. See GDD a3 §7.1."],
+  ["How to watch live", "`t1_profiler true` — ImGui hierarchical dashboard on the running match (does not pause). `debug_hud true` — SpriteBatch FPS/GC overlay. See GDD a3 §7.1."],
 ]);

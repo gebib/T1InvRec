@@ -367,7 +367,7 @@ export const PHASE_PT21: Phase = {
           "pt21-e1",
           "Scripted, repeatable scenarios at 1k, 5k, 10k, 25k, 50k (simplified units OK at the top end).",
           C,
-          "Pass: identify the cost curve and dominant bottleneck (sim vs path vs logistics vs render). Not one favorable FPS. Wire InstancedUnitRenderer when counts demand it; do not drop visual quality to fake 50k. Measure on the live loop with hp_debug true (hierarchical AI / Pathfinding / Collision / Combat); debug_hud is FPS/GC only.",
+          "Pass: identify the cost curve and dominant bottleneck (sim vs path vs logistics vs render). Not one favorable FPS. Wire InstancedUnitRenderer when counts demand it; do not drop visual quality to fake 50k. Measure on the live loop with t1_profiler true (hierarchical AI / Pathfinding / Collision / Combat); debug_hud is FPS/GC only.",
         ),
         todo(
           "pt21-e2",
@@ -382,7 +382,7 @@ export const PHASE_PT21: Phase = {
         ),
         todo(
           "pt21-e4",
-          "Write budgets: tick rate, max CPU ms/tick, memory per unit, GC, max path work/tick, whether off-screen units need a cheaper representation. Capture hierarchical ms from hp_debug (60-frame avg + 120-frame peak) plus debug_hud GC.",
+          "Write budgets: tick rate, max CPU ms/tick, memory per unit, GC, max path work/tick, whether off-screen units need a cheaper representation. Capture hierarchical ms from t1_profiler (60-frame avg + 120-frame peak) plus debug_hud GC.",
           C,
         ),
       ],

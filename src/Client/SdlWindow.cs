@@ -4,7 +4,7 @@ namespace T1InvRec.Client;
 
 /// <summary>
 ///     SDL2 entry points shipped with MonoGame DesktopGL. Minimum size, plus
-///     position/size for <c>remember_window_pos_and_size</c>.
+///     position/size for <c>set_default_window_size</c>.
 /// </summary>
 internal static class SdlWindow {
     private const string NativeLib = "SDL2";

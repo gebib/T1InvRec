@@ -27,6 +27,6 @@ Data/
 
 Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`, `DebugTerminalTests`, `RtsProfilerTests`, `LetterboxMathTests`. Input layouts (gameplay remap shape, frozen menu chords, frozen text-edit) live in `Input/` — see GDD `a0` §9.
 
-**`RtsProfiler`:** pooled hierarchical wall-clock (`hp_debug`). Sim and Client wrap `using (RtsProfiler.Scope("…"))`. When tracking is off, a scope is a bool check (no GC). The ImGui window lives in `UI.ImGui`, not here.
+**`RtsProfiler`:** pooled hierarchical wall-clock (`t1_profiler`). Sim and Client wrap `using (RtsProfiler.Scope("…"))`. When tracking is off, a scope is a bool check (no GC). The ImGui window lives in `UI.ImGui`, not here.
 
 **Why separate from Sim?** So tools can validate a data pack without spinning a full match, and so UI can look up strings without referencing Sim internals.

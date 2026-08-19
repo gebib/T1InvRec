@@ -66,6 +66,7 @@ public static class DebugArgCompleter {
             "net" => Named(["status", "hash"]),
             "render" => Named(["lod", "bounds", "facings"]),
             "audio" => Named(["listener", "viz", "mute"]),
+            "set_default_window_size" => Named(["hd", "2k", "4k", "1920x1080", "2560x1440", "3840x2160"]),
             _ => ToggleCommand(name) ? Named(Toggles) : []
         };
     }
@@ -73,10 +74,12 @@ public static class DebugArgCompleter {
     private static bool ToggleCommand(string name) {
         return name is "fog" or "unlock_campaigns" or "unlock_speedrun"
             or "mp_intro" or "hide_status" or "show_keys"
-            or "tile_grid" or "collision_box" or "debug_hud" or "hp_debug"
-            or "pan_unbound" or "remember_window_pos_and_size" or "hear_enemy"
+            or "tile_grid" or "collision_box" or "debug_hud" or "t1_profiler" or "hp_debug"
+            or "pan_unbound" or "hear_enemy"
             or "god" or "ai" or "give_fund"
-            or "freeze_the_game";
+            or "freeze_the_game"
+            or "turn_off_ai" or "turn_off_path_finding"
+            or "turn_off_collision" or "turn_off_spatial_queries";
     }
 
     private static List<CompleteItem> AutoSkirmish(DebugRuntimeState runtime) {

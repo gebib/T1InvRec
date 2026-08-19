@@ -7,18 +7,22 @@ public sealed class DebugSessionPrefsTests {
     [Fact]
     public void FromRuntime_ApplyTo_RoundTripsSessionFlags() {
         RtsProfiler.Reset();
+        SimPerfCuts.Reset();
         try {
             var source = new DebugRuntimeState {
             ShowTileGrid = true,
             ShowCollisionBox = true,
             ShowDebugInfo = true,
-            RememberGameWindow = true,
             GameWindowX = 120,
             GameWindowY = 80,
             GameWindowW = 2560,
             GameWindowH = 1440,
             GameWindowMaximized = true,
             ShowHpDebug = true,
+            TurnOffAi = true,
+            TurnOffPathFinding = true,
+            TurnOffCollision = true,
+            TurnOffSpatialQueries = true,
             PanUnbound = true,
             FogOfWar = false,
             HearEnemyBaseControl = true,
@@ -47,13 +51,16 @@ public sealed class DebugSessionPrefsTests {
         Assert.True(dest.ShowTileGrid);
         Assert.True(dest.ShowCollisionBox);
         Assert.True(dest.ShowDebugInfo);
-        Assert.True(dest.RememberGameWindow);
         Assert.Equal(120, dest.GameWindowX);
         Assert.Equal(80, dest.GameWindowY);
         Assert.Equal(2560, dest.GameWindowW);
         Assert.Equal(1440, dest.GameWindowH);
-        Assert.True(dest.GameWindowMaximized);
+        Assert.False(dest.GameWindowMaximized);
         Assert.True(dest.ShowHpDebug);
+        Assert.True(dest.TurnOffAi);
+        Assert.True(dest.TurnOffPathFinding);
+        Assert.True(dest.TurnOffCollision);
+        Assert.True(dest.TurnOffSpatialQueries);
         Assert.True(dest.PanUnbound);
         Assert.False(dest.FogOfWar);
         Assert.True(dest.HearEnemyBaseControl);
@@ -77,6 +84,7 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(600, dest.Style.WindowHeight);
         } finally {
             RtsProfiler.Reset();
+            SimPerfCuts.Reset();
         }
     }
 
@@ -89,7 +97,6 @@ public sealed class DebugSessionPrefsTests {
             store.Prefs.ShowTileGrid = true;
             store.Prefs.ShowCollisionBox = true;
             store.Prefs.ShowHpDebug = true;
-            store.Prefs.RememberGameWindow = true;
             store.Prefs.GameWindowX = 40;
             store.Prefs.GameWindowW = 2560;
             store.Prefs.GameWindowH = 1440;
@@ -106,7 +113,6 @@ public sealed class DebugSessionPrefsTests {
             Assert.True(loaded.Prefs.ShowTileGrid);
             Assert.True(loaded.Prefs.ShowCollisionBox);
             Assert.True(loaded.Prefs.ShowHpDebug);
-            Assert.True(loaded.Prefs.RememberGameWindow);
             Assert.Equal(40, loaded.Prefs.GameWindowX);
             Assert.Equal(2560, loaded.Prefs.GameWindowW);
             Assert.Equal(1440, loaded.Prefs.GameWindowH);
@@ -170,22 +176,14 @@ public sealed class DebugSessionPrefsTests {
     }
 
     [Fact]
-    public void ApplyTo_TurnsRememberWindowOnWhenNoSavedBox() {
-        var dest = new DebugRuntimeState { RememberGameWindow = false };
-        new DebugSessionPrefs { RememberGameWindow = false }.ApplyTo(dest);
-        Assert.True(dest.RememberGameWindow);
-    }
-
-    [Fact]
-    public void ApplyTo_KeepsRememberWindowOffWhenUserSavedABox() {
+    public void ApplyTo_ClampsUndersizeWindowToHd() {
         var dest = new DebugRuntimeState();
         new DebugSessionPrefs {
-            RememberGameWindow = false,
-            GameWindowW = 2560,
-            GameWindowH = 1440
+            GameWindowW = 800,
+            GameWindowH = 600
         }.ApplyTo(dest);
-        Assert.False(dest.RememberGameWindow);
-        Assert.Equal(2560, dest.GameWindowW);
+        Assert.Equal(1920, dest.GameWindowW);
+        Assert.Equal(1080, dest.GameWindowH);
     }
 
     [Fact]

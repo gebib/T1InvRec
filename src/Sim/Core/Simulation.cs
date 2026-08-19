@@ -56,6 +56,8 @@ public sealed class Simulation {
     private readonly SimulationSettings _settings;
     private readonly SpatialGrid _space;
     private readonly List<UnitState> _nearby = new(64);
+    private static readonly Comparison<UnitState> NearbyById =
+        static (a, b) => a.Id.Value.CompareTo(b.Id.Value);
 
     public Simulation(DefinitionRegistry data, MapDef map, int seed = 1)
         : this(data, map, new SimulationSettings { Seed = seed, EnableAi = true, HumanPlayerCount = 1 }) {
@@ -140,11 +142,12 @@ public sealed class Simulation {
             return;
         }
 
-        if (_settings.EnableAi) {
-            using var aiScope = RtsProfiler.Scope("AI");
-            foreach (var slot in ActivePlayers()) {
-                if (!slot.IsHuman) {
-                    _ai.Tick(slot.PlayerId, Tick, slot.Difficulty, _data, Units, Buildings, Economy, Queue, this);
+        using (RtsProfiler.Scope("AI")) {
+            if (_settings.EnableAi && !SimPerfCuts.TurnOffAi) {
+                foreach (var slot in ActivePlayers()) {
+                    if (!slot.IsHuman) {
+                        _ai.Tick(slot.PlayerId, Tick, slot.Difficulty, _data, Units, Buildings, Economy, Queue, this);
+                    }
                 }
             }
         }
@@ -407,6 +410,12 @@ public sealed class Simulation {
         unit.LastStepX = 0;
         unit.LastStepY = 0;
         unit.ReverseTicks = 0;
+        if (SimPerfCuts.TurnOffPathFinding) {
+            unit.RegionPath.Clear();
+            unit.Path.Clear();
+            return;
+        }
+
         if (IsNaval(unit)) {
             unit.RegionPath.Clear();
             unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY, naval: true);
@@ -1002,7 +1011,7 @@ public sealed class Simulation {
             MakeWay(unit, waypoint, speed);
             var proposed = SidestepUnits(unit, unit.Position.MoveTowards(waypoint, speed));
             if (!AcceptMove(unit, proposed)) {
-                if (!IsNaval(unit)) {
+                if (!IsNaval(unit) && !SimPerfCuts.TurnOffPathFinding) {
                     proposed = LocalAvoidance.Detour(
                         PathGrid,
                         unit.Position,
@@ -1021,7 +1030,7 @@ public sealed class Simulation {
             }
 
             unit.Position = proposed;
-            _space.Relocate(unit);
+            RelocateIfSpatial(unit);
             var dx = proposed.X - before.X;
             var dy = proposed.Y - before.Y;
             unit.Moving = dx != 0 || dy != 0;
@@ -1101,6 +1110,10 @@ public sealed class Simulation {
 
         unit.StuckTicks = 0;
         unit.PathIndex = 0;
+        if (SimPerfCuts.TurnOffPathFinding) {
+            return;
+        }
+
         var destX = unit.Peeling ? unit.Goal.TileX : unit.NavAnchor.TileX;
         var destY = unit.Peeling ? unit.Goal.TileY : unit.NavAnchor.TileY;
         if (IsNaval(unit)) {
@@ -1132,6 +1145,10 @@ public sealed class Simulation {
     }
 
     private FixedVector2 Steer(UnitState unit) {
+        if (SimPerfCuts.TurnOffPathFinding) {
+            return unit.Goal;
+        }
+
         if (IsNaval(unit)) {
             while (unit.PathIndex < unit.Path.Count) {
                 var nwp = unit.Path[unit.PathIndex];
@@ -1209,6 +1226,10 @@ public sealed class Simulation {
     }
 
     private void MakeWay(UnitState mover, FixedVector2 headingTarget, int speed) {
+        if (SimPerfCuts.TurnOffCollision) {
+            return;
+        }
+
         var hx = headingTarget.X - mover.Position.X;
         var hy = headingTarget.Y - mover.Position.Y;
         var headingLen = FixedVector2.IntegerSqrt((long)hx * hx + (long)hy * hy);
@@ -1293,11 +1314,52 @@ public sealed class Simulation {
     }
 
     private void FillNearby(int x, int y, int radius) {
+        if (SimPerfCuts.TurnOffSpatialQueries) {
+            FillNearbyBrute(x, y, radius);
+            return;
+        }
+
         _space.GetNearby(x, y, radius, _nearby);
     }
 
+    private void FillNearbyBrute(int x, int y, int radius) {
+        _nearby.Clear();
+        if (radius < 0) {
+            return;
+        }
+
+        var radiusSq = (long)radius * radius;
+        var alive = Units.Alive;
+        for (var i = 0; i < alive.Count; i++) {
+            var unit = alive[i];
+            var dx = (long)unit.Position.X - x;
+            var dy = (long)unit.Position.Y - y;
+            if (dx * dx + dy * dy <= radiusSq) {
+                _nearby.Add(unit);
+            }
+        }
+
+        if (_nearby.Count > 1) {
+            _nearby.Sort(NearbyById);
+        }
+    }
+
+    private void RelocateIfSpatial(UnitState unit) {
+        if (SimPerfCuts.TurnOffSpatialQueries) {
+            return;
+        }
+
+        _space.Relocate(unit);
+    }
+
     private void SeparateUnits() {
-        _space.Rebuild(Units.Alive);
+        if (SimPerfCuts.TurnOffCollision) {
+            return;
+        }
+
+        if (!SimPerfCuts.TurnOffSpatialQueries) {
+            _space.Rebuild(Units.Alive);
+        }
         var alive = Units.Alive;
         for (var i = 0; i < alive.Count; i++) {
             var a = alive[i];
@@ -1371,7 +1433,7 @@ public sealed class Simulation {
         }
 
         unit.Position = next;
-        _space.Relocate(unit);
+        RelocateIfSpatial(unit);
         if (!animate || (long)dx * dx + (long)dy * dy < (long)ShiftAnimMin * ShiftAnimMin) {
             return;
         }
@@ -1380,6 +1442,10 @@ public sealed class Simulation {
     }
 
     private FixedVector2 SidestepUnits(UnitState unit, FixedVector2 proposed) {
+        if (SimPerfCuts.TurnOffCollision) {
+            return proposed;
+        }
+
         var ra = UnitCollisionRadius(unit.DefId);
         FillNearby(proposed.X, proposed.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius));
         for (var n = 0; n < _nearby.Count; n++) {

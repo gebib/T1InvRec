@@ -22,7 +22,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "hp_debug", "pan_unbound", "remember_window_pos_and_size", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "t1_profiler", "pan_unbound", "set_default_window_size", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission", "turn_off_ai", "turn_off_path_finding", "turn_off_collision", "turn_off_spatial_queries" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -751,24 +751,29 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void WindowRemember_TogglesFlag() {
+    public void SetDefaultWindowSize_ParsesPresetsAndCustom() {
         var session = CreateSession();
-        Assert.True(session.Runtime.RememberGameWindow);
-        session.InsertText("remember_window_pos_and_size");
+        Assert.Equal(1920, session.Runtime.GameWindowW);
+        session.InsertText("set_default_window_size");
         session.Submit();
         Assert.Contains(session.Scrollback, line =>
-            line.Kind == DebugLogKind.Output && line.Text.Contains("remember_window_pos_and_size: true", StringComparison.Ordinal));
-        session.InsertText("remember_window_pos_and_size false");
+            line.Kind == DebugLogKind.Output && line.Text.Contains("set_default_window_size: 1920x1080 (hd)", StringComparison.Ordinal));
+        session.InsertText("set_default_window_size 2k");
         session.Submit();
-        Assert.False(session.Runtime.RememberGameWindow);
-        session.InsertText("remember_window_pos_and_size true");
+        Assert.Equal(2560, session.Runtime.GameWindowW);
+        Assert.Equal(1440, session.Runtime.GameWindowH);
+        session.InsertText("set_default_window_size hd");
         session.Submit();
-        Assert.True(session.Runtime.RememberGameWindow);
-        session.InsertText("remember_window_pos_and_size maybe");
+        Assert.Equal(1920, session.Runtime.GameWindowW);
+        Assert.Equal(1080, session.Runtime.GameWindowH);
+        session.InsertText("set_default_window_size 2560x1440");
         session.Submit();
-        Assert.True(session.Runtime.RememberGameWindow);
+        Assert.Equal(2560, session.Runtime.GameWindowW);
+        session.InsertText("set_default_window_size 800x600");
+        session.Submit();
+        Assert.Equal(2560, session.Runtime.GameWindowW);
         Assert.Contains(session.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: remember_window_pos_and_size", StringComparison.OrdinalIgnoreCase));
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: set_default_window_size", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -792,25 +797,61 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void HpDebug_TogglesProfilerAndPersists() {
+    public void T1Profiler_TogglesProfilerAndPersists() {
         RtsProfiler.Reset();
         try {
             var session = CreateSession();
             Assert.False(session.Runtime.ShowHpDebug);
-            session.InsertText("hp_debug true");
+            session.InsertText("t1_profiler true");
             session.Submit();
             Assert.True(session.Runtime.ShowHpDebug);
             Assert.True(RtsProfiler.IsTrackingActive);
-            session.InsertText("hp_debug false");
+            session.InsertText("t1_profiler false");
             session.Submit();
             Assert.False(session.Runtime.ShowHpDebug);
-            session.InsertText("hp_debug maybe");
+            session.InsertText("hp_debug true");
             session.Submit();
-            Assert.False(session.Runtime.ShowHpDebug);
+            Assert.True(session.Runtime.ShowHpDebug);
+            session.InsertText("t1_profiler maybe");
+            session.Submit();
+            Assert.True(session.Runtime.ShowHpDebug);
             Assert.Contains(session.Scrollback, line =>
-                line.Kind == DebugLogKind.Error && line.Text.Contains("usage: hp_debug", StringComparison.OrdinalIgnoreCase));
+                line.Kind == DebugLogKind.Error && line.Text.Contains("usage: t1_profiler", StringComparison.OrdinalIgnoreCase));
         } finally {
             RtsProfiler.Reset();
+        }
+    }
+
+    [Fact]
+    public void TurnOffCuts_ToggleAndPersist() {
+        SimPerfCuts.Reset();
+        try {
+            var session = CreateSession();
+            Assert.False(session.Runtime.TurnOffAi);
+            session.InsertText("turn_off_ai true");
+            session.Submit();
+            Assert.True(session.Runtime.TurnOffAi);
+            Assert.True(SimPerfCuts.TurnOffAi);
+            session.InsertText("turn_off_path_finding true");
+            session.Submit();
+            session.InsertText("turn_off_collision true");
+            session.Submit();
+            session.InsertText("turn_off_spatial_queries true");
+            session.Submit();
+            Assert.True(session.Runtime.TurnOffPathFinding);
+            Assert.True(session.Runtime.TurnOffCollision);
+            Assert.True(session.Runtime.TurnOffSpatialQueries);
+            session.InsertText("turn_off_ai false");
+            session.Submit();
+            Assert.False(session.Runtime.TurnOffAi);
+            session.InsertText("turn_off_collision maybe");
+            session.Submit();
+            Assert.True(session.Runtime.TurnOffCollision);
+            Assert.Contains(session.Scrollback, line =>
+                line.Kind == DebugLogKind.Error
+                && line.Text.Contains("usage: turn_off_collision", StringComparison.OrdinalIgnoreCase));
+        } finally {
+            SimPerfCuts.Reset();
         }
     }
 

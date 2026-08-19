@@ -11,6 +11,7 @@ public static class ModuleDebugStubs {
         FogDebugCommands.Register(registry);
         OutcomeDebugCommands.Register(registry);
         TimeDebugCommands.Register(registry);
+        SimPerfCutCommands.Register(registry);
         AiDebugCommands.Register(registry);
         NetDebugCommands.Register(registry);
         SaveDebugCommands.Register(registry);
@@ -231,14 +232,20 @@ public static class RenderDebugCommands {
             "show_collition_box",
             "show_collision_box");
         registry.Register("debug_hud", "debug_hud [isEnabled]", "Shows or hides the live telemetry overlay from boot (FPS, sim, memory).", "Render", ShowDebugInfo, "show_debug_info");
-        registry.Register("hp_debug", "hp_debug [isEnabled]", "Shows the live hierarchical Performance Analytics Dashboard on the running game. Off = zero-cost scopes.", "Render", HpDebug);
+        registry.Register(
+            "t1_profiler",
+            "t1_profiler [isEnabled]",
+            "Shows the live hierarchical Performance Analytics Dashboard on the running game. Off = zero-cost scopes.",
+            "Render",
+            T1Profiler,
+            "hp_debug");
         registry.Register("pan_unbound", "pan_unbound [isEnabled]", "Debug: pan to the outer red map edge and show red/blue bounds. Off = minimap and scroll stay inside the blue limit.", "Render", PanUnbound);
         registry.Register(
-            "remember_window_pos_and_size",
-            "remember_window_pos_and_size [isEnabled]",
-            "On by default. Saves the OS game window position and size on resize and restores them on the next launch (before auto-skirmish). Off uses Options resolution.",
+            DebugWindowSize.Command,
+            DebugWindowSize.Usage,
+            "Sets the OS game window size: hd (1920x1080), 2k (2560x1440), or WIDTHxHEIGHT. Applies now and is the next-launch default. Does not remember drag-resize.",
             "Render",
-            RememberWindow);
+            SetDefaultWindowSize);
     }
 
     private static void ActivateTileGrid(DebugCommandContext ctx) {
@@ -290,20 +297,20 @@ public static class RenderDebugCommands {
         ctx.Print("debug_hud: " + CoreDebugCommands.Flag(parsed.Value));
     }
 
-    private static void HpDebug(DebugCommandContext ctx) {
+    private static void T1Profiler(DebugCommandContext ctx) {
         if (ctx.Args.Count == 0) {
-            ctx.Print("hp_debug: " + CoreDebugCommands.Flag(RtsProfiler.IsTrackingActive));
+            ctx.Print("t1_profiler: " + CoreDebugCommands.Flag(RtsProfiler.IsTrackingActive));
             return;
         }
 
         var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
         if (parsed is null) {
-            ctx.PrintError("usage: hp_debug [isEnabled]");
+            ctx.PrintError("usage: t1_profiler [isEnabled]");
             return;
         }
 
         RtsProfiler.HandleDebugCommand(parsed.Value ? RtsProfiler.EnableArgs : RtsProfiler.DisableArgs);
-        ctx.Print("hp_debug: " + CoreDebugCommands.Flag(RtsProfiler.IsTrackingActive));
+        ctx.Print("t1_profiler: " + CoreDebugCommands.Flag(RtsProfiler.IsTrackingActive));
     }
 
     private static void PanUnbound(DebugCommandContext ctx) {
@@ -322,29 +329,29 @@ public static class RenderDebugCommands {
         ctx.Print("pan_unbound: " + CoreDebugCommands.Flag(parsed.Value));
     }
 
-    private static void RememberWindow(DebugCommandContext ctx) {
+    private static void SetDefaultWindowSize(DebugCommandContext ctx) {
         if (ctx.Args.Count == 0) {
-            ctx.Print(RememberWindowStatus(ctx.Runtime));
+            ctx.Print(WindowSizeStatus(ctx.Runtime));
             return;
         }
 
-        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
-        if (parsed is null) {
-            ctx.PrintError("usage: remember_window_pos_and_size [isEnabled]");
+        if (!DebugWindowSize.TryParse(ctx.Args, out var width, out var height)) {
+            ctx.PrintError("usage: " + DebugWindowSize.UsageHint);
             return;
         }
 
-        ctx.Runtime.RememberGameWindow = parsed.Value;
-        ctx.Print(RememberWindowStatus(ctx.Runtime));
+        ctx.Runtime.ApplyDefaultWindowSize?.Invoke(width, height);
+        if (ctx.Runtime.ApplyDefaultWindowSize is null) {
+            ctx.Runtime.GameWindowW = width;
+            ctx.Runtime.GameWindowH = height;
+            ctx.Runtime.GameWindowMaximized = false;
+        }
+
+        ctx.Print(WindowSizeStatus(ctx.Runtime));
     }
 
-    private static string RememberWindowStatus(DebugRuntimeState runtime) {
-        var line = "remember_window_pos_and_size: " + CoreDebugCommands.Flag(runtime.RememberGameWindow);
-        if (runtime.GameWindow.HasSize) {
-            line += " (" + runtime.GameWindow.Describe() + ")";
-        }
-
-        return line;
+    private static string WindowSizeStatus(DebugRuntimeState runtime) {
+        return DebugWindowSize.Command + ": " + DebugWindowSize.Label(runtime.GameWindowW, runtime.GameWindowH);
     }
 }
 

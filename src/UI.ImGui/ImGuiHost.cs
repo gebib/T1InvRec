@@ -44,7 +44,7 @@ public sealed class ImGuiHost : IDisposable {
     }
 
     /// <summary>
-    ///     Hierarchical profiler on top of the live game. No-op when <c>hp_debug</c> is off.
+    ///     Hierarchical profiler on top of the live game. No-op when <c>t1_profiler</c> is off.
     ///     Does not switch to editor mode and does not freeze sim.
     /// </summary>
     public void DrawLiveOverlay(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput) {

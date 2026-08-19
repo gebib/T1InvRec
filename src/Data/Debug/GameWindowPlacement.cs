@@ -5,7 +5,7 @@ namespace T1InvRec.Data.Debug;
 /*
  * File: src/Data/Debug/GameWindowPlacement.cs
  *
- * Last OS game-window box for remember_window_pos_and_size. Not the debug-terminal term_size.
+ * OS game-window box for set_default_window_size. Not the debug-terminal term_size.
  * Clamp keeps at least a sliver of the title bar on the desktop so a saved
  * position from another monitor does not hide the window.
  */

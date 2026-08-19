@@ -4,6 +4,7 @@ using System.Text;
 using ImGuiNET;
 using T1InvRec.Data.Debug;
 using Vector2 = System.Numerics.Vector2;
+using Vector4 = System.Numerics.Vector4;
 
 namespace T1InvRec.UI.ImGui.DebugOverlays;
 
@@ -18,6 +19,10 @@ public static class PerformancePanel {
         | ImGuiTableFlags.RowBg
         | ImGuiTableFlags.SizingStretchProp
         | ImGuiTableFlags.ScrollY;
+    private const ImGuiTableFlags CutsTableFlags =
+        ImGuiTableFlags.Borders
+        | ImGuiTableFlags.RowBg
+        | ImGuiTableFlags.SizingStretchProp;
     private const ImGuiTreeNodeFlags TreeFlags =
         ImGuiTreeNodeFlags.DefaultOpen
         | ImGuiTreeNodeFlags.SpanFullWidth
@@ -28,6 +33,11 @@ public static class PerformancePanel {
         | ImGuiTreeNodeFlags.SpanFullWidth
         | ImGuiTreeNodeFlags.FramePadding;
 
+    private static readonly Vector4 Green = new(0.28f, 0.86f, 0.40f, 1f);
+    private static readonly Vector4 Red = new(0.95f, 0.24f, 0.24f, 1f);
+    private static readonly Vector4 Amber = new(0.92f, 0.78f, 0.28f, 1f);
+    private static readonly Vector4 Muted = new(0.72f, 0.74f, 0.78f, 1f);
+    private static readonly Vector4 TitleCol = new(0.92f, 0.94f, 0.98f, 1f);
     private static readonly byte[] Utf8 = new byte[48];
     private static readonly char[] Chars = new char[32];
 
@@ -41,7 +51,7 @@ public static class PerformancePanel {
             new Vector2(io.DisplaySize.X * 0.5f, io.DisplaySize.Y * 0.5f),
             ImGuiCond.FirstUseEver,
             new Vector2(0.5f, 0.5f));
-        ImGuiNET.ImGui.SetNextWindowSize(new Vector2(820f, 460f), ImGuiCond.FirstUseEver);
+        ImGuiNET.ImGui.SetNextWindowSize(new Vector2(980f, 680f), ImGuiCond.FirstUseEver);
 
         var open = true;
         if (!ImGuiNET.ImGui.Begin(Title, ref open, Flags)) {
@@ -59,25 +69,55 @@ public static class PerformancePanel {
             return;
         }
 
-        DrawTotals();
+        DrawHeader();
+        ImGuiNET.ImGui.Separator();
+        DrawKpis();
+        DrawPlot();
+        ImGuiNET.ImGui.Separator();
+        DrawCuts();
         ImGuiNET.ImGui.Separator();
         DrawTable();
         ImGuiNET.ImGui.End();
     }
 
-    private static void DrawTotals() {
-        ImGuiNET.ImGui.TextUnformatted("Frame");
-        ImGuiNET.ImGui.SameLine();
-        TextMs(RtsProfiler.FrameMs);
-        ImGuiNET.ImGui.SameLine();
-        ImGuiNET.ImGui.TextUnformatted("  avg60");
-        ImGuiNET.ImGui.SameLine();
-        TextMs(RtsProfiler.FrameAvg60Ms);
-        ImGuiNET.ImGui.SameLine();
-        ImGuiNET.ImGui.TextUnformatted("  peak120");
-        ImGuiNET.ImGui.SameLine();
-        TextMs(RtsProfiler.FramePeak120Ms);
+    private static void DrawHeader() {
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.Text, TitleCol);
+        ImGuiNET.ImGui.SetWindowFontScale(1.15f);
+        ImGuiNET.ImGui.TextUnformatted("Live match  ·  sim keeps ticking");
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
+        ImGuiNET.ImGui.PopStyleColor();
+        ImGuiNET.ImGui.TextColored(Muted, "Cut a system (red) to isolate CPU. Green = that system is running. Safe bypass — no crash.");
+    }
 
+    private static void DrawKpis() {
+        if (!ImGuiNET.ImGui.BeginTable("hp_kpis", 3, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchSame)) {
+            return;
+        }
+
+        ImGuiNET.ImGui.TableNextRow();
+        KpiCell("this frame", RtsProfiler.FrameMs);
+        KpiCell("avg 60", RtsProfiler.FrameAvg60Ms);
+        KpiCell("peak 120", RtsProfiler.FramePeak120Ms);
+        ImGuiNET.ImGui.EndTable();
+    }
+
+    private static void KpiCell(string label, float ms) {
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.TextColored(Muted, label);
+        ImGuiNET.ImGui.SetWindowFontScale(1.45f);
+        ImGuiNET.ImGui.TextColored(BudgetColor(ms), FormatMs(ms));
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
+    }
+
+    private static Vector4 BudgetColor(float ms) {
+        if (ms < 8f) {
+            return Green;
+        }
+
+        return ms < 16.7f ? Amber : Red;
+    }
+
+    private static void DrawPlot() {
         var count = RtsProfiler.PlotCount;
         if (count <= 0) {
             return;
@@ -88,6 +128,7 @@ public static class PerformancePanel {
             yMax = 8f;
         }
 
+        ImGuiNET.ImGui.Spacing();
         ImGuiNET.ImGui.PlotLines(
             "##hp_frame_plot",
             ref RtsProfiler.PlotValues[0],
@@ -96,13 +137,125 @@ public static class PerformancePanel {
             "300-frame ms",
             0f,
             yMax * 1.15f,
-            new Vector2(-1f, 72f));
+            new Vector2(-1f, 64f));
+    }
+
+    private static void DrawCuts() {
+        ImGuiNET.ImGui.SetWindowFontScale(1.1f);
+        ImGuiNET.ImGui.TextUnformatted("System cuts");
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
+        ImGuiNET.ImGui.SameLine();
+        ImGuiNET.ImGui.TextColored(Green, "  GREEN running");
+        ImGuiNET.ImGui.SameLine();
+        ImGuiNET.ImGui.TextColored(Red, "  RED bypassed");
+        ImGuiNET.ImGui.SameLine();
+        ImGuiNET.ImGui.TextColored(Amber, "  N/A unavailable");
+        ImGuiNET.ImGui.TextColored(Muted, "Click a flag or checkbox. Same flags persist in debug prefs and the terminal (turn_off_*).");
+
+        if (!ImGuiNET.ImGui.BeginTable("hp_cuts", 4, CutsTableFlags)) {
+            return;
+        }
+
+        ImGuiNET.ImGui.TableSetupColumn("System", ImGuiTableColumnFlags.WidthFixed, 150f);
+        ImGuiNET.ImGui.TableSetupColumn("Flag", ImGuiTableColumnFlags.WidthFixed, 88f);
+        ImGuiNET.ImGui.TableSetupColumn("When red", ImGuiTableColumnFlags.WidthStretch, 2.2f);
+        ImGuiNET.ImGui.TableSetupColumn("Run", ImGuiTableColumnFlags.WidthFixed, 52f);
+        ImGuiNET.ImGui.TableHeadersRow();
+
+        CutRow(
+            "AI",
+            !SimPerfCuts.TurnOffAi,
+            "Skirmish commanders idle. Player commands still apply.",
+            running => SimPerfCuts.TurnOffAi = !running);
+        CutRow(
+            "Pathfinding",
+            !SimPerfCuts.TurnOffPathFinding,
+            "No A*, region path, flow, or terrain detour. Units walk straight at Goal.",
+            running => SimPerfCuts.TurnOffPathFinding = !running);
+        CutRow(
+            "Collision",
+            !SimPerfCuts.TurnOffCollision,
+            "No separate / sidestep / make-way. Units may overlap.",
+            running => SimPerfCuts.TurnOffCollision = !running);
+        CutRow(
+            "Spatial queries",
+            !SimPerfCuts.TurnOffSpatialQueries,
+            "Hash grid off. Nearby lookups scan living units (safe with collision on or off).",
+            running => SimPerfCuts.TurnOffSpatialQueries = !running);
+        LockedRow(
+            "Multithreading",
+            "Lockstep sim is one thread. No worker pool to cut — a toggle here would desync or crash.");
+
+        ImGuiNET.ImGui.EndTable();
+    }
+
+    private static void CutRow(string name, bool running, string whenRed, Action<bool> setRunning) {
+        ImGuiNET.ImGui.TableNextRow();
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.AlignTextToFramePadding();
+        ImGuiNET.ImGui.TextUnformatted(name);
+
+        ImGuiNET.ImGui.TableNextColumn();
+        if (FlagButton(running, name)) {
+            setRunning(!running);
+            SimPerfCuts.NotifyChanged();
+        }
+
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.AlignTextToFramePadding();
+        ImGuiNET.ImGui.TextColored(Muted, whenRed);
+
+        ImGuiNET.ImGui.TableNextColumn();
+        var on = running;
+        ImGuiNET.ImGui.PushID(name);
+        if (ImGuiNET.ImGui.Checkbox("##run", ref on)) {
+            setRunning(on);
+            SimPerfCuts.NotifyChanged();
+        }
+
+        ImGuiNET.ImGui.PopID();
+    }
+
+    private static void LockedRow(string name, string reason) {
+        ImGuiNET.ImGui.TableNextRow();
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.AlignTextToFramePadding();
+        ImGuiNET.ImGui.TextUnformatted(name);
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.22f, 0.20f, 0.10f, 1f));
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.22f, 0.20f, 0.10f, 1f));
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.22f, 0.20f, 0.10f, 1f));
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.Text, Amber);
+        ImGuiNET.ImGui.BeginDisabled();
+        ImGuiNET.ImGui.Button(" N/A ##mt");
+        ImGuiNET.ImGui.EndDisabled();
+        ImGuiNET.ImGui.PopStyleColor(4);
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.AlignTextToFramePadding();
+        ImGuiNET.ImGui.TextColored(Muted, reason);
+        ImGuiNET.ImGui.TableNextColumn();
+    }
+
+    private static bool FlagButton(bool running, string id) {
+        var color = running ? Green : Red;
+        var label = running ? " ON ##" : " OFF##";
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(color.X, color.Y, color.Z, 0.22f));
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(color.X, color.Y, color.Z, 0.38f));
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(color.X, color.Y, color.Z, 0.50f));
+        ImGuiNET.ImGui.PushStyleColor(ImGuiCol.Text, color);
+        var clicked = ImGuiNET.ImGui.Button(label + id);
+        ImGuiNET.ImGui.PopStyleColor(4);
+        return clicked;
     }
 
     private static void DrawTable() {
+        ImGuiNET.ImGui.SetWindowFontScale(1.1f);
+        ImGuiNET.ImGui.TextUnformatted("Subsystem timing");
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
+
         var samples = RtsProfiler.SampleCount;
         if (samples <= 0) {
-            ImGuiNET.ImGui.TextUnformatted("No samples this frame.");
+            ImGuiNET.ImGui.TextColored(Muted, "No samples this frame. Scopes still wrap cut systems so their ms drops toward 0.");
             return;
         }
 
@@ -178,6 +331,10 @@ public static class PerformancePanel {
         }
 
         ImGuiNET.ImGui.EndTable();
+    }
+
+    private static string FormatMs(float ms) {
+        return ms.ToString("F2", CultureInfo.InvariantCulture) + " ms";
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

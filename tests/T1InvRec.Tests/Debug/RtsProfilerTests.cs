@@ -33,7 +33,7 @@ public sealed class RtsProfilerTests : IDisposable {
 
     [Fact]
     public void HandleDebugCommand_TrueStartsTracking_FalseStops() {
-        RtsProfiler.HandleDebugCommand(["hp_debug", "true"]);
+        RtsProfiler.HandleDebugCommand(["t1_profiler", "true"]);
         Assert.True(RtsProfiler.IsTrackingActive);
         RtsProfiler.HandleDebugCommand(["false"]);
         Assert.False(RtsProfiler.IsTrackingActive);

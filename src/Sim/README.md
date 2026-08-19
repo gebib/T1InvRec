@@ -28,7 +28,7 @@ Sim/
 
 **🚫 Forbidden references:** MonoGame, `UI`, ImGui, Steam, sockets, file pickers.
 
-**Perf scopes:** `Simulation.Step` wraps `RtsProfiler.Scope("AI"|"Pathfinding"|"Collision"|"Combat")` from `Data.Debug` only. That is allowed. Do not take an ImGui dependency to “see” timings — `hp_debug` draws in the client.
+**Perf scopes:** `Simulation.Step` wraps `RtsProfiler.Scope("AI"|"Pathfinding"|"Collision"|"Combat")` from `Data.Debug` only. That is allowed. Do not take an ImGui dependency to “see” timings — `t1_profiler` draws in the client. Live isolate switches are `SimPerfCuts` (same assembly): a cut skips that work and never throws.
 
 **How others use it:** Client feeds validated commands each tick → Sim.Step → SnapshotBuilder → Render/Audio/HUD. Net replicates the **same commands** to every peer’s Sim.
 

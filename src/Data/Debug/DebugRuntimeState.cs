@@ -1,3 +1,4 @@
+using T1InvRec.Data.Layout;
 using T1InvRec.Data.Menus;
 
 namespace T1InvRec.Data.Debug;
@@ -36,14 +37,14 @@ public sealed class DebugRuntimeState {
     public bool ShowCollisionBox { get; set; }
     /// <summary>When true, draw the live telemetry overlay from boot (top-left). Off by default.</summary>
     public bool ShowDebugInfo { get; set; }
-    /// <summary>When true, persist and restore the OS game window position and size. On by default.</summary>
-    public bool RememberGameWindow { get; set; } = true;
-    /// <summary>Last windowed client box. Valid when <see cref="GameWindowW"/> meets the design minimum.</summary>
+    /// <summary>Default windowed client size from <c>set_default_window_size</c>. Not updated by drag-resize.</summary>
     public int GameWindowX { get; set; }
     public int GameWindowY { get; set; }
-    public int GameWindowW { get; set; }
-    public int GameWindowH { get; set; }
+    public int GameWindowW { get; set; } = LetterboxMath.DesignWidth;
+    public int GameWindowH { get; set; } = LetterboxMath.DesignHeight;
     public bool GameWindowMaximized { get; set; }
+    /// <summary>Host applies <c>set_default_window_size</c> to the live OS window (centered).</summary>
+    public Action<int, int>? ApplyDefaultWindowSize { get; set; }
 
     public GameWindowPlacement GameWindow {
         get => new(GameWindowX, GameWindowY, GameWindowW, GameWindowH, GameWindowMaximized);
@@ -59,6 +60,26 @@ public sealed class DebugRuntimeState {
     public bool ShowHpDebug {
         get => RtsProfiler.IsTrackingActive;
         set => RtsProfiler.SetActive(value);
+    }
+    /// <summary>When true, skip skirmish AI ticks. Commands and movement still run.</summary>
+    public bool TurnOffAi {
+        get => SimPerfCuts.TurnOffAi;
+        set => SimPerfCuts.TurnOffAi = value;
+    }
+    /// <summary>When true, skip A*, region path, flow fields, and terrain detour. Units still walk at Goal.</summary>
+    public bool TurnOffPathFinding {
+        get => SimPerfCuts.TurnOffPathFinding;
+        set => SimPerfCuts.TurnOffPathFinding = value;
+    }
+    /// <summary>When true, skip separate / sidestep / make-way. Units may overlap.</summary>
+    public bool TurnOffCollision {
+        get => SimPerfCuts.TurnOffCollision;
+        set => SimPerfCuts.TurnOffCollision = value;
+    }
+    /// <summary>When true, skip the hash grid. Nearby lookups scan living units.</summary>
+    public bool TurnOffSpatialQueries {
+        get => SimPerfCuts.TurnOffSpatialQueries;
+        set => SimPerfCuts.TurnOffSpatialQueries = value;
     }
     /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
     public bool PanUnbound { get; set; }
@@ -98,7 +119,7 @@ public sealed class DebugRuntimeState {
     public bool ShowMenuKeys { get; set; }
     public Action<bool>? PersistShowMenuKeys { get; set; }
     public Action<bool>? PersistShowDebugInfo { get; set; }
-    /// <summary>Writes the current session flags (grid, fog, speeds, terminal chrome, auto-skirmish, remember_window_pos_and_size).</summary>
+    /// <summary>Writes the current session flags (grid, fog, speeds, terminal chrome, auto-skirmish, default window size).</summary>
     public Action? PersistSession { get; set; }
     public bool QuickySkirmishRequested { get; set; }
     /// <summary>Debug spawn: tab is <c>infantry</c> or <c>vehicles</c>, count is how many. Returns a terminal line.</summary>

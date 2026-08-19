@@ -12,9 +12,9 @@ namespace T1InvRec.Data.Debug;
 ///     Terminal hook (the command already calls this; keep the same shape if you add another parser):
 ///     <code>
 ///     // Inside DebugCommandRegistry.Execute / your terminal submit path:
-///     if (tokens[0].Equals("hp_debug", StringComparison.OrdinalIgnoreCase)) {
-///         RtsProfiler.HandleDebugCommand(tokens.Skip(1).ToArray());
-///     }
+    ///     if (tokens[0].Equals("t1_profiler", StringComparison.OrdinalIgnoreCase)) {
+    ///         RtsProfiler.HandleDebugCommand(tokens.Skip(1).ToArray());
+    ///     }
 ///     </code>
 ///     System scopes (call every tick; interned name literals allocate nothing):
 ///     <code>
@@ -68,7 +68,7 @@ public static class RtsProfiler {
     public static float[] PlotValues => FramePlot;
 
     /// <summary>
-    ///     Parses <c>hp_debug [true/false]</c> (with or without the command token).
+    ///     Parses <c>t1_profiler [true/false]</c> (with or without the command token; <c>hp_debug</c> still accepted).
     ///     Invalid tokens are ignored so the terminal can print usage.
     /// </summary>
     public static void HandleDebugCommand(string[] args) {
@@ -77,7 +77,8 @@ public static class RtsProfiler {
         }
 
         var i = 0;
-        if (args[0].Equals("hp_debug", StringComparison.OrdinalIgnoreCase)) {
+        if (args[0].Equals("t1_profiler", StringComparison.OrdinalIgnoreCase)
+            || args[0].Equals("hp_debug", StringComparison.OrdinalIgnoreCase)) {
             i = 1;
         }
 
