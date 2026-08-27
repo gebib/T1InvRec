@@ -17,12 +17,24 @@ public sealed class FogOfWarSystem {
     public void Tick(FogGrid grid, DefinitionRegistry data, UnitStore units, BuildingStore buildings, int tick) {
         // Do not Clear — explored tiles remain bright.
         foreach (var unit in units.Alive) {
+            if (unit.WreckTicks > 0) {
+                continue;
+            }
+
+            var tx = unit.Position.TileX;
+            var ty = unit.Position.TileY;
+            if (tx == unit.FogTileX && ty == unit.FogTileY) {
+                continue;
+            }
+
             if (!TickBucket.Due(tick, unit.Id.Value, TickBucket.VisionStride)) {
                 continue;
             }
 
             var range = Math.Max(1, data.Unit(unit.DefId).VisionTiles);
-            Reveal(grid, unit.PlayerId, unit.Position.TileX, unit.Position.TileY, range);
+            Reveal(grid, unit.PlayerId, tx, ty, range);
+            unit.FogTileX = tx;
+            unit.FogTileY = ty;
         }
 
         foreach (var building in buildings.Alive) {

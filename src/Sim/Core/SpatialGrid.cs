@@ -38,6 +38,7 @@ public sealed class SpatialGrid {
     private readonly int _cellCount;
     private readonly int[] _head;
     private readonly int[] _touched;
+    private readonly bool[] _listed;
     private int _touchedCount;
 
     private UnitState[] _items = new UnitState[InitialSlots];
@@ -62,6 +63,7 @@ public sealed class SpatialGrid {
         _head = new int[_cellCount];
         Array.Fill(_head, -1);
         _touched = new int[_cellCount];
+        _listed = new bool[_cellCount];
     }
 
     public int CellSize => _cellSize;
@@ -148,7 +150,9 @@ public sealed class SpatialGrid {
 
     private void BeginFill() {
         for (var i = 0; i < _touchedCount; i++) {
-            _head[_touched[i]] = -1;
+            var cell = _touched[i];
+            _head[cell] = -1;
+            _listed[cell] = false;
         }
 
         _touchedCount = 0;
@@ -203,6 +207,11 @@ public sealed class SpatialGrid {
     }
 
     private void Touch(int cell) {
+        if ((uint)cell >= (uint)_cellCount || _listed[cell]) {
+            return;
+        }
+
+        _listed[cell] = true;
         _touched[_touchedCount++] = cell;
     }
 

@@ -1,3 +1,4 @@
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
@@ -10,7 +11,16 @@ using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Tests.Sim;
 
-public sealed class GameplayCommandTests {
+[Collection("RtsProfilerStatic")]
+public sealed class GameplayCommandTests : IDisposable {
+    public GameplayCommandTests() {
+        SimPerfCuts.Reset();
+    }
+
+    public void Dispose() {
+        SimPerfCuts.Reset();
+    }
+
     [Fact]
     public void ToggleAlly_IsSymmetricAndNotSelf() {
         var pack = new DataLoader().Load(TestPaths.ContentRoot);

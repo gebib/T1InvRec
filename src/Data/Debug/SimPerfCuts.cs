@@ -10,6 +10,8 @@ public static class SimPerfCuts {
     public static bool TurnOffPathFinding;
     public static bool TurnOffCollision;
     public static bool TurnOffSpatialQueries;
+    public static bool TurnOffCombat;
+    public static bool TurnOffMovement;
 
     /// <summary>Host assigns this so the profiler can persist prefs after a click.</summary>
     public static Action? Persist;
@@ -21,5 +23,7 @@ public static class SimPerfCuts {
         TurnOffPathFinding = false;
         TurnOffCollision = false;
         TurnOffSpatialQueries = false;
+        TurnOffCombat = false;
+        TurnOffMovement = false;
     }
 }

@@ -30,6 +30,18 @@ public static class SimPerfCutCommands {
             "When true, skip the hash grid. Nearby lookups scan living units. Safe with collision on or off.",
             "Perf",
             ctx => Toggle(ctx, "turn_off_spatial_queries", () => SimPerfCuts.TurnOffSpatialQueries, v => SimPerfCuts.TurnOffSpatialQueries = v));
+        registry.Register(
+            "turn_off_combat",
+            "turn_off_combat [isEnabled]",
+            "When true, skip targeting and weapon ticks. Units still move.",
+            "Perf",
+            ctx => Toggle(ctx, "turn_off_combat", () => SimPerfCuts.TurnOffCombat, v => SimPerfCuts.TurnOffCombat = v));
+        registry.Register(
+            "turn_off_movement",
+            "turn_off_movement [isEnabled]",
+            "When true, skip MoveUnits (steer, collision, path follow). Units stay put.",
+            "Perf",
+            ctx => Toggle(ctx, "turn_off_movement", () => SimPerfCuts.TurnOffMovement, v => SimPerfCuts.TurnOffMovement = v));
     }
 
     private static void Toggle(DebugCommandContext ctx, string name, Func<bool> get, Action<bool> set) {

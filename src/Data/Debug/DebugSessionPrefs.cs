@@ -21,6 +21,8 @@ public sealed class DebugSessionPrefs {
     public bool TurnOffPathFinding { get; set; }
     public bool TurnOffCollision { get; set; }
     public bool TurnOffSpatialQueries { get; set; }
+    public bool TurnOffCombat { get; set; }
+    public bool TurnOffMovement { get; set; }
     public bool PanUnbound { get; set; }
     public bool FogOfWar { get; set; } = true;
     public bool HearEnemyBaseControl { get; set; }
@@ -65,6 +67,8 @@ public sealed class DebugSessionPrefs {
             TurnOffPathFinding = runtime.TurnOffPathFinding,
             TurnOffCollision = runtime.TurnOffCollision,
             TurnOffSpatialQueries = runtime.TurnOffSpatialQueries,
+            TurnOffCombat = runtime.TurnOffCombat,
+            TurnOffMovement = runtime.TurnOffMovement,
             PanUnbound = runtime.PanUnbound,
             FogOfWar = runtime.FogOfWar,
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
@@ -105,6 +109,8 @@ public sealed class DebugSessionPrefs {
         runtime.TurnOffPathFinding = TurnOffPathFinding;
         runtime.TurnOffCollision = TurnOffCollision;
         runtime.TurnOffSpatialQueries = TurnOffSpatialQueries;
+        runtime.TurnOffCombat = TurnOffCombat;
+        runtime.TurnOffMovement = TurnOffMovement;
         runtime.PanUnbound = PanUnbound;
         runtime.FogOfWar = FogOfWar;
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;

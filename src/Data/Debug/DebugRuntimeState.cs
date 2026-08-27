@@ -81,6 +81,14 @@ public sealed class DebugRuntimeState {
         get => SimPerfCuts.TurnOffSpatialQueries;
         set => SimPerfCuts.TurnOffSpatialQueries = value;
     }
+    public bool TurnOffCombat {
+        get => SimPerfCuts.TurnOffCombat;
+        set => SimPerfCuts.TurnOffCombat = value;
+    }
+    public bool TurnOffMovement {
+        get => SimPerfCuts.TurnOffMovement;
+        set => SimPerfCuts.TurnOffMovement = value;
+    }
     /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
     public bool PanUnbound { get; set; }
     /// <summary>When true, draw fog of war. Restored from debug prefs; otherwise seeded from player fog.</summary>

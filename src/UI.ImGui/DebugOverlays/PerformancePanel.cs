@@ -182,6 +182,16 @@ public static class PerformancePanel {
             !SimPerfCuts.TurnOffSpatialQueries,
             "Hash grid off. Nearby lookups scan living units (safe with collision on or off).",
             running => SimPerfCuts.TurnOffSpatialQueries = !running);
+        CutRow(
+            "Combat",
+            !SimPerfCuts.TurnOffCombat,
+            "No target acquire or weapon ticks.",
+            running => SimPerfCuts.TurnOffCombat = !running);
+        CutRow(
+            "Movement",
+            !SimPerfCuts.TurnOffMovement,
+            "No steer / collision / path follow. Units stay put.",
+            running => SimPerfCuts.TurnOffMovement = !running);
         LockedRow(
             "Multithreading",
             "Lockstep sim is one thread. No worker pool to cut — a toggle here would desync or crash.");

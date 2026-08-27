@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.World;
@@ -20,6 +21,9 @@ namespace T1InvRec.Render.Sprites;
 
 /// <summary>Draws units and buildings from SimSnapshot.</summary>
 public sealed class SpriteBatchRenderer {
+    private readonly List<(float sort, Action draw)> _entities = new(256);
+    private readonly List<(float sort, Action draw)> _overlays = new(256);
+
     public void Draw(
         SpriteBatch spriteBatch,
         DefinitionRegistry data,
@@ -40,8 +44,10 @@ public sealed class SpriteBatchRenderer {
         TeamColorPass? teamColor = null,
         bool drawUnitBodies = true) {
         teamColor ??= new TeamColorPass();
-        var entities = new List<(float sort, Action draw)>();
-        var overlays = new List<(float sort, Action draw)>();
+        var entities = _entities;
+        var overlays = _overlays;
+        entities.Clear();
+        overlays.Clear();
         var lod = UnitSpriteSheets.LodDirs(camera.Zoom, snapshot.Units.Count);
         ViewCull.UnitPad(camera.ViewScale, out var unitPadX, out var unitPadY);
 
@@ -101,6 +107,33 @@ public sealed class SpriteBatchRenderer {
                 && !snapshot.IsFogVisible(localPlayer, ux, uy, snapshot.MapWidth)) {
                 continue;
             }
+
+            var hp = unit.Hp / (float)Math.Max(1, unit.MaxHp);
+            var showBar = hp < 0.999f || ShowHealthBar(unit.PlayerId, unit.Id.Value, friendlyPlayers, selected, hoveredId);
+            if (!drawUnitBodies && !showBar && !unit.Firing) {
+                continue;
+            }
+
+            var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
+            pos += TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, camera.ViewScale);
+            if (!ViewCull.OnScreen(pos, unitPadX, unitPadY, vw, vh)) {
+                continue;
+            }
+
+            if (!drawUnitBodies) {
+                if (showBar) {
+                    overlays.Add((pos.Y, () => {
+                        DrawBar(spriteBatch, pixel, pos, camera.ViewScale, hp, UnitSpriteSheets.CellWidth, UnitSpriteSheets.CellHeight, overHead: true);
+                    }));
+                }
+
+                if (unit.Firing) {
+                    AddMuzzle(overlays, spriteBatch, data, textures, unit, pos, camera.ViewScale);
+                }
+
+                continue;
+            }
+
             var def = data.Unit(unit.DefId);
             var stem = SpriteStem(def.Sprite);
             var anim = unit.Wrecking ? "idle" : unit.Firing ? "attack" : unit.Moving ? "walk" : "idle";
@@ -112,33 +145,23 @@ public sealed class SpriteBatchRenderer {
                 : unit.Moving
                     ? (snapshot.Tick / 2 + unit.Id.Value) % UnitSpriteSheets.WalkFrames
                     : (snapshot.Tick / 8 + unit.Id.Value) % UnitSpriteSheets.IdleFrames;
-            var sheetKey = stem + "_" + anim + "_32";
-            var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
-            pos += TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, camera.ViewScale);
-            if (!ViewCull.OnScreen(pos, unitPadX, unitPadY, vw, vh)) {
-                continue;
-            }
             var team = playerColors.GetValueOrDefault(unit.PlayerId, Color.White);
             var color = teamColor.Paint(team);
             if (unit.Wrecking) {
                 color = Color.Lerp(color, new Color(255, 80, 16), 0.65f);
             }
-            var hp = unit.Hp / (float)Math.Max(1, unit.MaxHp);
-            var showBar = hp < 0.999f || ShowHealthBar(unit.PlayerId, unit.Id.Value, friendlyPlayers, selected, hoveredId);
 
-            if (textures.TryGetValue(sheetKey, out var sheet)) {
+            if (textures.TryGetValue(WorldSprite.SheetKey32(stem, anim), out var sheet)) {
                 var cell = UnitSpriteSheets.Cell(unit.Facing, frame, lod, frameCount);
-                if (drawUnitBodies) {
-                    entities.Add((pos.Y, () => {
-                        DrawCell(spriteBatch, sheet, cell, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90));
-                        DrawCell(spriteBatch, sheet, cell, pos, camera.ViewScale, color);
+                entities.Add((pos.Y, () => {
+                    DrawCell(spriteBatch, sheet, cell, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90));
+                    DrawCell(spriteBatch, sheet, cell, pos, camera.ViewScale, color);
+                }));
+                if (showBar) {
+                    overlays.Add((pos.Y, () => {
+                        DrawBar(spriteBatch, pixel, pos, camera.ViewScale, hp, UnitSpriteSheets.CellWidth, UnitSpriteSheets.CellHeight, overHead: true);
                     }));
                 }
-                overlays.Add((pos.Y, () => {
-                    if (showBar) {
-                        DrawBar(spriteBatch, pixel, pos, camera.ViewScale, hp, UnitSpriteSheets.CellWidth, UnitSpriteSheets.CellHeight, overHead: true);
-                    }
-                }));
             } else {
                 var legacyFrame = unit.Moving ? (snapshot.Tick / 3 + unit.Id.Value) % 4 : 0;
                 if (!textures.TryGetValue(stem + "_" + legacyFrame, out var tex) && !textures.TryGetValue(def.Sprite, out tex)) {
@@ -146,27 +169,19 @@ public sealed class SpriteBatchRenderer {
                 }
 
                 var flip = unit.Facing is >= 12 and <= 20 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
-                if (drawUnitBodies) {
-                    entities.Add((pos.Y, () => {
-                        DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90), flip);
-                        DrawSprite(spriteBatch, tex, pos, camera.ViewScale, color, flip);
+                entities.Add((pos.Y, () => {
+                    DrawSprite(spriteBatch, tex, pos + shadowOffset, camera.ViewScale, TeamColorPass.Shadow(90), flip);
+                    DrawSprite(spriteBatch, tex, pos, camera.ViewScale, color, flip);
+                }));
+                if (showBar) {
+                    overlays.Add((pos.Y, () => {
+                        DrawBar(spriteBatch, pixel, pos, camera.ViewScale, hp, tex.Width, tex.Height, overHead: true);
                     }));
                 }
-                overlays.Add((pos.Y, () => {
-                    if (showBar) {
-                        DrawBar(spriteBatch, pixel, pos, camera.ViewScale, hp, tex.Width, tex.Height, overHead: true);
-                    }
-                }));
             }
 
             if (unit.Firing) {
-                var muzzleKey = MuzzleKey(data.Weapon(def.WeaponId)?.ProjectileFamily);
-                if (textures.TryGetValue(muzzleKey, out var muzzle)) {
-                    var flash = MuzzleScreen(pos, unit.Facing, camera.ViewScale, def.Category);
-                    overlays.Add((pos.Y + 0.4f, () => {
-                        DrawSprite(spriteBatch, muzzle, flash, camera.ViewScale, Color.White);
-                    }));
-                }
+                AddMuzzle(overlays, spriteBatch, data, textures, unit, pos, camera.ViewScale, def);
             }
         }
 
@@ -184,6 +199,31 @@ public sealed class SpriteBatchRenderer {
         }
 
         spriteBatch.End();
+    }
+
+    private static void AddMuzzle(
+        List<(float sort, Action draw)> overlays,
+        SpriteBatch spriteBatch,
+        DefinitionRegistry data,
+        IReadOnlyDictionary<string, Texture2D> textures,
+        SnapshotUnit unit,
+        Vector2 pos,
+        float zoom,
+        UnitDef? def = null) {
+        def ??= data.TryGetUnit(unit.DefId, out var found) ? found : null;
+        if (def is null) {
+            return;
+        }
+
+        var muzzleKey = MuzzleKey(data.Weapon(def.WeaponId)?.ProjectileFamily);
+        if (!textures.TryGetValue(muzzleKey, out var muzzle)) {
+            return;
+        }
+
+        var flash = MuzzleScreen(pos, unit.Facing, zoom, def.Category);
+        overlays.Add((pos.Y + 0.4f, () => {
+            DrawSprite(spriteBatch, muzzle, flash, zoom, Color.White);
+        }));
     }
 
     private static string SpriteStem(string sprite) {

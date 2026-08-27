@@ -159,12 +159,19 @@ public sealed class Simulation {
 
         FlushSlotBatch();
 
-        MoveUnits();
-        Harvest();
+        if (!SimPerfCuts.TurnOffMovement) {
+            MoveUnits();
+        }
+        using (RtsProfiler.Scope("Harvest")) {
+            Harvest();
+        }
+
         Power.Refresh(_data, Buildings);
         _combat.DisableCooldowns = DisableCooldowns;
         using (RtsProfiler.Scope("Combat")) {
-            _combat.Tick(_data, Units, Buildings, _rng, Bridges, PathGrid);
+            if (!SimPerfCuts.TurnOffCombat) {
+                _combat.Tick(_data, Units, Buildings, _rng, Bridges, PathGrid);
+            }
         }
         if (_combat.GeometryDirty) {
             _navDirty = true;
@@ -199,12 +206,16 @@ public sealed class Simulation {
             LastWorldEvents.Add((ev.Kind, ev.Position, ev.PlayerId));
         }
 
-        _fog.Tick(Fog, _data, Units, Buildings, Tick);
+        using (RtsProfiler.Scope("Fog")) {
+            _fog.Tick(Fog, _data, Units, Buildings, Tick);
+        }
+
         EvaluateVictory();
         Tick++;
     }
 
     public SimSnapshot Snapshot() {
+        using var snapScope = RtsProfiler.Scope("Snapshot");
         return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges, Superweapons);
     }
 

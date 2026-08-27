@@ -23,6 +23,8 @@ public sealed class SimPerfCutsTests : IDisposable {
         Assert.False(SimPerfCuts.TurnOffPathFinding);
         Assert.False(SimPerfCuts.TurnOffCollision);
         Assert.False(SimPerfCuts.TurnOffSpatialQueries);
+        Assert.False(SimPerfCuts.TurnOffCombat);
+        Assert.False(SimPerfCuts.TurnOffMovement);
     }
 
     [Fact]

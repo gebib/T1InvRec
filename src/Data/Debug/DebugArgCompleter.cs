@@ -79,7 +79,8 @@ public static class DebugArgCompleter {
             or "god" or "ai" or "give_fund"
             or "freeze_the_game"
             or "turn_off_ai" or "turn_off_path_finding"
-            or "turn_off_collision" or "turn_off_spatial_queries";
+            or "turn_off_collision" or "turn_off_spatial_queries"
+            or "turn_off_combat" or "turn_off_movement";
     }
 
     private static List<CompleteItem> AutoSkirmish(DebugRuntimeState runtime) {

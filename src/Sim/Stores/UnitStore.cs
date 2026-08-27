@@ -53,6 +53,9 @@ public sealed class UnitState {
     public int ReverseTicks;
     /// <summary>Wrecked trucks burn for this many ticks, then despawn. Skipped by combat and movement.</summary>
     public int WreckTicks;
+    /// <summary>Last tile that already stamped permanent fog. <see cref="int.MinValue"/> until the first reveal.</summary>
+    public int FogTileX = int.MinValue;
+    public int FogTileY = int.MinValue;
 }
 
 /// <summary>Data-oriented-ish unit storage (list + dictionary).</summary>

@@ -7,12 +7,31 @@ namespace T1InvRec.Render.Sprites;
 
 /// <summary>Shared sprite lookup so draw and mouse-pick use the same cell, origin, and flip.</summary>
 public static class WorldSprite {
+    private static readonly Dictionary<string, (string Idle, string Walk, string Attack)> Sheet32 = new(StringComparer.Ordinal);
+
     public static Vector2 CellOrigin(int width, int height) {
         return new Vector2(width * 0.5f, height - 10f);
     }
 
     public static Vector2 FootOrigin(int width, int height) {
         return new Vector2(width * 0.5f, height - 8f);
+    }
+
+    public static string SheetKey32(string stem, string anim) {
+        if (!Sheet32.TryGetValue(stem, out var keys)) {
+            keys = (stem + "_idle_32", stem + "_walk_32", stem + "_attack_32");
+            Sheet32[stem] = keys;
+        }
+
+        if (anim.Length > 0 && anim[0] == 'a') {
+            return keys.Attack;
+        }
+
+        if (anim.Length > 0 && anim[0] == 'w') {
+            return keys.Walk;
+        }
+
+        return keys.Idle;
     }
 
     public static bool TryUnit(
@@ -43,7 +62,7 @@ public static class WorldSprite {
             : unit.Moving && !unit.Wrecking
                 ? (tick / 2 + unit.Id.Value) % UnitSpriteSheets.WalkFrames
                 : (tick / 8 + unit.Id.Value) % UnitSpriteSheets.IdleFrames;
-        if (textures.TryGetValue(stem + "_" + anim + "_32", out var sheet) && sheet is not null) {
+        if (textures.TryGetValue(SheetKey32(stem, anim), out var sheet) && sheet is not null) {
             tex = sheet;
             source = UnitSpriteSheets.Cell(unit.Facing, frame, lodDirs, frameCount);
             origin = CellOrigin(source.Width, source.Height);

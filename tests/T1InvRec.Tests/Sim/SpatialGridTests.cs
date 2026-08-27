@@ -118,6 +118,27 @@ public sealed class SpatialGridTests {
         Assert.True(allocated == 0, $"warm Rebuild/GetNearby allocated {allocated} bytes");
     }
 
+    [Fact]
+    public void Relocate_RepeatedMoves_DoesNotOverflowTouched() {
+        var grid = new SpatialGrid(24, 24);
+        var units = new List<UnitState>(64);
+        for (var i = 1; i <= 64; i++) {
+            units.Add(Unit(i, 64, 64));
+        }
+
+        grid.Rebuild(units);
+        for (var step = 0; step < 80; step++) {
+            foreach (var unit in units) {
+                unit.Position = new FixedVector2(unit.Position.X + WorldMetrics.UnitsPerTile, unit.Position.Y);
+                grid.Relocate(unit);
+            }
+        }
+
+        var hits = new List<UnitState>(64);
+        grid.GetNearby(units[0].Position.X, units[0].Position.Y, WorldMetrics.UnitsPerTile * 4, hits);
+        Assert.True(hits.Count > 0);
+    }
+
     private static UnitState Unit(int id, int x, int y) {
         return new UnitState {
             Id = new EntityId(id),
