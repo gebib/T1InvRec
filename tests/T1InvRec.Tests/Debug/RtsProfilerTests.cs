@@ -115,6 +115,28 @@ public sealed class RtsProfilerTests : IDisposable {
         Assert.Equal(0, allocated);
     }
 
+    [Fact]
+    public void EndFrame_Over50Ms_CapturesSpikeOwner() {
+        RtsProfiler.SetActive(true);
+        RtsProfiler.NoteMeta(selected: 8000, units: 8000, simSteps: 1);
+        RtsProfiler.BeginFrame();
+        using (RtsProfiler.Scope("Input")) {
+            using (RtsProfiler.Scope("Selection")) {
+                Busy(Stopwatch.Frequency / 10);
+            }
+        }
+
+        RtsProfiler.EndFrame();
+        Assert.True(RtsProfiler.SpikeCount >= 1);
+        var spike = RtsProfiler.SpikeChronological(RtsProfiler.SpikeCount - 1);
+        Assert.Equal(8000, spike.Selected);
+        Assert.Equal(8000, spike.Units);
+        Assert.Equal(1, spike.SimSteps);
+        Assert.True(spike.FrameMs >= 50f);
+        var names = string.Join(",", spike.ScopeNames.Take(spike.ScopeCount));
+        Assert.Contains("Selection", names, StringComparison.Ordinal);
+    }
+
     private static ProfileSample Find(string name) {
         for (var i = 0; i < RtsProfiler.SampleCount; i++) {
             var sample = RtsProfiler.SampleAt(i);

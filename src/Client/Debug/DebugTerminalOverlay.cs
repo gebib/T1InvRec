@@ -54,6 +54,11 @@ public sealed class DebugTerminalOverlay {
 
     public CodeFont? Font { get; set; }
 
+    /// <summary>Typed keys go here. Clicking the world clears this so gameplay binds work.</summary>
+    public bool KeyboardFocus { get; private set; } = true;
+
+    public bool ContainsDesign(Point designPointer) => PanelRect().Contains(designPointer);
+
     public void Open() {
         Session.WriteBanner();
         _scrollFromBottom = 0;
@@ -63,6 +68,7 @@ public sealed class DebugTerminalOverlay {
         _windowDragging = false;
         _closeArmed = false;
         _closeFocused = false;
+        KeyboardFocus = true;
         Recenter();
         ClampToWork();
     }
@@ -97,17 +103,35 @@ public sealed class DebugTerminalOverlay {
         var mouse = DeviceInput.Mouse();
         var primary = mouse.LeftButton == ButtonState.Pressed;
         var pressed = primary && !_primaryWasDown;
-        ApplyWheel(mouse.ScrollWheelValue);
+        if (pressed) {
+            KeyboardFocus = PanelRect().Contains(designPointer);
+        }
+
+        if (PanelRect().Contains(designPointer) || _logBarDragging) {
+            ApplyWheel(mouse.ScrollWheelValue);
+        } else {
+            _previousWheel = mouse.ScrollWheelValue;
+            _wheelPrimed = true;
+        }
+
         ApplyChrome(designPointer, primary, pressed);
         LayoutLog(out var logTop, out var pad);
-        if (!_windowDragging && !_closeArmed) {
+        var overPanel = PanelRect().Contains(designPointer);
+        if (overPanel && !_windowDragging && !_closeArmed) {
             ApplyLogBar(designPointer, logTop, pad);
             if (!_logBarDragging) {
                 UpdateLogPick(gameTime, designPointer, logTop, pad, primary, pressed);
             }
-        } else {
+        } else if (!overPanel) {
             _logBarDragging = false;
             _caretDragging = false;
+        }
+
+        if (!KeyboardFocus) {
+            ClampScroll(Session.Scrollback.Count);
+            _previousKeyboard = keyboard;
+            _primaryWasDown = primary;
+            return;
         }
 
         if (_closeFocused && Pressed(keyboard, Keys.Enter)) {

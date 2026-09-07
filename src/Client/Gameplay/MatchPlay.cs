@@ -21,6 +21,7 @@ using T1InvRec.Render.Shaders;
 using T1InvRec.Render.Sprites;
 using T1InvRec.Sim.Commands;
 using T1InvRec.Sim.Core;
+using T1InvRec.Sim.Snapshots;
 using T1InvRec.UI.HUD;
 using T1InvRec.UI.Infrastructure;
 using T1InvRec.UI.Localization;
@@ -226,7 +227,10 @@ public sealed partial class MatchPlay : IDisposable {
             });
             _commands.Bind(_loop.Session);
             if (_loop.Snapshot is { } live) {
-                _hudBridge.ApplyHud(_hud, live, _data, _localPlayer, _localFaction);
+                using (RtsProfiler.Scope("Hud")) {
+                    _hudBridge.ApplyHud(_hud, live, _data, _localPlayer, _localFaction);
+                }
+
                 FillSuperweaponClocks(live);
             }
         }
@@ -248,10 +252,13 @@ public sealed partial class MatchPlay : IDisposable {
                     _hud.ResetPointer();
                 } else {
                     _input.PointerOverBuildGrid = _hud.WantsWheel(new Point(mouse.X, mouse.Y));
-                    _input.Update(
-                        _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
-                        _hud.Sidebar, RadarMinimapBounds(), _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
-                        (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures, ChatBlock);
+                    using (RtsProfiler.Scope("Input")) {
+                        _input.Update(
+                            _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
+                            _hud.Sidebar, RadarMinimapBounds(), _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
+                            (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures, ChatBlock);
+                    }
+
                     _hud.RepairMode = _input.RepairMode;
                     _hud.SellMode = _input.SellMode;
                     _hud.DiplomacyOpen = _input.DiplomacyOpen;
@@ -265,6 +272,7 @@ public sealed partial class MatchPlay : IDisposable {
                 }
 
                 if (_loop.Sim is null) {
+                    RtsProfiler.NoteMeta(_input.Selected.Count, live.Units.Count, _debugSimSteps);
                     return;
                 }
 
@@ -286,6 +294,9 @@ public sealed partial class MatchPlay : IDisposable {
         } else {
             _cursor.Kind = RtsCursorKind.Default;
         }
+
+        var units = _loop.Snapshot?.Units.Count ?? 0;
+        RtsProfiler.NoteMeta(_input.Selected.Count, units, _debugSimSteps);
     }
 
     public void Draw() {
@@ -686,21 +697,26 @@ public sealed partial class MatchPlay : IDisposable {
 
         var vw = Math.Max(64, _device.Viewport.Width);
         var vh = _device.Viewport.Height;
-        var infantry = new List<WorldSoundSpot>();
-        var all = new List<WorldSoundSpot>();
-        foreach (var id in _input.Selected) {
-            foreach (var unit in snap.Units) {
-                if (unit.Id.Value != id) {
-                    continue;
-                }
+        var infantry = new List<WorldSoundSpot>(8);
+        var all = new List<WorldSoundSpot>(8);
+        var n = 0;
+        foreach (var unit in snap.Units) {
+            if (!_input.Selected.Contains(unit.Id.Value)) {
+                continue;
+            }
 
-                var screen = _camera.WorldToView(unit.X, unit.Y, vw, vh);
-                var spot = new WorldSoundSpot(unit.DefId, unit.X, unit.Y, screen);
+            var screen = _camera.WorldToView(unit.X, unit.Y, vw, vh);
+            var spot = new WorldSoundSpot(unit.DefId, unit.X, unit.Y, screen);
+            if (all.Count < 8) {
                 all.Add(spot);
-                if (_data.TryGetUnit(unit.DefId, out var def) && def.SidebarTab == "infantry") {
-                    infantry.Add(spot);
-                }
+            }
 
+            if (_data.TryGetUnit(unit.DefId, out var def) && def.SidebarTab == "infantry" && infantry.Count < 8) {
+                infantry.Add(spot);
+            }
+
+            n++;
+            if (n >= 8 && infantry.Count >= 2) {
                 break;
             }
         }

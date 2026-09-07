@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using ImGuiNET;
+using Microsoft.Xna.Framework;
 using T1InvRec.Data.Debug;
 using Vector2 = System.Numerics.Vector2;
 using Vector4 = System.Numerics.Vector4;
@@ -13,7 +14,9 @@ namespace T1InvRec.UI.ImGui.DebugOverlays;
 /// </summary>
 public static class PerformancePanel {
     private const string Title = "Performance Analytics Dashboard";
-    private const ImGuiWindowFlags Flags = ImGuiWindowFlags.None;
+    private const float PlotHeight = 64f;
+    private const float TableHeight = 220f;
+    private const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
     private const ImGuiTableFlags TableFlags =
         ImGuiTableFlags.Borders
         | ImGuiTableFlags.RowBg
@@ -41,8 +44,12 @@ public static class PerformancePanel {
     private static readonly byte[] Utf8 = new byte[48];
     private static readonly char[] Chars = new char[32];
 
+    /// <summary>Last drawn window in backbuffer pixels. Empty when the profiler is off.</summary>
+    public static Rectangle LastScreenRect { get; private set; }
+
     public static void Draw() {
         if (!RtsProfiler.IsTrackingActive) {
+            LastScreenRect = Rectangle.Empty;
             return;
         }
 
@@ -51,12 +58,15 @@ public static class PerformancePanel {
             new Vector2(io.DisplaySize.X * 0.5f, io.DisplaySize.Y * 0.5f),
             ImGuiCond.FirstUseEver,
             new Vector2(0.5f, 0.5f));
-        ImGuiNET.ImGui.SetNextWindowSize(new Vector2(980f, 680f), ImGuiCond.FirstUseEver);
+        ImGuiNET.ImGui.SetNextWindowSize(new Vector2(980f, 760f), ImGuiCond.FirstUseEver);
+        ImGuiNET.ImGui.SetNextWindowSizeConstraints(new Vector2(760f, 560f), new Vector2(float.MaxValue, float.MaxValue));
 
         var open = true;
         if (!ImGuiNET.ImGui.Begin(Title, ref open, Flags)) {
+            CaptureBounds();
             ImGuiNET.ImGui.End();
             if (!open) {
+                LastScreenRect = Rectangle.Empty;
                 RtsProfiler.HandleDebugCommand(RtsProfiler.DisableArgs);
             }
 
@@ -65,9 +75,12 @@ public static class PerformancePanel {
 
         if (!open) {
             ImGuiNET.ImGui.End();
+            LastScreenRect = Rectangle.Empty;
             RtsProfiler.HandleDebugCommand(RtsProfiler.DisableArgs);
             return;
         }
+
+        CaptureBounds();
 
         DrawHeader();
         ImGuiNET.ImGui.Separator();
@@ -77,7 +90,19 @@ public static class PerformancePanel {
         DrawCuts();
         ImGuiNET.ImGui.Separator();
         DrawTable();
+        ImGuiNET.ImGui.Separator();
+        DrawSpikes();
         ImGuiNET.ImGui.End();
+    }
+
+    private static void CaptureBounds() {
+        var pos = ImGuiNET.ImGui.GetWindowPos();
+        var size = ImGuiNET.ImGui.GetWindowSize();
+        LastScreenRect = new Rectangle(
+            (int)pos.X,
+            (int)pos.Y,
+            Math.Max(0, (int)MathF.Ceiling(size.X)),
+            Math.Max(0, (int)MathF.Ceiling(size.Y)));
     }
 
     private static void DrawHeader() {
@@ -90,7 +115,7 @@ public static class PerformancePanel {
     }
 
     private static void DrawKpis() {
-        if (!ImGuiNET.ImGui.BeginTable("hp_kpis", 3, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchSame)) {
+        if (!ImGuiNET.ImGui.BeginTable("hp_kpis", 6, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchSame)) {
             return;
         }
 
@@ -98,7 +123,32 @@ public static class PerformancePanel {
         KpiCell("this frame", RtsProfiler.FrameMs);
         KpiCell("avg 60", RtsProfiler.FrameAvg60Ms);
         KpiCell("peak 120", RtsProfiler.FramePeak120Ms);
+        CountCell("selected", RtsProfiler.SelectedCount);
+        CountCell("sim ticks", RtsProfiler.SimSteps);
+        AllocCell();
         ImGuiNET.ImGui.EndTable();
+        var gcLine = RtsProfiler.Gc0 + RtsProfiler.Gc1 + RtsProfiler.Gc2 > 0
+            ? "GC this frame  gen0 " + RtsProfiler.Gc0 + "  gen1 " + RtsProfiler.Gc1 + "  gen2 " + RtsProfiler.Gc2
+            : "GC this frame  none";
+        ImGuiNET.ImGui.TextColored(
+            RtsProfiler.Gc0 + RtsProfiler.Gc1 + RtsProfiler.Gc2 > 0 ? Red : Muted,
+            gcLine);
+    }
+
+    private static void CountCell(string label, int value) {
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.TextColored(Muted, label);
+        ImGuiNET.ImGui.SetWindowFontScale(1.45f);
+        ImGuiNET.ImGui.TextUnformatted(value.ToString(CultureInfo.InvariantCulture));
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
+    }
+
+    private static void AllocCell() {
+        ImGuiNET.ImGui.TableNextColumn();
+        ImGuiNET.ImGui.TextColored(Muted, "alloc KB");
+        ImGuiNET.ImGui.SetWindowFontScale(1.45f);
+        ImGuiNET.ImGui.TextColored(RtsProfiler.AllocKb > 256f ? Red : Muted, RtsProfiler.AllocKb.ToString("F0", CultureInfo.InvariantCulture));
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
     }
 
     private static void KpiCell(string label, float ms) {
@@ -119,16 +169,17 @@ public static class PerformancePanel {
 
     private static void DrawPlot() {
         var count = RtsProfiler.PlotCount;
-        if (count <= 0) {
-            return;
-        }
-
         var yMax = RtsProfiler.FramePeak120Ms;
         if (yMax < 8f) {
             yMax = 8f;
         }
 
         ImGuiNET.ImGui.Spacing();
+        if (count <= 0) {
+            ImGuiNET.ImGui.Dummy(new Vector2(ImGuiNET.ImGui.GetContentRegionAvail().X, PlotHeight));
+            return;
+        }
+
         ImGuiNET.ImGui.PlotLines(
             "##hp_frame_plot",
             ref RtsProfiler.PlotValues[0],
@@ -137,7 +188,50 @@ public static class PerformancePanel {
             "300-frame ms",
             0f,
             yMax * 1.15f,
-            new Vector2(-1f, 64f));
+            new Vector2(-1f, PlotHeight));
+    }
+
+    private static void DrawSpikes() {
+        ImGuiNET.ImGui.SetWindowFontScale(1.1f);
+        ImGuiNET.ImGui.TextUnformatted("Spike log  (≥ 50 ms)");
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
+        ImGuiNET.ImGui.SameLine();
+        ImGuiNET.ImGui.TextColored(Muted, "  drag the window taller to see more");
+
+        if (!ImGuiNET.ImGui.BeginChild("##hp_spike_log", Vector2.Zero, ImGuiChildFlags.Borders, ImGuiWindowFlags.HorizontalScrollbar)) {
+            ImGuiNET.ImGui.EndChild();
+            return;
+        }
+
+        var n = RtsProfiler.SpikeCount;
+        if (n <= 0) {
+            ImGuiNET.ImGui.TextColored(Muted, "No frame ≥ 50 ms captured yet. 10 Hz sim ticks on uncapped draw look like small periodic bumps — a freeze is a row here.");
+        } else {
+            for (var i = n - 1; i >= 0; i--) {
+                var spike = RtsProfiler.SpikeChronological(i);
+                var owner = spike.ScopeCount > 1 ? spike.ScopeNames[1] : "Frame";
+                var ownerMs = 0f;
+                for (var s = 1; s < spike.ScopeCount; s++) {
+                    if (spike.ScopeMs[s] > ownerMs) {
+                        ownerMs = spike.ScopeMs[s];
+                        owner = spike.ScopeNames[s];
+                    }
+                }
+
+                ImGuiNET.ImGui.TextColored(
+                    spike.FrameMs >= 500f ? Red : Amber,
+                    "f" + spike.Frame.ToString(CultureInfo.InvariantCulture)
+                    + "  " + spike.FrameMs.ToString("F0", CultureInfo.InvariantCulture) + " ms  "
+                    + owner + " " + ownerMs.ToString("F1", CultureInfo.InvariantCulture) + " ms  "
+                    + "sel " + spike.Selected.ToString(CultureInfo.InvariantCulture)
+                    + "  units " + spike.Units.ToString(CultureInfo.InvariantCulture)
+                    + "  sim " + spike.SimSteps.ToString(CultureInfo.InvariantCulture)
+                    + "  alloc " + spike.AllocKb.ToString("F0", CultureInfo.InvariantCulture) + " KB"
+                    + (spike.Gc0 + spike.Gc1 + spike.Gc2 > 0 ? "  GC" : ""));
+            }
+        }
+
+        ImGuiNET.ImGui.EndChild();
     }
 
     private static void DrawCuts() {
@@ -263,9 +357,15 @@ public static class PerformancePanel {
         ImGuiNET.ImGui.TextUnformatted("Subsystem timing");
         ImGuiNET.ImGui.SetWindowFontScale(1f);
 
+        if (!ImGuiNET.ImGui.BeginChild("##hp_scopes", new Vector2(0f, TableHeight), ImGuiChildFlags.Borders, ImGuiWindowFlags.None)) {
+            ImGuiNET.ImGui.EndChild();
+            return;
+        }
+
         var samples = RtsProfiler.SampleCount;
         if (samples <= 0) {
             ImGuiNET.ImGui.TextColored(Muted, "No samples this frame. Scopes still wrap cut systems so their ms drops toward 0.");
+            ImGuiNET.ImGui.EndChild();
             return;
         }
 
@@ -274,7 +374,8 @@ public static class PerformancePanel {
             frameMs = 0.0001f;
         }
 
-        if (!ImGuiNET.ImGui.BeginTable("hp_scopes", 5, TableFlags)) {
+        if (!ImGuiNET.ImGui.BeginTable("hp_scopes", 5, TableFlags, ImGuiNET.ImGui.GetContentRegionAvail())) {
+            ImGuiNET.ImGui.EndChild();
             return;
         }
 
@@ -341,6 +442,7 @@ public static class PerformancePanel {
         }
 
         ImGuiNET.ImGui.EndTable();
+        ImGuiNET.ImGui.EndChild();
     }
 
     private static string FormatMs(float ms) {

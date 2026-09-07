@@ -17,6 +17,13 @@ public sealed class ImGuiHost : IDisposable {
     public bool WantCaptureMouse =>
         _ready && RtsProfiler.IsTrackingActive && ImGuiNET.ImGui.GetIO().WantCaptureMouse;
 
+    public bool WantCaptureKeyboard =>
+        _ready && RtsProfiler.IsTrackingActive && ImGuiNET.ImGui.GetIO().WantCaptureKeyboard;
+
+    /// <summary>Profiler window in backbuffer pixels. Empty when tracking is off.</summary>
+    public Rectangle OverlayBounds =>
+        _ready && RtsProfiler.IsTrackingActive ? PerformancePanel.LastScreenRect : default;
+
     public void Dispose() {
         _renderer.Dispose();
         _ready = false;

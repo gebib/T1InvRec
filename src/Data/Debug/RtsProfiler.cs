@@ -29,6 +29,9 @@ public static class RtsProfiler {
     public const int PlotWindow = 300;
     public const int MaxNodes = 96;
     public const int MaxDepth = 16;
+    public const int SpikeLogSize = 8;
+    public const int SpikeScopeCap = 24;
+    public const float SpikeMajorMs = 50f;
 
     public static readonly string[] EnableArgs = ["true"];
     public static readonly string[] DisableArgs = ["false"];
@@ -49,6 +52,21 @@ public static class RtsProfiler {
     private static float _frameMs;
     private static float _frameAvg;
     private static float _framePeak;
+    private static int _frameIndex;
+    private static int _selectedCount;
+    private static int _unitCount;
+    private static int _simSteps;
+    private static long _allocStart;
+    private static float _allocKb;
+    private static int _gc0;
+    private static int _gc1;
+    private static int _gc2;
+    private static int _gc0Start;
+    private static int _gc1Start;
+    private static int _gc2Start;
+    private static int _spikeCount;
+    private static int _spikeNext;
+    private static readonly SpikeRecord[] Spikes = CreateSpikes();
 
     /// <summary>When false, every <see cref="Scope"/> call takes the empty path.</summary>
     public static bool IsTrackingActive { get; private set; }
@@ -66,6 +84,30 @@ public static class RtsProfiler {
     public static int PlotOffset => _plotCount < PlotWindow ? 0 : _plotNext;
 
     public static float[] PlotValues => FramePlot;
+
+    public static int SelectedCount => _selectedCount;
+    public static int UnitCount => _unitCount;
+    public static int SimSteps => _simSteps;
+    public static float AllocKb => _allocKb;
+    public static int Gc0 => _gc0;
+    public static int Gc1 => _gc1;
+    public static int Gc2 => _gc2;
+    public static int SpikeCount => _spikeCount;
+
+    public static void NoteMeta(int selected, int units, int simSteps) {
+        _selectedCount = selected;
+        _unitCount = units;
+        _simSteps = simSteps;
+    }
+
+    public static SpikeRecord SpikeChronological(int i) {
+        var start = (_spikeNext - _spikeCount + SpikeLogSize) % SpikeLogSize;
+        return Spikes[(start + i) % SpikeLogSize];
+    }
+
+    public static SpikeRecord SpikeAt(int index) {
+        return Spikes[index];
+    }
 
     /// <summary>
     ///     Parses <c>t1_profiler [true/false]</c> (with or without the command token; <c>hp_debug</c> still accepted).
@@ -118,6 +160,16 @@ public static class RtsProfiler {
         _frameMs = 0;
         _frameAvg = 0;
         _framePeak = 0;
+        _frameIndex = 0;
+        _selectedCount = 0;
+        _unitCount = 0;
+        _simSteps = 0;
+        _allocKb = 0;
+        _gc0 = 0;
+        _gc1 = 0;
+        _gc2 = 0;
+        _spikeCount = 0;
+        _spikeNext = 0;
         Array.Clear(FramePlot);
         var root = Nodes[0];
         root.Name = "Frame";
@@ -163,6 +215,10 @@ public static class RtsProfiler {
         _frameOpen = true;
         _depth = 1;
         Stack[0] = 0;
+        _allocStart = GC.GetAllocatedBytesForCurrentThread();
+        _gc0Start = GC.CollectionCount(0);
+        _gc1Start = GC.CollectionCount(1);
+        _gc2Start = GC.CollectionCount(2);
         for (var i = 0; i < _used; i++) {
             Nodes[i].AccumTicks = 0;
         }
@@ -200,8 +256,16 @@ public static class RtsProfiler {
         _frameMs = Nodes[0].CurrentMs;
         _frameAvg = Nodes[0].AvgCount == 0 ? 0f : (float)(Nodes[0].AvgSum / Nodes[0].AvgCount);
         _framePeak = MaxOf(Nodes[0].PeakRing, Nodes[0].PeakCount);
+        _allocKb = (GC.GetAllocatedBytesForCurrentThread() - _allocStart) / 1024f;
+        _gc0 = GC.CollectionCount(0) - _gc0Start;
+        _gc1 = GC.CollectionCount(1) - _gc1Start;
+        _gc2 = GC.CollectionCount(2) - _gc2Start;
+        _frameIndex++;
         PushFramePlot(_frameMs);
         RebuildSamples();
+        if (_frameMs >= SpikeMajorMs) {
+            CaptureSpike();
+        }
     }
 
     public static ref readonly ProfileSample SampleAt(int index) {
@@ -342,6 +406,40 @@ public static class RtsProfiler {
         return max;
     }
 
+    private static void CaptureSpike() {
+        var spike = Spikes[_spikeNext];
+        spike.Frame = _frameIndex;
+        spike.FrameMs = _frameMs;
+        spike.Selected = _selectedCount;
+        spike.Units = _unitCount;
+        spike.SimSteps = _simSteps;
+        spike.AllocKb = _allocKb;
+        spike.Gc0 = _gc0;
+        spike.Gc1 = _gc1;
+        spike.Gc2 = _gc2;
+        var n = _sampleCount < SpikeScopeCap ? _sampleCount : SpikeScopeCap;
+        spike.ScopeCount = n;
+        for (var i = 0; i < n; i++) {
+            ref readonly var sample = ref Samples[i];
+            spike.ScopeNames[i] = sample.Name;
+            spike.ScopeMs[i] = sample.CurrentMs;
+        }
+
+        _spikeNext = (_spikeNext + 1) % SpikeLogSize;
+        if (_spikeCount < SpikeLogSize) {
+            _spikeCount++;
+        }
+    }
+
+    private static SpikeRecord[] CreateSpikes() {
+        var spikes = new SpikeRecord[SpikeLogSize];
+        for (var i = 0; i < SpikeLogSize; i++) {
+            spikes[i] = new SpikeRecord();
+        }
+
+        return spikes;
+    }
+
     private static Node[] CreatePool() {
         var pool = new Node[MaxNodes];
         for (var i = 0; i < MaxNodes; i++) {
@@ -411,4 +509,20 @@ public readonly struct ProfileSample {
         Peak120Ms = peak120Ms;
         HasChildren = hasChildren;
     }
+}
+
+/// <summary>Last catastrophic frame. Arrays are pooled; do not store the instance.</summary>
+public sealed class SpikeRecord {
+    public int Frame;
+    public float FrameMs;
+    public int Selected;
+    public int Units;
+    public int SimSteps;
+    public float AllocKb;
+    public int Gc0;
+    public int Gc1;
+    public int Gc2;
+    public int ScopeCount;
+    public readonly string[] ScopeNames = new string[RtsProfiler.SpikeScopeCap];
+    public readonly float[] ScopeMs = new float[RtsProfiler.SpikeScopeCap];
 }

@@ -24,6 +24,12 @@ public sealed class InputContextStack {
 
     public bool PauseOpen => _stack.Contains(InputContext.Pause);
 
+    /// <summary>
+    ///     When the terminal overlay is top, gameplay key binds stay off unless this is false
+    ///     (player clicked the world). Mouse gameplay still passes through either way.
+    /// </summary>
+    public bool OverlayCapturesKeys { get; set; } = true;
+
     public IReadOnlyList<InputContext> Snapshot => _stack.ToArray();
 
     public void SetBase(InputContext context) {
@@ -61,8 +67,16 @@ public sealed class InputContextStack {
             return true;
         }
 
-        return Top == InputContext.Text
+        if (Top == InputContext.Text
             && binding.Contexts.Contains(InputContext.Gameplay)
-            && !InputChord.HasKey(binding);
+            && !InputChord.HasKey(binding)) {
+            return true;
+        }
+
+        if (Top == InputContext.Terminal && binding.Contexts.Contains(InputContext.Gameplay)) {
+            return !InputChord.HasKey(binding) || !OverlayCapturesKeys;
+        }
+
+        return false;
     }
 }

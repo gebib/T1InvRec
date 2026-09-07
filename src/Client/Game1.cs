@@ -194,6 +194,7 @@ public class Game1 : Game {
             _input.InvertScrollHorizontal = host.Prefs.InvertScrollHorizontal;
         }
 
+        _input.Stack.OverlayCapturesKeys = _input.Stack.TerminalOpen && _terminal.KeyboardFocus;
         var inputEvents = _input.Update(gameTime);
         if (IsActive) {
             foreach (var evt in inputEvents) {
@@ -244,11 +245,14 @@ public class Game1 : Game {
 
         if (_input.Stack.TerminalOpen) {
             _terminal.Update(gameTime, _ui.DesignPointer(), _ui.DesignWorkArea());
+            _input.Stack.OverlayCapturesKeys = _terminal.KeyboardFocus;
             if (_terminal.Session.Runtime.ConsumeCloseOverlay()) {
                 if (_input.Stack.TerminalOpen) {
                     InputRouter.ToggleTerminal(_input.Stack);
                 }
             }
+        } else {
+            _input.Stack.OverlayCapturesKeys = false;
         }
 
         if (_terminal.Session.Runtime.ConsumeOpenCredits()) {
@@ -300,20 +304,15 @@ public class Game1 : Game {
             _ui.UpdatePause(gameTime);
         } else if (_shell.ShowsWorld) {
             var playable = !_shell.ShowsPauseChrome && !_terminal.Session.Runtime.FreezeGame;
-            var acceptInput = playable && !_input.Stack.TerminalOpen;
+            var acceptInput = playable;
             var events = acceptInput && IsActive ? inputEvents : [];
             var mouse = DeviceInput.Mouse();
-            if (_chat.BlocksPointer(new Point(mouse.X, mouse.Y))) {
+            var mousePt = new Point(mouse.X, mouse.Y);
+            if (OverlayBlocksScreen(mousePt)) {
                 events = events.Where(e => e.Action != InputAction.Zoom).ToList();
             }
 
-            var pointerBlock = _chat.HitBounds;
-            if (_editor.WantCaptureMouse) {
-                var vp = GraphicsDevice.Viewport;
-                pointerBlock = new Rectangle(vp.X, vp.Y, vp.Width, vp.Height);
-            }
-
-            _match.ChatBlock = pointerBlock;
+            _match.ChatBlock = PointerBlockAt(mousePt);
             _match.Update(gameTime, playable, events, acceptInput);
             if (!_leaveBattlePending) {
                 var vp = GraphicsDevice.Viewport;
@@ -366,7 +365,7 @@ public class Game1 : Game {
             _ui.Draw();
         } else if (_shell.ShowsEditor) {
             _spriteBatch.Begin(samplerState: DrawBatch.Sampler);
-            if (_editor.Draw(gameTime, _spriteBatch, updateInput: IsActive && !_input.Stack.TerminalOpen)) {
+            if (_editor.Draw(gameTime, _spriteBatch, updateInput: IsActive)) {
                 EnterMenu();
             }
 
@@ -398,10 +397,13 @@ public class Game1 : Game {
         }
         }
 
-        RtsProfiler.EndFrame();
-        if (!_shell.ShowsEditor) {
-            _editor.DrawLiveOverlay(gameTime, _spriteBatch, IsActive && !_input.Stack.TerminalOpen);
+        using (RtsProfiler.Scope("ImGui")) {
+            if (!_shell.ShowsEditor) {
+                _editor.DrawLiveOverlay(gameTime, _spriteBatch, IsActive);
+            }
         }
+
+        RtsProfiler.EndFrame();
 
         if (_input.Stack.TerminalOpen) {
             _ui.DrawOverlay(_terminal.Draw);
@@ -840,7 +842,7 @@ public class Game1 : Game {
             return;
         }
 
-        var inMatch = _shell.ShowsWorld && !_shell.ShowsPauseChrome && !_input.Stack.TerminalOpen && _match.Running;
+        var inMatch = _shell.ShowsWorld && !_shell.ShowsPauseChrome && _match.Running;
         DrawBatch.Begin(_spriteBatch);
         if (inMatch) {
             _match.DrawCursor(_spriteBatch);
@@ -919,7 +921,7 @@ public class Game1 : Game {
             return;
         }
 
-        if (_input.Stack.TerminalOpen) {
+        if (_input.Stack.TerminalOpen && _terminal.KeyboardFocus) {
             var keyboard = DeviceInput.Keyboard();
             var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
                             || keyboard.IsKeyDown(Keys.RightControl)
@@ -951,7 +953,7 @@ public class Game1 : Game {
             return;
         }
 
-        if (_input.Stack.TerminalOpen) {
+        if (_input.Stack.TerminalOpen && _terminal.KeyboardFocus) {
             var keyboard = DeviceInput.Keyboard();
             var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
                             || keyboard.IsKeyDown(Keys.RightControl)
@@ -994,6 +996,55 @@ public class Game1 : Game {
 
     private void OnResolutionChanged(int width, int height) {
         _editor.OnResolutionChanged(width, height);
+    }
+
+    private bool OverlayBlocksScreen(Point screen) {
+        if (_chat.BlocksPointer(screen)) {
+            return true;
+        }
+
+        var terminal = TerminalScreenRect();
+        if (terminal.Width > 0 && terminal.Contains(screen)) {
+            return true;
+        }
+
+        var profiler = _editor.OverlayBounds;
+        return profiler.Width > 0 && profiler.Contains(screen);
+    }
+
+    private Rectangle PointerBlockAt(Point screen) {
+        if (_chat.HitBounds.Width > 0 && _chat.HitBounds.Contains(screen)) {
+            return _chat.HitBounds;
+        }
+
+        var terminal = TerminalScreenRect();
+        if (terminal.Width > 0 && terminal.Contains(screen)) {
+            return terminal;
+        }
+
+        var profiler = _editor.OverlayBounds;
+        if (profiler.Width > 0 && profiler.Contains(screen)) {
+            return profiler;
+        }
+
+        return Rectangle.Empty;
+    }
+
+    private Rectangle TerminalScreenRect() {
+        if (!_input.Stack.TerminalOpen) {
+            return Rectangle.Empty;
+        }
+
+        var panel = _terminal.PanelRect();
+        var vp = GraphicsDevice.Viewport;
+        var fit = LetterboxMath.Fit(vp.Width, vp.Height);
+        var (x0, y0) = fit.DesignToScreen(panel.X, panel.Y);
+        var (x1, y1) = fit.DesignToScreen(panel.Right, panel.Bottom);
+        return new Rectangle(
+            vp.X + x0,
+            vp.Y + y0,
+            Math.Max(0, x1 - x0),
+            Math.Max(0, y1 - y0));
     }
 
     private static string ReadVersion() {

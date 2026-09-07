@@ -7,8 +7,23 @@ using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Sim.Snapshots;
 
-/// <summary>Builds a render-facing snapshot.</summary>
+/// <summary>Builds a render-facing snapshot. Double-buffers unit/fog arrays so the live snapshot is not mutated.</summary>
 public sealed class SnapshotBuilder {
+    private int _flip;
+    private readonly List<SnapshotUnit>[] _units = [new(256), new(256)];
+    private readonly List<SnapshotBuilding>[] _buildings = [new(32), new(32)];
+    private readonly int[][] _credits = [new int[8], new int[8]];
+    private readonly int[][] _oreStock = [new int[8], new int[8]];
+    private readonly int[][] _oil = [new int[8], new int[8]];
+    private readonly int[][] _water = [new int[8], new int[8]];
+    private readonly int[][] _geo = [new int[8], new int[8]];
+    private readonly int[][] _specimens = [new int[8], new int[8]];
+    private readonly int[][] _powerProvided = [new int[8], new int[8]];
+    private readonly int[][] _powerRequired = [new int[8], new int[8]];
+    private readonly bool[][] _radar = [new bool[8], new bool[8]];
+    private readonly byte[]?[] _fog0 = new byte[2][];
+    private readonly byte[]?[] _fog1 = new byte[2][];
+
     public SimSnapshot Build(
         int tick,
         string mapId,
@@ -24,7 +39,14 @@ public sealed class SnapshotBuilder {
         ContainerStore? containers = null,
         BridgeStore? bridges = null,
         SuperweaponWorld? superweapons = null) {
-        var unitSnaps = new List<SnapshotUnit>(units.Alive.Count);
+        var slot = _flip;
+        _flip ^= 1;
+        var unitSnaps = _units[slot];
+        unitSnaps.Clear();
+        if (unitSnaps.Capacity < units.Alive.Count) {
+            unitSnaps.Capacity = units.Alive.Count;
+        }
+
         foreach (var unit in units.Alive) {
             var def = data.Unit(unit.DefId);
             unitSnaps.Add(new SnapshotUnit(
@@ -32,7 +54,12 @@ public sealed class SnapshotBuilder {
                 unit.Cargo, unit.Facing, unit.Moving, VeterancySystem.Rank(unit.Xp), unit.FireFlash > 0, unit.WreckTicks > 0));
         }
 
-        var buildingSnaps = new List<SnapshotBuilding>(buildings.Alive.Count);
+        var buildingSnaps = _buildings[slot];
+        buildingSnaps.Clear();
+        if (buildingSnaps.Capacity < buildings.Alive.Count) {
+            buildingSnaps.Capacity = buildings.Alive.Count;
+        }
+
         foreach (var building in buildings.Alive) {
             var def = data.Building(building.DefId);
             buildingSnaps.Add(new SnapshotBuilding(
@@ -52,7 +79,8 @@ public sealed class SnapshotBuilder {
             }
         }
 
-        var radar = new bool[8];
+        var radar = _radar[slot];
+        Array.Clear(radar);
         foreach (var building in buildings.Alive) {
             if (!building.IsComplete) {
                 continue;
@@ -64,26 +92,41 @@ public sealed class SnapshotBuilder {
             }
         }
 
+        Fill(economy.Credits, _credits[slot]);
+        Fill(economy.OreStock, _oreStock[slot]);
+        Fill(economy.Oil, _oil[slot]);
+        Fill(economy.Water, _water[slot]);
+        Fill(economy.Geo, _geo[slot]);
+        Fill(economy.Specimens, _specimens[slot]);
+        Fill(power.Provided, _powerProvided[slot]);
+        Fill(power.Required, _powerRequired[slot]);
+
+        var fogNeed = fog.Width * fog.Height;
+        _fog0[slot] = EnsureFog(_fog0[slot], fogNeed);
+        _fog1[slot] = EnsureFog(_fog1[slot], fogNeed);
+        fog.CopyTo(0, _fog0[slot]!);
+        fog.CopyTo(1, _fog1[slot]!);
+
         return new SimSnapshot {
             Tick = tick,
             MapId = mapId,
             MapWidth = fog.Width,
             WinnerPlayerId = winner,
-            Credits = Enumerable.Range(0, 8).Select(economy.Credits).ToArray(),
-            OreStock = Enumerable.Range(0, 8).Select(economy.OreStock).ToArray(),
-            Oil = Enumerable.Range(0, 8).Select(economy.Oil).ToArray(),
-            Water = Enumerable.Range(0, 8).Select(economy.Water).ToArray(),
-            Geo = Enumerable.Range(0, 8).Select(economy.Geo).ToArray(),
-            Specimens = Enumerable.Range(0, 8).Select(economy.Specimens).ToArray(),
-            PowerProvided = Enumerable.Range(0, 8).Select(power.Provided).ToArray(),
-            PowerRequired = Enumerable.Range(0, 8).Select(power.Required).ToArray(),
+            Credits = _credits[slot],
+            OreStock = _oreStock[slot],
+            Oil = _oil[slot],
+            Water = _water[slot],
+            Geo = _geo[slot],
+            Specimens = _specimens[slot],
+            PowerProvided = _powerProvided[slot],
+            PowerRequired = _powerRequired[slot],
             Units = unitSnaps,
             Buildings = buildingSnaps,
             Ore = ore,
             ReadyToPlace = readyToPlace,
             Production = queue,
-            FogPlayer0 = fog.Copy(0),
-            FogPlayer1 = fog.Copy(1),
+            FogPlayer0 = _fog0[slot]!,
+            FogPlayer1 = _fog1[slot]!,
             Containers = containers is null
                 ? []
                 : containers.Alive.Select(c => new SnapshotContainer(c.TileX, c.TileY, c.OwnerPlayerId)).ToList(),
@@ -96,5 +139,19 @@ public sealed class SnapshotBuilder {
             ClearedTrees = superweapons is null ? [] : superweapons.ClearedTrees.ToList(),
             HasRadar = radar
         };
+    }
+
+    private static void Fill(Func<int, int> read, int[] dst) {
+        for (var i = 0; i < 8; i++) {
+            dst[i] = read(i);
+        }
+    }
+
+    private static byte[] EnsureFog(byte[]? current, int need) {
+        if (current is not null && current.Length >= need) {
+            return current;
+        }
+
+        return new byte[need];
     }
 }

@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using T1InvRec.Client.Core;
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.World;
@@ -181,28 +182,36 @@ public sealed class RtsInputController {
         SyncPlaceCursor(bus, data, localPlayer, tx, ty);
         var dest = FixedVector2.FromTile(tx, ty);
         bool Friendly(int id) => id == localPlayer || sim.Allied(localPlayer, id);
-        var hoverEnemy = overMinimap
-            ? EntityAtTile(snapshot, tx, ty, own: false, Friendly)
-            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: false, Friendly);
+        bool Own(int id) => id == localPlayer;
+        bool Ally(int id) => id != localPlayer && sim.Allied(localPlayer, id);
+        int hoverEnemy;
+        int hoverOwn;
+        int hoverSelf;
+        int hoverAlly;
+        if (overMinimap) {
+            hoverEnemy = EntityAtTile(snapshot, tx, ty, own: false, Friendly);
+            hoverOwn = EntityAtTile(snapshot, tx, ty, own: true, Friendly);
+            hoverSelf = EntityAtTile(snapshot, tx, ty, own: true, Own);
+            hoverAlly = EntityAtTile(snapshot, tx, ty, own: true, Ally);
+        } else {
+            PickHovers(
+                data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, localPlayer, sim,
+                out hoverEnemy, out hoverOwn, out hoverSelf, out hoverAlly);
+        }
+
         var hoverOre = snapshot.Ore.Any(o => o.TileX == tx && o.TileY == ty);
-        var hoverOwn = overMinimap
-            ? EntityAtTile(snapshot, tx, ty, own: true, Friendly)
-            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: true, Friendly);
         HoveredId = overHud || overMinimap
             ? -1
             : hoverOwn >= 0 ? hoverOwn : hoverEnemy;
-        var selectedCombat = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && !data.Unit(u.DefId).CanHarvest));
-        var selectedHarvester = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && data.Unit(u.DefId).CanHarvest));
+        SelectionScan.Flags selectedFlags;
+        using (RtsProfiler.Scope("Selection")) {
+            selectedFlags = SelectionScan.Classify(snapshot.Units, Selected, data);
+        }
+
+        var selectedCombat = selectedFlags.Combat;
+        var selectedHarvester = selectedFlags.Harvester;
         var selectedMobile = selectedCombat || selectedHarvester;
-        var selectedDeploy = Selected.Any(id => snapshot.Units.Any(u => u.Id.Value == id && data.Unit(u.DefId).CanDeploy));
-        bool Own(int id) => id == localPlayer;
-        bool Ally(int id) => id != localPlayer && sim.Allied(localPlayer, id);
-        var hoverSelf = overMinimap
-            ? EntityAtTile(snapshot, tx, ty, own: true, Own)
-            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: true, Own);
-        var hoverAlly = overMinimap
-            ? EntityAtTile(snapshot, tx, ty, own: true, Ally)
-            : PickSprite(data, snapshot, camera, mouse.X, mouse.Y, worldVw, viewportHeight, own: true, Ally);
+        var selectedDeploy = selectedFlags.Deploy;
         var overWorld = !overHud || overMinimap;
         var ownBuilding = NearestOwnBuilding(snapshot, dest, localPlayer) >= 0;
 
@@ -213,7 +222,7 @@ public sealed class RtsInputController {
             Cursor = overHud || ownBuilding || HoverDamagedBridge(sim, dest) ? RtsCursorKind.Repair : RtsCursorKind.No;
         } else if (SelectedSuperweaponReady(data, snapshot, localPlayer) && overWorld && hoverOwn < 0) {
             Cursor = RtsCursorKind.Attack;
-        } else if (SelectedEngineer(data, snapshot) && overWorld && (ownBuilding || HoverDamagedBridge(sim, dest))) {
+        } else if (selectedFlags.Engineer && overWorld && (ownBuilding || HoverDamagedBridge(sim, dest))) {
             Cursor = RtsCursorKind.Repair;
         } else if (SellMode) {
             Cursor = overHud || ownBuilding ? RtsCursorKind.Sell : RtsCursorKind.No;
@@ -382,13 +391,19 @@ public sealed class RtsInputController {
     }
 
     private List<string> SelectedDefs(SimSnapshot snapshot) {
-        var defs = new List<string>(Selected.Count);
-        foreach (var id in Selected) {
-            foreach (var unit in snapshot.Units) {
-                if (unit.Id.Value == id) {
-                    defs.Add(unit.DefId);
-                    break;
-                }
+        var defs = new List<string>(Math.Min(8, Selected.Count));
+        if (Selected.Count <= 0) {
+            return defs;
+        }
+
+        foreach (var unit in snapshot.Units) {
+            if (!Selected.Contains(unit.Id.Value)) {
+                continue;
+            }
+
+            defs.Add(unit.DefId);
+            if (defs.Count >= 8) {
+                break;
             }
         }
 
@@ -469,14 +484,20 @@ public sealed class RtsInputController {
 
     private List<FormationLine.Member> SquadMembers(DefinitionRegistry data, SimSnapshot snapshot) {
         var members = new List<FormationLine.Member>(_formSquad.Count);
-        foreach (var id in _formSquad) {
-            foreach (var unit in snapshot.Units) {
-                if (unit.Id.Value != id) {
-                    continue;
-                }
+        if (_formSquad.Count == 0) {
+            return members;
+        }
 
-                var def = data.Unit(unit.DefId);
-                members.Add(new FormationLine.Member(id, FormationLine.Firepower(def, data.Weapon(def.WeaponId))));
+        var want = new HashSet<int>(_formSquad);
+        foreach (var unit in snapshot.Units) {
+            if (!want.Contains(unit.Id.Value)) {
+                continue;
+            }
+
+            var def = data.Unit(unit.DefId);
+            members.Add(new FormationLine.Member(unit.Id.Value, FormationLine.Firepower(def, data.Weapon(def.WeaponId))));
+            want.Remove(unit.Id.Value);
+            if (want.Count == 0) {
                 break;
             }
         }
@@ -1260,9 +1281,8 @@ public sealed class RtsInputController {
 
     private void Scatter(DefinitionRegistry data, SimSnapshot snapshot, CommandBus bus, int localPlayer, FixedVector2 dest) {
         var i = 0;
-        foreach (var id in Selected) {
-            var unit = snapshot.Units.FirstOrDefault(u => u.Id.Value == id);
-            if (unit.Id.IsNone || data.Unit(unit.DefId).CanHarvest) {
+        foreach (var unit in snapshot.Units) {
+            if (!Selected.Contains(unit.Id.Value) || data.Unit(unit.DefId).CanHarvest) {
                 continue;
             }
 
@@ -1275,6 +1295,105 @@ public sealed class RtsInputController {
     private static bool OnScreen(IsometricCamera camera, int x, int y, int vw, int vh) {
         var p = camera.WorldToView(x, y, vw, vh);
         return p.X >= 0 && p.Y >= 0 && p.X <= vw && p.Y <= vh;
+    }
+
+    private void PickHovers(
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        int mx,
+        int my,
+        int vw,
+        int vh,
+        int localPlayer,
+        Simulation sim,
+        out int hoverEnemy,
+        out int hoverOwn,
+        out int hoverSelf,
+        out int hoverAlly) {
+        hoverEnemy = -1;
+        hoverOwn = -1;
+        hoverSelf = -1;
+        hoverAlly = -1;
+        var enemyY = float.MinValue;
+        var ownY = float.MinValue;
+        var selfY = float.MinValue;
+        var allyY = float.MinValue;
+        var lod = UnitSpriteSheets.LodDirs(camera.Zoom, snapshot.Units.Count);
+        foreach (var unit in snapshot.Units) {
+            if (!WorldSprite.TryUnit(data, _worldSprites, unit, snapshot.Tick, lod, out var tex, out var source, out var origin, out var flip)) {
+                continue;
+            }
+
+            var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
+            if (!_spriteHit.Hit(tex, source, pos, origin, camera.ViewScale, mx, my, flip)) {
+                continue;
+            }
+
+            if (unit.PlayerId == localPlayer) {
+                if (pos.Y >= selfY) {
+                    selfY = pos.Y;
+                    hoverSelf = unit.Id.Value;
+                }
+
+                if (pos.Y >= ownY) {
+                    ownY = pos.Y;
+                    hoverOwn = unit.Id.Value;
+                }
+            } else if (sim.Allied(localPlayer, unit.PlayerId)) {
+                if (pos.Y >= allyY) {
+                    allyY = pos.Y;
+                    hoverAlly = unit.Id.Value;
+                }
+
+                if (pos.Y >= ownY) {
+                    ownY = pos.Y;
+                    hoverOwn = unit.Id.Value;
+                }
+            } else if (pos.Y >= enemyY) {
+                enemyY = pos.Y;
+                hoverEnemy = unit.Id.Value;
+            }
+        }
+
+        foreach (var building in snapshot.Buildings) {
+            if (!WorldSprite.TryBuilding(data, _worldSprites, building.DefId, out var tex, out var source, out var origin)) {
+                continue;
+            }
+
+            var pos = camera.WorldToView(
+                BuildingFootprint.WorldX(building.TileX, building.FootprintW),
+                BuildingFootprint.WorldY(building.TileY, building.FootprintH),
+                vw, vh);
+            if (!_spriteHit.Hit(tex, source, pos, origin, camera.ViewScale, mx, my)) {
+                continue;
+            }
+
+            if (building.PlayerId == localPlayer) {
+                if (pos.Y >= selfY) {
+                    selfY = pos.Y;
+                    hoverSelf = building.Id.Value;
+                }
+
+                if (pos.Y >= ownY) {
+                    ownY = pos.Y;
+                    hoverOwn = building.Id.Value;
+                }
+            } else if (sim.Allied(localPlayer, building.PlayerId)) {
+                if (pos.Y >= allyY) {
+                    allyY = pos.Y;
+                    hoverAlly = building.Id.Value;
+                }
+
+                if (pos.Y >= ownY) {
+                    ownY = pos.Y;
+                    hoverOwn = building.Id.Value;
+                }
+            } else if (pos.Y >= enemyY) {
+                enemyY = pos.Y;
+                hoverEnemy = building.Id.Value;
+            }
+        }
     }
 
     private int PickSprite(

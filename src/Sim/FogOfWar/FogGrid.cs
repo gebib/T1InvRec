@@ -57,4 +57,13 @@ public sealed class FogGrid {
         Buffer.BlockCopy(src, 0, dst, 0, src.Length);
         return dst;
     }
+
+    public void CopyTo(int playerId, byte[] dst) {
+        var src = _visible[Math.Clamp(playerId, 0, MaxPlayers - 1)];
+        if (dst.Length < src.Length) {
+            throw new ArgumentException("fog destination is smaller than the grid");
+        }
+
+        Buffer.BlockCopy(src, 0, dst, 0, src.Length);
+    }
 }

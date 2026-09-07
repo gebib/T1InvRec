@@ -67,6 +67,29 @@ public sealed class InputRouterTests {
     }
 
     [Fact]
+    public void GameplayMouse_StillFiresWithTerminalOpen() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        matcher.Poll(stack, [], false, false, false, [], TimeSpan.Zero);
+        InputRouter.ToggleTerminal(stack);
+        var pressed = matcher.Poll(stack, [], false, false, false, ["Left"], TimeSpan.FromMilliseconds(10));
+        Assert.Contains(pressed, e => e.Action == InputAction.Select && e.Kind == InputEventKind.Pressed);
+        Assert.DoesNotContain(pressed, e => e.Action == InputAction.Stop);
+    }
+
+    [Fact]
+    public void GameplayKeys_FireWhenTerminalDoesNotCaptureKeys() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        InputRouter.ToggleTerminal(stack);
+        stack.OverlayCapturesKeys = false;
+        var stop = matcher.Poll(stack, ["S"], false, false, false, [], TimeSpan.FromSeconds(1));
+        Assert.Contains(stop, e => e.Action == InputAction.Stop && e.Kind == InputEventKind.Pressed);
+    }
+
+    [Fact]
     public void GameplayMouse_StillFiresWhileTyping() {
         var matcher = new InputMatcher(DefaultInputLayout.Create());
         var stack = new InputContextStack();
