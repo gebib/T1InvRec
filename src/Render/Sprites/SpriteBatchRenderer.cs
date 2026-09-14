@@ -109,10 +109,8 @@ public sealed class SpriteBatchRenderer {
             }
 
             var hp = unit.Hp / (float)Math.Max(1, unit.MaxHp);
-            var massSelect = selected.Count > 64;
             var showBar = hp < 0.999f
-                || hoveredId == unit.Id.Value
-                || (!massSelect && ShowHealthBar(unit.PlayerId, unit.Id.Value, friendlyPlayers, selected, hoveredId));
+                || ShowHealthBar(unit.PlayerId, unit.Id.Value, friendlyPlayers, selected, hoveredId);
             if (!drawUnitBodies && !showBar && !unit.Firing) {
                 continue;
             }
