@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Loading;
@@ -44,6 +45,8 @@ public sealed class ClientGameLoop {
 
         using var pumpScope = RtsProfiler.Scope("SimPump");
         var steps = TickLoop.Consume(dt);
+        var tickStart = steps > 0 ? Stopwatch.GetTimestamp() : 0L;
+        var ran = 0;
         for (var i = 0; i < steps; i++) {
             var tick = Sim.Tick;
             Session.BeginFrame(tick);
@@ -56,12 +59,25 @@ public sealed class ClientGameLoop {
             }
 
             Sim.Step();
+            ran++;
             if (worldAudio is not null) {
                 foreach (var (kind, pos, playerId) in Sim.LastWorldEvents) {
                     worldAudio(kind, pos.X, pos.Y, playerId);
                 }
             }
         }
+
+        var tickMs = 0f;
+        if (ran > 0) {
+            tickMs = (float)((Stopwatch.GetTimestamp() - tickStart) * 1000.0 / Stopwatch.Frequency / ran);
+        }
+
+        RtsProfiler.NoteSimPump(
+            TickLoop.LastRequested,
+            ran,
+            TickLoop.Accumulator * 1000.0,
+            TickLoop.HitCatchUpCap,
+            tickMs);
 
         if (steps == 0) {
             return;

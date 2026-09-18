@@ -14,6 +14,8 @@ namespace T1InvRec.Sim.Pathfinding;
  */
 
 internal static class LocalAvoidance {
+    internal static readonly Func<int, int, bool> NeverBlocked = static (_, _) => false;
+
     internal static readonly (int Dx, int Dy)[] Neighbors = [
         (1, 0), (-1, 0), (0, 1), (0, -1),
         (1, 1), (1, -1), (-1, 1), (-1, -1),

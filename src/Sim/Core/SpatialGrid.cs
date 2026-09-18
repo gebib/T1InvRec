@@ -116,7 +116,7 @@ public sealed class SpatialGrid {
     /// <paramref name="results"/> (Clear + Add). Sorted by entity id for lockstep.
     /// Pre-size <paramref name="results"/>; this method does not new a list.
     /// </summary>
-    public void GetNearby(int x, int y, int radius, List<UnitState> results) {
+    public void GetNearby(int x, int y, int radius, List<UnitState> results, bool sort = true, int maxResults = 0) {
         results.Clear();
         if (_used == 0 || radius < 0) {
             return;
@@ -138,14 +138,90 @@ public sealed class SpatialGrid {
                     var dy = (long)unit.Position.Y - y;
                     if (dx * dx + dy * dy <= radiusSq) {
                         results.Add(unit);
+                        if (maxResults > 0 && results.Count >= maxResults) {
+                            if (sort && results.Count > 1) {
+                                results.Sort(ById);
+                            }
+
+                            return;
+                        }
                     }
                 }
             }
         }
 
-        if (results.Count > 1) {
+        if (sort && results.Count > 1) {
             results.Sort(ById);
         }
+    }
+
+    /// <summary>
+    ///     Unique pairs (idA &lt; idB) whose centers are within
+    ///     <paramref name="maxRadius"/>. Walks occupied cells; no per-unit list.
+    ///     <paramref name="maxPartners"/> caps how many partners each unit emits
+    ///     so a stacked pile cannot go O(N²).
+    /// </summary>
+    public BroadphaseStats EachPair(int maxRadius, int maxPartners, Func<UnitState, UnitState, bool> onPair) {
+        var stats = new BroadphaseStats();
+        if (_used == 0 || maxRadius < 0 || onPair is null) {
+            return stats;
+        }
+
+        if (maxPartners < 1) {
+            maxPartners = 1;
+        }
+
+        var radiusSq = (long)maxRadius * maxRadius;
+        for (var t = 0; t < _touchedCount; t++) {
+            var cell = _touched[t];
+            for (var slotA = _head[cell]; slotA >= 0; slotA = _next[slotA]) {
+                var a = _items[slotA];
+                stats.Units++;
+                var ax = a.Position.X;
+                var ay = a.Position.Y;
+                var minCx = CellCoord(ax - maxRadius, _cellsX);
+                var maxCx = CellCoord(ax + maxRadius, _cellsX);
+                var minCy = CellCoord(ay - maxRadius, _cellsY);
+                var maxCy = CellCoord(ay + maxRadius, _cellsY);
+                var partners = 0;
+                var neighbors = 0;
+                for (var cy = minCy; cy <= maxCy && partners < maxPartners; cy++) {
+                    var row = cy * _cellsX;
+                    for (var cx = minCx; cx <= maxCx && partners < maxPartners; cx++) {
+                        for (var slotB = _head[row + cx]; slotB >= 0; slotB = _next[slotB]) {
+                            var b = _items[slotB];
+                            if (b.Id.Value <= a.Id.Value) {
+                                continue;
+                            }
+
+                            stats.Candidates++;
+                            neighbors++;
+                            var dx = (long)b.Position.X - ax;
+                            var dy = (long)b.Position.Y - ay;
+                            if (dx * dx + dy * dy > radiusSq) {
+                                continue;
+                            }
+
+                            if (!onPair(a, b)) {
+                                continue;
+                            }
+
+                            stats.Pairs++;
+                            partners++;
+                            if (partners >= maxPartners) {
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (neighbors > stats.MaxNeighbors) {
+                    stats.MaxNeighbors = neighbors;
+                }
+            }
+        }
+
+        return stats;
     }
 
     private void BeginFill() {
@@ -266,4 +342,12 @@ public sealed class SpatialGrid {
         Array.Fill(a, -1);
         return a;
     }
+}
+
+/// <summary>One <see cref="SpatialGrid.EachPair"/> walk. No heap.</summary>
+public struct BroadphaseStats {
+    public int Units;
+    public int Candidates;
+    public int Pairs;
+    public int MaxNeighbors;
 }

@@ -17,6 +17,10 @@ public sealed class RegionGraph {
     private bool[] _open = [];
     private int[] _portalX = [];
     private int[] _portalY = [];
+    private int[] _came = [];
+    private int[] _cost = [];
+    private bool[] _seen = [];
+    private readonly PriorityQueue<int, int> _openQ = new();
     private int _mapW;
     private int _mapH;
 
@@ -142,53 +146,70 @@ public sealed class RegionGraph {
     }
 
     public List<int> FindPath(int sx, int sy, int gx, int gy) {
+        var path = new List<int>();
+        FindPath(sx, sy, gx, gy, path);
+        return path;
+    }
+
+    public void FindPath(int sx, int sy, int gx, int gy, List<int> path) {
+        path.Clear();
         if (Count == 0) {
-            return [];
+            return;
         }
 
         var start = NearestOpen(IdOf(sx, sy));
         var goal = NearestOpen(IdOf(gx, gy));
         if (start < 0 || goal < 0) {
-            return [];
+            return;
         }
 
         if (start == goal) {
-            return [start];
+            path.Add(start);
+            return;
         }
 
-        var came = new int[Count];
-        Array.Fill(came, -1);
-        var cost = new int[Count];
-        Array.Fill(cost, int.MaxValue);
-        cost[start] = 0;
-        var open = new PriorityQueue<int, int>();
-        open.Enqueue(start, Heuristic(start, goal) * 1_000_000 + start);
-        var seen = new bool[Count];
-        seen[start] = true;
-        while (open.Count > 0) {
-            var current = open.Dequeue();
+        var n = Count;
+        EnsureSearch(n);
+        Array.Fill(_came, -1, 0, n);
+        Array.Fill(_cost, int.MaxValue, 0, n);
+        Array.Clear(_seen, 0, n);
+        _openQ.Clear();
+        _cost[start] = 0;
+        _openQ.Enqueue(start, Heuristic(start, goal) * 1_000_000 + start);
+        _seen[start] = true;
+        while (_openQ.Count > 0) {
+            var current = _openQ.Dequeue();
             if (current == goal) {
-                return Reconstruct(came, current);
+                Reconstruct(_came, current, path);
+                return;
             }
 
             foreach (var next in Neighbors(current)) {
-                var tentative = cost[current] + 10;
-                if (tentative >= cost[next]) {
+                var tentative = _cost[current] + 10;
+                if (tentative >= _cost[next]) {
                     continue;
                 }
 
-                came[next] = current;
-                cost[next] = tentative;
+                _came[next] = current;
+                _cost[next] = tentative;
                 var f = (tentative + Heuristic(next, goal)) * 1_000_000 + next;
-                if (!seen[next]) {
-                    seen[next] = true;
+                if (!_seen[next]) {
+                    _seen[next] = true;
                 }
 
-                open.Enqueue(next, f);
+                _openQ.Enqueue(next, f);
             }
         }
+    }
 
-        return [];
+    private void EnsureSearch(int n) {
+        if (_came.Length >= n) {
+            return;
+        }
+
+        _came = new int[n];
+        _cost = new int[n];
+        _seen = new bool[n];
     }
 
     public static int NextOnPath(IReadOnlyList<int> path, int current, int goalId) {
@@ -300,14 +321,13 @@ public sealed class RegionGraph {
         return Math.Abs(ax - bx) + Math.Abs(ay - by);
     }
 
-    private static List<int> Reconstruct(int[] came, int current) {
-        var path = new List<int>();
+    private static void Reconstruct(int[] came, int current, List<int> path) {
+        path.Clear();
         while (current != -1) {
             path.Add(current);
             current = came[current];
         }
 
         path.Reverse();
-        return path;
     }
 }

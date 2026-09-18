@@ -33,6 +33,13 @@ public static class CollisionBody {
     public const int NavalRadius = 360;
     public const int AircraftRadius = 280;
 
+    /// <summary>
+    ///     Dense debug piles can put thousands of units in one cell. Resolving every
+    ///     pair is O(N²). Each unit still unsticks from this many partners per pass;
+    ///     leftover overlap is handled on the next pass/tick.
+    /// </summary>
+    public const int MaxPartnersPerPass = 16;
+
     public static int UnitRadius(string? category) {
         return category?.Trim().ToLowerInvariant() switch {
             "infantry" or "hero" or "engineer" => InfantryRadius,

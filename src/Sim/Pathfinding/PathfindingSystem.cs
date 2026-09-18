@@ -6,6 +6,7 @@ namespace T1InvRec.Sim.Pathfinding;
  * File: src/Sim/Pathfinding/PathfindingSystem.cs
  *
  * 8-direction A* on PathGrid. Returns world-space waypoints (tile centers).
+ * Search buffers are reused so a stuck-unit repath does not allocate the map.
  */
 
 /// <summary>Deterministic A* pathfinding.</summary>
@@ -15,7 +16,26 @@ public sealed class PathfindingSystem {
         (1, 1), (1, -1), (-1, 1), (-1, -1)
     ];
 
+    private int[] _came = [];
+    private int[] _gScore = [];
+    private readonly PriorityQueue<int, int> _open = new();
+
     public List<FixedVector2> FindPath(PathGrid grid, int sx, int sy, int gx, int gy, Func<int, int, bool>? blocked = null, bool naval = false) {
+        var path = new List<FixedVector2>();
+        FindPath(grid, sx, sy, gx, gy, path, blocked, naval);
+        return path;
+    }
+
+    public void FindPath(
+        PathGrid grid,
+        int sx,
+        int sy,
+        int gx,
+        int gy,
+        List<FixedVector2> path,
+        Func<int, int, bool>? blocked = null,
+        bool naval = false) {
+        path.Clear();
         if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true, naval)) {
             (sx, sy) = NearestWalkable(grid, sx, sy, blocked, naval);
         }
@@ -26,28 +46,27 @@ public sealed class PathfindingSystem {
 
         if (!Passable(grid, sx, sy, gx, gy, blocked, startOrGoal: true, naval)
             || !Passable(grid, gx, gy, gx, gy, blocked, startOrGoal: true, naval)) {
-            return [];
+            return;
         }
 
         var w = grid.Width;
         var h = grid.Height;
+        var cells = w * h;
+        Ensure(cells);
+        Array.Fill(_came, -1, 0, cells);
+        Array.Fill(_gScore, int.MaxValue, 0, cells);
+        _open.Clear();
+
         var start = sy * w + sx;
         var goal = gy * w + gx;
-        var came = new int[w * h];
-        Array.Fill(came, -1);
-        var gScore = new int[w * h];
-        Array.Fill(gScore, int.MaxValue);
-        gScore[start] = 0;
+        _gScore[start] = 0;
+        _open.Enqueue(start, Heuristic(sx, sy, gx, gy) * 1_000_000 + start);
 
-        var open = new PriorityQueue<int, int>();
-        open.Enqueue(start, Heuristic(sx, sy, gx, gy) * 1_000_000 + start);
-        var inOpen = new bool[w * h];
-        inOpen[start] = true;
-
-        while (open.Count > 0) {
-            var current = open.Dequeue();
+        while (_open.Count > 0) {
+            var current = _open.Dequeue();
             if (current == goal) {
-                return Reconstruct(came, current, w);
+                Reconstruct(_came, current, w, path);
+                return;
             }
 
             var cx = current % w;
@@ -67,19 +86,26 @@ public sealed class PathfindingSystem {
 
                 var ni = ny * w + nx;
                 var step = dx == 0 || dy == 0 ? 10 : 14;
-                var tentative = gScore[current] + step;
-                if (tentative >= gScore[ni]) {
+                var tentative = _gScore[current] + step;
+                if (tentative >= _gScore[ni]) {
                     continue;
                 }
 
-                came[ni] = current;
-                gScore[ni] = tentative;
+                _came[ni] = current;
+                _gScore[ni] = tentative;
                 var f = (tentative + Heuristic(nx, ny, gx, gy)) * 1_000_000 + ni;
-                open.Enqueue(ni, f);
+                _open.Enqueue(ni, f);
             }
         }
+    }
 
-        return [];
+    private void Ensure(int cells) {
+        if (_came.Length >= cells) {
+            return;
+        }
+
+        _came = new int[cells];
+        _gScore = new int[cells];
     }
 
     private static int Heuristic(int x, int y, int gx, int gy) {
@@ -88,20 +114,14 @@ public sealed class PathfindingSystem {
         return 10 * (dx + dy) + 4 * Math.Min(dx, dy);
     }
 
-    private static List<FixedVector2> Reconstruct(int[] came, int current, int w) {
-        var tiles = new List<(int x, int y)>();
+    private static void Reconstruct(int[] came, int current, int w, List<FixedVector2> path) {
+        path.Clear();
         while (current != -1) {
-            tiles.Add((current % w, current / w));
+            path.Add(FixedVector2.FromTile(current % w, current / w));
             current = came[current];
         }
 
-        tiles.Reverse();
-        var path = new List<FixedVector2>(tiles.Count);
-        foreach (var (x, y) in tiles) {
-            path.Add(FixedVector2.FromTile(x, y));
-        }
-
-        return path;
+        path.Reverse();
     }
 
     private static bool Passable(PathGrid grid, int x, int y, int gx, int gy, Func<int, int, bool>? blocked, bool startOrGoal, bool naval) {

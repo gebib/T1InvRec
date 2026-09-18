@@ -133,6 +133,18 @@ public static class PerformancePanel {
         ImGuiNET.ImGui.TextColored(
             RtsProfiler.Gc0 + RtsProfiler.Gc1 + RtsProfiler.Gc2 > 0 ? Red : Muted,
             gcLine);
+        var catchLine = "catch-up  ran " + RtsProfiler.SimSteps.ToString(CultureInfo.InvariantCulture)
+            + "  wanted " + RtsProfiler.SimStepsWanted.ToString(CultureInfo.InvariantCulture)
+            + "  tick " + RtsProfiler.SimTickAvgMs.ToString("F1", CultureInfo.InvariantCulture) + " ms"
+            + "  backlog " + RtsProfiler.SimBacklogMs.ToString("F0", CultureInfo.InvariantCulture) + " ms"
+            + (RtsProfiler.SimCatchUpCapped ? "  CAPPED" : "");
+        ImGuiNET.ImGui.TextColored(RtsProfiler.SimCatchUpCapped || RtsProfiler.SimSteps >= 3 ? Red : Muted, catchLine);
+        ImGuiNET.ImGui.TextColored(
+            Muted,
+            "collision  queries " + RtsProfiler.ColQueries.ToString(CultureInfo.InvariantCulture)
+            + "  cand " + RtsProfiler.ColCandidates.ToString(CultureInfo.InvariantCulture)
+            + "  pairs " + RtsProfiler.ColPairs.ToString(CultureInfo.InvariantCulture)
+            + "  maxN " + RtsProfiler.ColMaxNeighbors.ToString(CultureInfo.InvariantCulture));
     }
 
     private static void CountCell(string label, int value) {
@@ -226,6 +238,8 @@ public static class PerformancePanel {
                     + "sel " + spike.Selected.ToString(CultureInfo.InvariantCulture)
                     + "  units " + spike.Units.ToString(CultureInfo.InvariantCulture)
                     + "  sim " + spike.SimSteps.ToString(CultureInfo.InvariantCulture)
+                    + "/" + spike.SimStepsWanted.ToString(CultureInfo.InvariantCulture)
+                    + (spike.CatchUpCapped ? " CAP" : "")
                     + "  alloc " + spike.AllocKb.ToString("F0", CultureInfo.InvariantCulture) + " KB"
                     + (spike.Gc0 + spike.Gc1 + spike.Gc2 > 0 ? "  GC" : ""));
             }

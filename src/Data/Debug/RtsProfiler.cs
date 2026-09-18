@@ -56,6 +56,14 @@ public static class RtsProfiler {
     private static int _selectedCount;
     private static int _unitCount;
     private static int _simSteps;
+    private static int _simStepsWanted;
+    private static float _simBacklogMs;
+    private static bool _simCatchUpCapped;
+    private static float _simTickAvgMs;
+    private static int _colQueries;
+    private static int _colCandidates;
+    private static int _colPairs;
+    private static int _colMaxNeighbors;
     private static long _allocStart;
     private static float _allocKb;
     private static int _gc0;
@@ -88,6 +96,14 @@ public static class RtsProfiler {
     public static int SelectedCount => _selectedCount;
     public static int UnitCount => _unitCount;
     public static int SimSteps => _simSteps;
+    public static int SimStepsWanted => _simStepsWanted;
+    public static float SimBacklogMs => _simBacklogMs;
+    public static bool SimCatchUpCapped => _simCatchUpCapped;
+    public static float SimTickAvgMs => _simTickAvgMs;
+    public static int ColQueries => _colQueries;
+    public static int ColCandidates => _colCandidates;
+    public static int ColPairs => _colPairs;
+    public static int ColMaxNeighbors => _colMaxNeighbors;
     public static float AllocKb => _allocKb;
     public static int Gc0 => _gc0;
     public static int Gc1 => _gc1;
@@ -98,6 +114,23 @@ public static class RtsProfiler {
         _selectedCount = selected;
         _unitCount = units;
         _simSteps = simSteps;
+    }
+
+    public static void NoteSimPump(int wanted, int executed, double leftoverMs, bool capped, float tickAvgMs) {
+        _simStepsWanted = wanted;
+        _simSteps = executed;
+        _simBacklogMs = (float)leftoverMs;
+        _simCatchUpCapped = capped;
+        _simTickAvgMs = tickAvgMs;
+    }
+
+    public static void NoteCollision(int queries, int candidates, int pairs, int maxNeighbors) {
+        _colQueries += queries;
+        _colCandidates += candidates;
+        _colPairs += pairs;
+        if (maxNeighbors > _colMaxNeighbors) {
+            _colMaxNeighbors = maxNeighbors;
+        }
     }
 
     public static SpikeRecord SpikeChronological(int i) {
@@ -164,6 +197,14 @@ public static class RtsProfiler {
         _selectedCount = 0;
         _unitCount = 0;
         _simSteps = 0;
+        _simStepsWanted = 0;
+        _simBacklogMs = 0;
+        _simCatchUpCapped = false;
+        _simTickAvgMs = 0;
+        _colQueries = 0;
+        _colCandidates = 0;
+        _colPairs = 0;
+        _colMaxNeighbors = 0;
         _allocKb = 0;
         _gc0 = 0;
         _gc1 = 0;
@@ -215,6 +256,10 @@ public static class RtsProfiler {
         _frameOpen = true;
         _depth = 1;
         Stack[0] = 0;
+        _colQueries = 0;
+        _colCandidates = 0;
+        _colPairs = 0;
+        _colMaxNeighbors = 0;
         _allocStart = GC.GetAllocatedBytesForCurrentThread();
         _gc0Start = GC.CollectionCount(0);
         _gc1Start = GC.CollectionCount(1);
@@ -413,6 +458,8 @@ public static class RtsProfiler {
         spike.Selected = _selectedCount;
         spike.Units = _unitCount;
         spike.SimSteps = _simSteps;
+        spike.SimStepsWanted = _simStepsWanted;
+        spike.CatchUpCapped = _simCatchUpCapped;
         spike.AllocKb = _allocKb;
         spike.Gc0 = _gc0;
         spike.Gc1 = _gc1;
@@ -518,6 +565,8 @@ public sealed class SpikeRecord {
     public int Selected;
     public int Units;
     public int SimSteps;
+    public int SimStepsWanted;
+    public bool CatchUpCapped;
     public float AllocKb;
     public int Gc0;
     public int Gc1;

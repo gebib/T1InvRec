@@ -8,10 +8,17 @@ namespace T1InvRec.Sim.Core;
  * Uncapped render (400+ Hz) vs TickRateHz (10) is why t1_profiler shows a flat valley
  * (Simulation/Collision 0.000 ms) with a spike every ~10 render frames: Consume returns
  * 0 most Pump calls. That is not a background worker blocking the main thread.
+ *
+ * Catch-up is capped. A slow Step used to leave leftover accumulator so the next frame
+ * immediately scheduled another full burst (spiral of death: 8 ticks every frame).
+ * Surplus whole ticks are dropped after the cap — the sim stays deterministic; wall
+ * clock simply lags until a tick fits the frame again.
  */
 
 /// <summary>Converts real time into a whole number of sim ticks.</summary>
 public sealed class SimulationTickLoop {
+    public const int DefaultMaxSteps = 8;
+
     private double _accumulator;
 
     public SimulationTickLoop(int ticksPerSecond) {
@@ -20,12 +27,40 @@ public sealed class SimulationTickLoop {
 
     public double TickDuration { get; }
 
-    public int Consume(double deltaSeconds, int maxSteps = 8) {
+    public double Accumulator => _accumulator;
+
+    /// <summary>Whole ticks queued after adding this frame's dt, before the cap.</summary>
+    public int LastRequested { get; private set; }
+
+    public int LastExecuted { get; private set; }
+
+    public bool HitCatchUpCap { get; private set; }
+
+    public int Consume(double deltaSeconds, int maxSteps = DefaultMaxSteps) {
+        if (maxSteps < 1) {
+            maxSteps = 1;
+        }
+
         _accumulator += deltaSeconds;
+        if (TickDuration <= 0) {
+            LastRequested = 0;
+            LastExecuted = 0;
+            HitCatchUpCap = false;
+            _accumulator = 0;
+            return 0;
+        }
+
+        LastRequested = (int)(_accumulator / TickDuration);
         var steps = 0;
         while (_accumulator >= TickDuration && steps < maxSteps) {
             _accumulator -= TickDuration;
             steps++;
+        }
+
+        LastExecuted = steps;
+        HitCatchUpCap = steps >= maxSteps && _accumulator >= TickDuration;
+        if (HitCatchUpCap) {
+            _accumulator = 0;
         }
 
         return steps;

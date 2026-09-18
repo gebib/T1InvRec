@@ -56,6 +56,12 @@ public sealed class Simulation {
     private readonly SimulationSettings _settings;
     private readonly SpatialGrid _space;
     private readonly List<UnitState> _nearby = new(64);
+    private readonly HashSet<int> _exceptOne = [];
+    private readonly List<UnitState> _slotOrder = [];
+    private readonly Func<UnitState, UnitState, bool> _separatePair;
+    private readonly Comparison<UnitState> _slotFarther;
+    private long _slotCx;
+    private long _slotCy;
     private static readonly Comparison<UnitState> NearbyById =
         static (a, b) => a.Id.Value.CompareTo(b.Id.Value);
 
@@ -70,6 +76,12 @@ public sealed class Simulation {
         _rng = new DeterministicRng(settings.Seed);
         PathGrid = new PathGrid(map);
         _space = new SpatialGrid(map.Width, map.Height);
+        _separatePair = SeparateOverlapping;
+        _slotFarther = (a, b) => {
+            var da = Dist2(a.Position.X - (int)_slotCx, a.Position.Y - (int)_slotCy);
+            var db = Dist2(b.Position.X - (int)_slotCx, b.Position.Y - (int)_slotCy);
+            return db.CompareTo(da);
+        };
         Fog = new FogGrid(map.Width, map.Height);
         Economy.LoadFromMap(map.Ore);
         var credits = settings.StartingCredits >= 0 ? settings.StartingCredits : data.Balance.StartingCredits;
@@ -371,13 +383,19 @@ public sealed class Simulation {
 
         cx /= _slotBatch.Count;
         cy /= _slotBatch.Count;
-        var order = _slotBatch.ToArray();
-        Array.Sort(order, (a, b) => {
-            var da = Dist2(a.Position.X - (int)cx, a.Position.Y - (int)cy);
-            var db = Dist2(b.Position.X - (int)cx, b.Position.Y - (int)cy);
-            return db.CompareTo(da);
-        });
-        foreach (var unit in order) {
+        _slotCx = cx;
+        _slotCy = cy;
+        _slotOrder.Clear();
+        if (_slotOrder.Capacity < _slotBatch.Count) {
+            _slotOrder.Capacity = _slotBatch.Count;
+        }
+
+        for (var i = 0; i < _slotBatch.Count; i++) {
+            _slotOrder.Add(_slotBatch[i]);
+        }
+
+        _slotOrder.Sort(_slotFarther);
+        foreach (var unit in _slotOrder) {
             var preferred = new FixedVector2(
                 dest.X + unit.Position.X - (int)cx,
                 dest.Y + unit.Position.Y - (int)cy);
@@ -429,19 +447,21 @@ public sealed class Simulation {
 
         if (IsNaval(unit)) {
             unit.RegionPath.Clear();
-            unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY, naval: true);
+            _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY, unit.Path, naval: true);
             return;
         }
 
-        unit.RegionPath = _regions.FindPath(unit.Position.TileX, unit.Position.TileY, dest.TileX, dest.TileY);
+        _regions.FindPath(unit.Position.TileX, unit.Position.TileY, dest.TileX, dest.TileY, unit.RegionPath);
         unit.Path.Clear();
         if (unit.RegionPath.Count == 0) {
-            unit.Path = _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY);
+            _path.FindPath(PathGrid, unit.Position.TileX, unit.Position.TileY, slot.TileX, slot.TileY, unit.Path);
         }
     }
 
     private void RefreshClaimedSlots(int except) {
-        RefreshClaimedSlots(new HashSet<int> { except });
+        _exceptOne.Clear();
+        _exceptOne.Add(except);
+        RefreshClaimedSlots(_exceptOne);
     }
 
     private void RefreshClaimedSlots(HashSet<int>? except) {
@@ -978,8 +998,8 @@ public sealed class Simulation {
             }
         }
 
-        unit.RegionPath = _regions.FindPath(
-            unit.Position.TileX, unit.Position.TileY, unit.NavAnchor.TileX, unit.NavAnchor.TileY);
+        _regions.FindPath(
+            unit.Position.TileX, unit.Position.TileY, unit.NavAnchor.TileX, unit.NavAnchor.TileY, unit.RegionPath);
     }
 
     private void MoveUnits() {
@@ -993,7 +1013,7 @@ public sealed class Simulation {
 
         VacatePlaceSites();
         using (RtsProfiler.Scope("Collision")) {
-            SeparateUnits();
+            SeparateUnits(rebuild: true);
         }
 
         using (RtsProfiler.Scope("Pathfinding")) {
@@ -1029,7 +1049,7 @@ public sealed class Simulation {
                         waypoint,
                         unit.Goal,
                         speed,
-                        (_, _) => false);
+                        LocalAvoidance.NeverBlocked);
                     proposed = SidestepUnits(unit, proposed);
                 }
             }
@@ -1065,7 +1085,7 @@ public sealed class Simulation {
         }
 
         using (RtsProfiler.Scope("Collision")) {
-            SeparateUnits();
+            SeparateUnits(rebuild: false);
         }
     }
 
@@ -1129,29 +1149,32 @@ public sealed class Simulation {
         var destY = unit.Peeling ? unit.Goal.TileY : unit.NavAnchor.TileY;
         if (IsNaval(unit)) {
             unit.RegionPath.Clear();
-            unit.Path = _path.FindPath(
+            _path.FindPath(
                 PathGrid,
                 unit.Position.TileX,
                 unit.Position.TileY,
                 unit.Goal.TileX,
                 unit.Goal.TileY,
+                unit.Path,
                 naval: true);
             return;
         }
 
-        unit.RegionPath = _regions.FindPath(
+        _regions.FindPath(
             unit.Position.TileX,
             unit.Position.TileY,
             destX,
-            destY);
+            destY,
+            unit.RegionPath);
         unit.Path.Clear();
         if (unit.RegionPath.Count == 0) {
-            unit.Path = _path.FindPath(
+            _path.FindPath(
                 PathGrid,
                 unit.Position.TileX,
                 unit.Position.TileY,
                 unit.Goal.TileX,
-                unit.Goal.TileY);
+                unit.Goal.TileY,
+                unit.Path);
         }
     }
 
@@ -1252,8 +1275,9 @@ public sealed class Simulation {
         var ra = UnitCollisionRadius(mover.DefId);
         var moverGoing = mover.Order != UnitOrder.Idle && (mover.Moving || mover.StuckTicks == 0);
         FillNearby(mover.Position.X, mover.Position.Y, LocalAvoidance.LookAhead(
-            CollisionBody.Separation(ra, CollisionBody.McvRadius)));
-        for (var n = 0; n < _nearby.Count; n++) {
+            CollisionBody.Separation(ra, CollisionBody.McvRadius)), sort: false);
+        var partners = 0;
+        for (var n = 0; n < _nearby.Count && partners < CollisionBody.MaxPartnersPerPass; n++) {
             var other = _nearby[n];
             if (other.Id.Value == mover.Id.Value || !BlockerYieldsTo(mover, other)) {
                 continue;
@@ -1310,6 +1334,8 @@ public sealed class Simulation {
                     hx, hy, headingLen, fromMover.X, fromMover.Y, dist, amount, -sign, slip);
                 TryShift(other, yx, yy, animate: true);
             }
+
+            partners++;
         }
     }
 
@@ -1324,16 +1350,16 @@ public sealed class Simulation {
         return LocalAvoidance.PassagePriority(unit.Order);
     }
 
-    private void FillNearby(int x, int y, int radius) {
+    private void FillNearby(int x, int y, int radius, bool sort = true) {
         if (SimPerfCuts.TurnOffSpatialQueries) {
-            FillNearbyBrute(x, y, radius);
+            FillNearbyBrute(x, y, radius, sort);
             return;
         }
 
-        _space.GetNearby(x, y, radius, _nearby);
+        _space.GetNearby(x, y, radius, _nearby, sort, CollisionBody.MaxPartnersPerPass + 1);
     }
 
-    private void FillNearbyBrute(int x, int y, int radius) {
+    private void FillNearbyBrute(int x, int y, int radius, bool sort) {
         _nearby.Clear();
         if (radius < 0) {
             return;
@@ -1347,10 +1373,13 @@ public sealed class Simulation {
             var dy = (long)unit.Position.Y - y;
             if (dx * dx + dy * dy <= radiusSq) {
                 _nearby.Add(unit);
+                if (_nearby.Count >= CollisionBody.MaxPartnersPerPass + 1) {
+                    break;
+                }
             }
         }
 
-        if (_nearby.Count > 1) {
+        if (sort && _nearby.Count > 1) {
             _nearby.Sort(NearbyById);
         }
     }
@@ -1363,74 +1392,103 @@ public sealed class Simulation {
         _space.Relocate(unit);
     }
 
-    private void SeparateUnits() {
+    private void SeparateUnits(bool rebuild) {
         if (SimPerfCuts.TurnOffCollision) {
             return;
         }
 
-        if (!SimPerfCuts.TurnOffSpatialQueries) {
-            _space.Rebuild(Units.Alive);
+        if (SimPerfCuts.TurnOffSpatialQueries) {
+            SeparateUnitsBrute();
+            return;
         }
+
+        if (rebuild) {
+            using (RtsProfiler.Scope("ColRebuild")) {
+                _space.Rebuild(Units.Alive);
+            }
+        }
+
+        BroadphaseStats stats;
+        using (RtsProfiler.Scope("ColPairs")) {
+            stats = _space.EachPair(
+                CollisionBody.Separation(CollisionBody.McvRadius, CollisionBody.McvRadius),
+                CollisionBody.MaxPartnersPerPass,
+                _separatePair);
+        }
+
+        RtsProfiler.NoteCollision(stats.Units, stats.Candidates, stats.Pairs, stats.MaxNeighbors);
+    }
+
+    private void SeparateUnitsBrute() {
         var alive = Units.Alive;
         for (var i = 0; i < alive.Count; i++) {
             var a = alive[i];
-            if (a.WreckTicks > 0 || !TickBucket.Due(Tick, a.Id.Value, TickBucket.EveryTick)) {
+            if (a.WreckTicks > 0) {
                 continue;
             }
 
             var ra = UnitCollisionRadius(a.DefId);
-            FillNearby(a.Position.X, a.Position.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius));
-            for (var n = 0; n < _nearby.Count; n++) {
+            FillNearbyBrute(a.Position.X, a.Position.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius), sort: false);
+            var partners = 0;
+            for (var n = 0; n < _nearby.Count && partners < CollisionBody.MaxPartnersPerPass; n++) {
                 var b = _nearby[n];
                 if (b.Id.Value <= a.Id.Value || b.WreckTicks > 0) {
                     continue;
                 }
 
-                var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(b.DefId));
-                var minSq = (long)minDist * minDist;
-                var delta = a.Position - b.Position;
-                if (delta.LengthSquared == 0) {
-                    var (ox, oy) = LocalAvoidance.UnstickOffset(a.Id.Value, b.Id.Value, minDist);
-                    TryShift(a, ox, oy, animate: true);
-                    TryShift(b, -ox, -oy, animate: true);
-                    continue;
+                if (SeparateOverlapping(a, b)) {
+                    partners++;
                 }
-
-                if (delta.LengthSquared >= minSq) {
-                    continue;
-                }
-
-                var dist = FixedVector2.IntegerSqrt(delta.LengthSquared);
-                var gap = minDist - dist;
-                if (gap <= 0) {
-                    continue;
-                }
-
-                var aPri = PassagePriority(a);
-                var bPri = PassagePriority(b);
-                int aShare;
-                if (a.PlayerId == b.PlayerId && aPri != bPri) {
-                    aShare = aPri < bPri
-                        ? gap - Math.Max(1, gap / 4)
-                        : Math.Max(1, gap / 4);
-                } else {
-                    aShare = Math.Max(1, gap / 2);
-                }
-
-                var bShare = gap - aShare;
-                if (bShare < 0) {
-                    bShare = 0;
-                    aShare = gap;
-                }
-
-                var ax = delta.X * aShare / dist;
-                var ay = delta.Y * aShare / dist;
-                var bx = -(delta.X * bShare / dist);
-                var by = -(delta.Y * bShare / dist);
-                TryShift(a, ax, ay, animate: true);
-                TryShift(b, bx, by, animate: true);
             }
         }
+    }
+
+    private bool SeparateOverlapping(UnitState a, UnitState b) {
+        if (a.WreckTicks > 0 || b.WreckTicks > 0) {
+            return false;
+        }
+
+        var minDist = CollisionBody.Separation(UnitCollisionRadius(a.DefId), UnitCollisionRadius(b.DefId));
+        var minSq = (long)minDist * minDist;
+        var delta = a.Position - b.Position;
+        var distSq = delta.LengthSquared;
+        if (distSq == 0) {
+            var (ox, oy) = LocalAvoidance.UnstickOffset(a.Id.Value, b.Id.Value, minDist);
+            TryShift(a, ox, oy, animate: true);
+            TryShift(b, -ox, -oy, animate: true);
+            return true;
+        }
+
+        if (distSq >= minSq) {
+            return false;
+        }
+
+        var dist = FixedVector2.IntegerSqrt(distSq);
+        var gap = minDist - dist;
+        if (gap <= 0) {
+            return false;
+        }
+
+        var aPri = PassagePriority(a);
+        var bPri = PassagePriority(b);
+        int aShare;
+        if (a.PlayerId == b.PlayerId && aPri != bPri) {
+            aShare = aPri < bPri
+                ? gap - Math.Max(1, gap / 4)
+                : Math.Max(1, gap / 4);
+        } else {
+            aShare = Math.Max(1, gap / 2);
+        }
+
+        var bShare = gap - aShare;
+        if (bShare < 0) {
+            bShare = 0;
+            aShare = gap;
+        }
+
+        TryShift(a, delta.X * aShare / dist, delta.Y * aShare / dist, animate: true);
+        TryShift(b, -(delta.X * bShare / dist), -(delta.Y * bShare / dist), animate: true);
+        return true;
     }
 
     private void TryShift(UnitState unit, int dx, int dy, bool animate) {
@@ -1458,8 +1516,9 @@ public sealed class Simulation {
         }
 
         var ra = UnitCollisionRadius(unit.DefId);
-        FillNearby(proposed.X, proposed.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius));
-        for (var n = 0; n < _nearby.Count; n++) {
+        FillNearby(proposed.X, proposed.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius), sort: false);
+        var partners = 0;
+        for (var n = 0; n < _nearby.Count && partners < CollisionBody.MaxPartnersPerPass; n++) {
             var other = _nearby[n];
             if (other.Id.Value == unit.Id.Value
                 || LocalAvoidance.ShouldYield(
@@ -1475,6 +1534,7 @@ public sealed class Simulation {
             if (delta.LengthSquared == 0) {
                 var (ox, oy) = LocalAvoidance.UnstickOffset(unit.Id.Value, other.Id.Value, minDist);
                 proposed = new FixedVector2(proposed.X + ox, proposed.Y + oy);
+                partners++;
                 continue;
             }
 
@@ -1487,6 +1547,7 @@ public sealed class Simulation {
             proposed = new FixedVector2(
                 proposed.X + delta.X * gap / dist,
                 proposed.Y + delta.Y * gap / dist);
+            partners++;
         }
 
         return proposed;

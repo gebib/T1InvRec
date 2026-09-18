@@ -139,6 +139,39 @@ public sealed class SpatialGridTests {
         Assert.True(hits.Count > 0);
     }
 
+    [Fact]
+    public void GetNearby_UnsortedKeepsCount() {
+        var grid = new SpatialGrid(8, 8);
+        grid.Rebuild([Unit(9, 100, 100), Unit(2, 120, 100), Unit(5, 140, 100)]);
+        var hits = new List<UnitState>(8);
+        grid.GetNearby(120, 100, 80, hits, sort: false);
+        Assert.Equal(3, hits.Count);
+        Assert.Contains(hits, u => u.Id.Value == 2);
+        Assert.Contains(hits, u => u.Id.Value == 5);
+        Assert.Contains(hits, u => u.Id.Value == 9);
+    }
+
+    [Fact]
+    public void EachPair_EmitsUniqueIdOrderedPairs_AndCapsPartners() {
+        var grid = new SpatialGrid(8, 8);
+        var units = new List<UnitState>(32);
+        for (var i = 1; i <= 24; i++) {
+            units.Add(Unit(i, 200, 200));
+        }
+
+        grid.Rebuild(units);
+        var seen = new HashSet<(int, int)>();
+        var stats = grid.EachPair(800, 4, (a, b) => {
+            Assert.True(a.Id.Value < b.Id.Value);
+            Assert.True(seen.Add((a.Id.Value, b.Id.Value)));
+            return true;
+        });
+
+        Assert.Equal(24, stats.Units);
+        Assert.True(stats.Pairs <= 24 * 4);
+        Assert.True(stats.Pairs >= 24);
+    }
+
     private static UnitState Unit(int id, int x, int y) {
         return new UnitState {
             Id = new EntityId(id),
@@ -190,5 +223,25 @@ public sealed class TickBucketTests {
         Assert.Equal(1, loop.Consume(0.10));
         Assert.Equal(0, loop.Consume(0.001));
         Assert.Equal(0, loop.Consume(0.001));
+    }
+
+    [Fact]
+    public void TickLoop_DropsSurplusAfterCatchUpCap() {
+        var loop = new SimulationTickLoop(10);
+        Assert.Equal(8, loop.Consume(2.0));
+        Assert.True(loop.LastRequested >= 8);
+        Assert.True(loop.HitCatchUpCap);
+        Assert.True(loop.Accumulator < loop.TickDuration);
+        Assert.Equal(1, loop.Consume(0.10));
+        Assert.False(loop.HitCatchUpCap);
+        Assert.Equal(1, loop.LastExecuted);
+    }
+
+    [Fact]
+    public void TickLoop_DoesNotCapWhenBacklogFits() {
+        var loop = new SimulationTickLoop(10);
+        Assert.Equal(2, loop.Consume(0.20));
+        Assert.False(loop.HitCatchUpCap);
+        Assert.Equal(2, loop.LastRequested);
     }
 }
