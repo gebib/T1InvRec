@@ -139,12 +139,43 @@ public static class PerformancePanel {
             + "  backlog " + RtsProfiler.SimBacklogMs.ToString("F0", CultureInfo.InvariantCulture) + " ms"
             + (RtsProfiler.SimCatchUpCapped ? "  CAPPED" : "");
         ImGuiNET.ImGui.TextColored(RtsProfiler.SimCatchUpCapped || RtsProfiler.SimSteps >= 3 ? Red : Muted, catchLine);
+        var steps = Math.Max(1, RtsProfiler.SimSteps);
+        var colMs = CollisionFrameMs();
         ImGuiNET.ImGui.TextColored(
-            Muted,
-            "collision  queries " + RtsProfiler.ColQueries.ToString(CultureInfo.InvariantCulture)
+            colMs > 40f ? Red : Muted,
+            "collision  " + (colMs / steps).ToString("F1", CultureInfo.InvariantCulture) + " ms/tick × "
+            + RtsProfiler.SimSteps.ToString(CultureInfo.InvariantCulture)
+            + "  (" + colMs.ToString("F1", CultureInfo.InvariantCulture) + " ms frame)  q "
+            + RtsProfiler.ColQueries.ToString(CultureInfo.InvariantCulture)
             + "  cand " + RtsProfiler.ColCandidates.ToString(CultureInfo.InvariantCulture)
             + "  pairs " + RtsProfiler.ColPairs.ToString(CultureInfo.InvariantCulture)
             + "  maxN " + RtsProfiler.ColMaxNeighbors.ToString(CultureInfo.InvariantCulture));
+        ImGuiNET.ImGui.TextColored(
+            RtsProfiler.AiActed && RtsProfiler.AiHostiles > 1000 ? Amber : Muted,
+            "AI  tick " + RtsProfiler.AiTick.ToString(CultureInfo.InvariantCulture)
+            + (RtsProfiler.AiActed ? "  ACT" : "  wait")
+            + "  cd " + RtsProfiler.AiCooldown.ToString(CultureInfo.InvariantCulture)
+            + "  hostiles " + RtsProfiler.AiHostiles.ToString(CultureInfo.InvariantCulture)
+            + "  idle " + RtsProfiler.AiIdle.ToString(CultureInfo.InvariantCulture)
+            + "  orders " + RtsProfiler.AiOrders.ToString(CultureInfo.InvariantCulture));
+        ImGuiNET.ImGui.TextColored(
+            RtsProfiler.AllocKb > 256f ? Red : Muted,
+            "alloc KB  AI " + RtsProfiler.AiAllocKb.ToString("F0", CultureInfo.InvariantCulture)
+            + "  col " + RtsProfiler.ColAllocKb.ToString("F0", CultureInfo.InvariantCulture)
+            + "  path " + RtsProfiler.PathAllocKb.ToString("F0", CultureInfo.InvariantCulture)
+            + "  snap " + RtsProfiler.SnapAllocKb.ToString("F0", CultureInfo.InvariantCulture));
+    }
+
+    private static float CollisionFrameMs() {
+        var n = RtsProfiler.SampleCount;
+        for (var i = 0; i < n; i++) {
+            ref readonly var sample = ref RtsProfiler.SampleAt(i);
+            if (sample.Name == "Collision") {
+                return sample.CurrentMs;
+            }
+        }
+
+        return 0f;
     }
 
     private static void CountCell(string label, int value) {

@@ -1,3 +1,4 @@
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Gameplay;
@@ -29,6 +30,13 @@ public sealed class AiSystem {
     private readonly HashSet<string>[] _skip = Enumerable.Range(0, 8)
         .Select(_ => new HashSet<string>(StringComparer.Ordinal))
         .ToArray();
+    private readonly List<UnitState> _idle = [];
+    private readonly HashSet<string> _owned = new(StringComparer.Ordinal);
+    private readonly HostileDensity _density = new();
+    private static readonly string[] FactoryRoles = ["power", "economy", "barracks", "factory", "radar", "air", "naval", "tech", "repair", "superweapon"];
+    private static readonly string[] BarracksRoles = ["power", "economy", "barracks"];
+    private static readonly string[] FactoryCore = ["power", "economy", "barracks", "factory"];
+    private static readonly string[] BarracksCore = ["power", "economy", "barracks"];
 
     public void Tick(
         int playerId,
@@ -51,9 +59,16 @@ public sealed class AiSystem {
         }
 
         var faction = data.Building(hq.DefId).Faction;
-        PlaceReady(playerId, tick, hq, data, buildings, queue, sim);
-        FireSuperweapons(playerId, tick, data, units, buildings, queue, sim);
+        using (RtsProfiler.Scope("AI/Place")) {
+            PlaceReady(playerId, tick, hq, data, buildings, queue, sim);
+        }
+
+        using (RtsProfiler.Scope("AI/FireSW")) {
+            FireSuperweapons(playerId, tick, data, units, buildings, queue, sim);
+        }
+
         if (_cooldown[playerId] > 0) {
+            RtsProfiler.NoteAi(tick, acted: false, _cooldown[playerId], 0, 0, 0);
             _cooldown[playerId]--;
             return;
         }
@@ -62,11 +77,18 @@ public sealed class AiSystem {
         var army = CombatCount(playerId, data, units);
         var coreDone = CoreComplete(playerId, faction, profile, data, buildings);
         if (!coreDone || army >= 3 || tick % 2 == 0) {
-            Expand(playerId, tick, hq, faction, profile, data, buildings, economy, queue, sim);
+            using (RtsProfiler.Scope("AI/Expand")) {
+                Expand(playerId, tick, hq, faction, profile, data, buildings, economy, queue, sim);
+            }
         }
 
-        Train(playerId, tick, faction, profile, data, units, buildings, economy, queue, sim);
-        Attack(playerId, tick, profile, data, units, buildings, queue, sim);
+        using (RtsProfiler.Scope("AI/Train")) {
+            Train(playerId, tick, faction, profile, data, units, buildings, economy, queue, sim);
+        }
+
+        using (RtsProfiler.Scope("AI/Attack")) {
+            Attack(playerId, tick, profile, data, units, buildings, queue, sim);
+        }
     }
 
     private void PlaceReady(
@@ -137,7 +159,8 @@ public sealed class AiSystem {
             return;
         }
 
-        var owned = sim.Tech.CompletedBuildings(buildings, playerId);
+        sim.Tech.CompletedBuildings(buildings, playerId, _owned);
+        var owned = _owned;
         var powerDef = SkirmishKit.FirstRole(data, faction, "power");
         foreach (var def in Spine(data, faction, profile.UseFactory)) {
             if (_skip[playerId].Contains(def.Id) || Owns(buildings, playerId, def.Id)) {
@@ -174,7 +197,7 @@ public sealed class AiSystem {
         }
     }
 
-    private static void Train(
+    private void Train(
         int playerId,
         int tick,
         FactionId faction,
@@ -194,13 +217,20 @@ public sealed class AiSystem {
             return;
         }
 
-        var owned = sim.Tech.CompletedBuildings(buildings, playerId);
+        sim.Tech.CompletedBuildings(buildings, playerId, _owned);
+        var owned = _owned;
         var infantryDef = SkirmishKit.FirstOf(data, faction, "infantry");
         var tankDef = SkirmishKit.FirstOf(data, faction, "vehicle");
-        var heavyDef = data.UnitsFor(faction).FirstOrDefault(u =>
-            string.Equals(u.Category, "vehicle", StringComparison.OrdinalIgnoreCase)
-            && tankDef is not null
-            && !string.Equals(u.Id, tankDef.Id, StringComparison.Ordinal));
+        UnitDef? heavyDef = null;
+        if (tankDef is not null) {
+            foreach (var unitDef in data.UnitsFor(faction)) {
+                if (string.Equals(unitDef.Category, "vehicle", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(unitDef.Id, tankDef.Id, StringComparison.Ordinal)) {
+                    heavyDef = unitDef;
+                    break;
+                }
+            }
+        }
         var airDef = SkirmishKit.FirstOf(data, faction, "aircraft");
         var harvesterDef = SkirmishKit.FirstOf(data, faction, "harvester");
         var barracksDef = SkirmishKit.FirstRole(data, faction, "barracks");
@@ -213,7 +243,7 @@ public sealed class AiSystem {
         var wantHarvesters = 1 + (profile.UseFactory ? 1 : 0) + (profile.MaxArmy >= 14 ? 1 : 0);
         var harvesters = harvesterDef is null
             ? wantHarvesters
-            : units.Alive.Count(u => u.PlayerId == playerId && u.DefId == harvesterDef.Id);
+            : CountOwned(units, playerId, harvesterDef.Id);
         if (harvesterDef is not null
             && factory is not null
             && harvesters < wantHarvesters
@@ -259,14 +289,20 @@ public sealed class AiSystem {
         BuildingStore buildings,
         CommandQueue queue,
         Simulation sim) {
-        var prey = TacticalTarget(playerId, data, units, buildings, sim, out var threatAtHome);
+        (EntityId id, FixedVector2 dest)? prey;
+        bool threatAtHome;
+        using (RtsProfiler.Scope("AI/Target")) {
+            prey = TacticalTarget(playerId, data, units, buildings, sim, out threatAtHome);
+        }
+
         if (prey is null) {
+            RtsProfiler.NoteAi(tick, acted: true, 0, _density.Hostiles, 0, 0);
             return;
         }
 
         var dest = prey.Value.dest;
         var target = prey.Value.id;
-        var idle = new List<UnitState>();
+        _idle.Clear();
         var attacking = 0;
         foreach (var unit in units.Alive) {
             if (unit.PlayerId != playerId || !IsCombat(data, unit)) {
@@ -276,25 +312,26 @@ public sealed class AiSystem {
             if (unit.Order is UnitOrder.AttackMove or UnitOrder.Attack) {
                 attacking++;
                 if (profile.Retarget && tick % 30 == 0 && units.Get(unit.Target) is null && buildings.Get(unit.Target) is null) {
-                    idle.Add(unit);
+                    _idle.Add(unit);
                 }
 
                 continue;
             }
 
             if (unit.Order == UnitOrder.Idle) {
-                idle.Add(unit);
+                _idle.Add(unit);
             }
         }
 
-        var waveSize = WaveSize(profile, _wave[playerId], threatAtHome, idle.Count);
-        if (!threatAtHome && _wave[playerId] > 0 && idle.Count < Math.Min(2, waveSize) && attacking > 0) {
+        var waveSize = WaveSize(profile, _wave[playerId], threatAtHome, _idle.Count);
+        if (!threatAtHome && _wave[playerId] > 0 && _idle.Count < Math.Min(2, waveSize) && attacking > 0) {
+            RtsProfiler.NoteAi(tick, acted: true, 0, _density.Hostiles, _idle.Count, 0);
             return;
         }
 
-        SortWave(idle, data, _wave[playerId]);
+        SortWave(_idle, data, _wave[playerId]);
         var sent = 0;
-        foreach (var unit in idle) {
+        foreach (var unit in _idle) {
             queue.Enqueue(new GameCommand {
                 Type = CommandType.Attack,
                 PlayerId = playerId,
@@ -312,9 +349,11 @@ public sealed class AiSystem {
         if (sent > 0) {
             _wave[playerId]++;
         }
+
+        RtsProfiler.NoteAi(tick, acted: true, 0, _density.Hostiles, _idle.Count, sent);
     }
 
-    private static void FireSuperweapons(
+    private void FireSuperweapons(
         int playerId,
         int tick,
         DefinitionRegistry data,
@@ -353,7 +392,7 @@ public sealed class AiSystem {
         }
     }
 
-    private static (EntityId id, FixedVector2 dest)? TacticalTarget(
+    private (EntityId id, FixedVector2 dest)? TacticalTarget(
         int playerId,
         DefinitionRegistry data,
         UnitStore units,
@@ -371,6 +410,7 @@ public sealed class AiSystem {
         EntityId bestId = EntityId.None;
         var bestDest = default(FixedVector2);
         var bestScore = int.MinValue;
+        _density.Rebuild(sim.Map.Width, sim.Map.Height, playerId, units, buildings, sim);
 
         foreach (var unit in units.Alive) {
             if (unit.PlayerId == playerId || sim.Allied(playerId, unit.PlayerId)) {
@@ -385,7 +425,7 @@ public sealed class AiSystem {
                 homeDest = unit.Position;
             }
 
-            var score = HostileScore(playerId, unit.Position.TileX, unit.Position.TileY, units, buildings, sim, 6);
+            var score = _density.Score(unit.Position.TileX, unit.Position.TileY, 6);
             if (data.Unit(unit.DefId).CanHarvest) {
                 score += 2;
             }
@@ -421,7 +461,7 @@ public sealed class AiSystem {
                 "tech" => 4,
                 _ => 3
             };
-            var score = HostileScore(playerId, building.TileX, building.TileY, units, buildings, sim, 6) + bonus;
+            var score = _density.Score(building.TileX, building.TileY, 6) + bonus;
             if (score > bestScore) {
                 bestScore = score;
                 bestId = building.Id;
@@ -436,12 +476,13 @@ public sealed class AiSystem {
         return bestId.IsNone ? null : (bestId, bestDest);
     }
 
-    private static FixedVector2? DensestHostile(
+    private FixedVector2? DensestHostile(
         int playerId,
         UnitStore units,
         BuildingStore buildings,
         Simulation sim,
         int radiusTiles) {
+        _density.Rebuild(sim.Map.Width, sim.Map.Height, playerId, units, buildings, sim);
         FixedVector2? best = null;
         var bestScore = 0;
         foreach (var unit in units.Alive) {
@@ -449,7 +490,7 @@ public sealed class AiSystem {
                 continue;
             }
 
-            var score = BlastScore(playerId, unit.Position, units, buildings, sim, radiusTiles);
+            var score = _density.ScoreAtWorld(unit.Position, radiusTiles);
             if (score > bestScore) {
                 bestScore = score;
                 best = unit.Position;
@@ -462,7 +503,7 @@ public sealed class AiSystem {
             }
 
             var center = CombatSystem.BuildingCenter(building);
-            var score = BlastScore(playerId, center, units, buildings, sim, radiusTiles) + 3;
+            var score = _density.ScoreAtWorld(center, radiusTiles) + 3;
             if (score > bestScore) {
                 bestScore = score;
                 best = center;
@@ -470,67 +511,6 @@ public sealed class AiSystem {
         }
 
         return bestScore >= 2 ? best : null;
-    }
-
-    private static int BlastScore(
-        int playerId,
-        FixedVector2 origin,
-        UnitStore units,
-        BuildingStore buildings,
-        Simulation sim,
-        int radiusTiles) {
-        var r = Math.Max(1, radiusTiles) * FixedVector2.UnitsPerTile;
-        var r2 = (long)r * r;
-        var score = 0;
-        foreach (var unit in units.Alive) {
-            if ((unit.Position - origin).LengthSquared > r2) {
-                continue;
-            }
-
-            score += unit.PlayerId == playerId || sim.Allied(playerId, unit.PlayerId) ? -2 : 1;
-        }
-
-        foreach (var building in buildings.Alive) {
-            if ((CombatSystem.BuildingCenter(building) - origin).LengthSquared > r2) {
-                continue;
-            }
-
-            score += building.PlayerId == playerId || sim.Allied(playerId, building.PlayerId) ? -3 : 3;
-        }
-
-        return score;
-    }
-
-    private static int HostileScore(
-        int playerId,
-        int tileX,
-        int tileY,
-        UnitStore units,
-        BuildingStore buildings,
-        Simulation sim,
-        int radius) {
-        var n = 0;
-        foreach (var unit in units.Alive) {
-            if (unit.PlayerId == playerId || sim.Allied(playerId, unit.PlayerId)) {
-                continue;
-            }
-
-            if (Chebyshev(tileX, tileY, unit.Position.TileX, unit.Position.TileY) <= radius) {
-                n++;
-            }
-        }
-
-        foreach (var building in buildings.Alive) {
-            if (building.PlayerId == playerId || sim.Allied(playerId, building.PlayerId)) {
-                continue;
-            }
-
-            if (Chebyshev(tileX, tileY, building.TileX, building.TileY) <= radius) {
-                n += 2;
-            }
-        }
-
-        return n;
     }
 
     private static void SortWave(List<UnitState> idle, DefinitionRegistry data, int wave) {
@@ -554,19 +534,18 @@ public sealed class AiSystem {
             return Math.Max(1, idle);
         }
 
-        var sizes = new[] {
-            Math.Max(1, profile.AttackWave / 2),
-            profile.AttackWave,
-            Math.Max(profile.AttackWave, profile.AttackWave + 3),
-            Math.Max(2, profile.AttackWave - 1)
+        var slot = wave & 3;
+        var size = slot switch {
+            0 => Math.Max(1, profile.AttackWave / 2),
+            1 => profile.AttackWave,
+            2 => Math.Max(profile.AttackWave, profile.AttackWave + 3),
+            _ => Math.Max(2, profile.AttackWave - 1)
         };
-        return Math.Clamp(sizes[wave % sizes.Length], 1, Math.Max(1, idle));
+        return Math.Clamp(size, 1, Math.Max(1, idle));
     }
 
     private static IEnumerable<BuildingDef> Spine(DefinitionRegistry data, FactionId faction, bool useFactory) {
-        var roles = useFactory
-            ? new[] { "power", "economy", "barracks", "factory", "radar", "air", "naval", "tech", "repair", "superweapon" }
-            : new[] { "power", "economy", "barracks" };
+        var roles = useFactory ? FactoryRoles : BarracksRoles;
         foreach (var role in roles) {
             foreach (var def in data.BuildingsFor(faction)) {
                 if (string.Equals(def.Role, role, StringComparison.OrdinalIgnoreCase)) {
@@ -582,9 +561,7 @@ public sealed class AiSystem {
         AiProfile profile,
         DefinitionRegistry data,
         BuildingStore buildings) {
-        foreach (var role in profile.UseFactory
-                     ? new[] { "power", "economy", "barracks", "factory" }
-                     : new[] { "power", "economy", "barracks" }) {
+        foreach (var role in profile.UseFactory ? FactoryCore : BarracksCore) {
             var def = SkirmishKit.FirstRole(data, faction, role);
             if (def is not null && CompleteOf(buildings, playerId, def) is null) {
                 return false;
@@ -599,19 +576,51 @@ public sealed class AiSystem {
         return sim.Power.LowPower(playerId) || surplus < Math.Max(40, next.PowerRequired + 20);
     }
 
+    private static int CountOwned(UnitStore units, int playerId, string defId) {
+        var n = 0;
+        foreach (var unit in units.Alive) {
+            if (unit.PlayerId == playerId && string.Equals(unit.DefId, defId, StringComparison.Ordinal)) {
+                n++;
+            }
+        }
+
+        return n;
+    }
+
     private static bool Owns(BuildingStore buildings, int playerId, string defId) {
-        return buildings.Alive.Any(b => b.PlayerId == playerId && string.Equals(b.DefId, defId, StringComparison.Ordinal));
+        foreach (var building in buildings.Alive) {
+            if (building.PlayerId == playerId && string.Equals(building.DefId, defId, StringComparison.Ordinal)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int CountOf(BuildingStore buildings, int playerId, string defId) {
-        return buildings.Alive.Count(b => b.PlayerId == playerId && string.Equals(b.DefId, defId, StringComparison.Ordinal));
+        var n = 0;
+        foreach (var building in buildings.Alive) {
+            if (building.PlayerId == playerId && string.Equals(building.DefId, defId, StringComparison.Ordinal)) {
+                n++;
+            }
+        }
+
+        return n;
     }
 
     private static BuildingState? CompleteOf(BuildingStore buildings, int playerId, BuildingDef? def) {
-        return def is null
-            ? null
-            : buildings.Alive.FirstOrDefault(b =>
-                b.PlayerId == playerId && b.IsComplete && string.Equals(b.DefId, def.Id, StringComparison.Ordinal));
+        if (def is null) {
+            return null;
+        }
+
+        foreach (var building in buildings.Alive) {
+            if (building.PlayerId == playerId && building.IsComplete
+                && string.Equals(building.DefId, def.Id, StringComparison.Ordinal)) {
+                return building;
+            }
+        }
+
+        return null;
     }
 
     private static int CombatCount(int playerId, DefinitionRegistry data, UnitStore units) {
@@ -668,10 +677,6 @@ public sealed class AiSystem {
         var dx = ax - bx;
         var dy = ay - by;
         return (long)dx * dx + (long)dy * dy;
-    }
-
-    private static int Chebyshev(int ax, int ay, int bx, int by) {
-        return Math.Max(Math.Abs(ax - bx), Math.Abs(ay - by));
     }
 
     private static AiProfile Profile(AiDifficulty difficulty) {

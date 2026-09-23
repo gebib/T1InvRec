@@ -36,13 +36,17 @@ public sealed class TechTreeSystem {
 
     public HashSet<string> CompletedBuildings(BuildingStore buildings, int playerId) {
         var owned = new HashSet<string>(StringComparer.Ordinal);
+        CompletedBuildings(buildings, playerId, owned);
+        return owned;
+    }
+
+    public void CompletedBuildings(BuildingStore buildings, int playerId, HashSet<string> dest) {
+        dest.Clear();
         foreach (var building in buildings.Alive) {
             if (building.PlayerId == playerId && building.IsComplete) {
-                owned.Add(building.DefId);
+                dest.Add(building.DefId);
             }
         }
-
-        return owned;
     }
 
     public IReadOnlyList<string> Prerequisites(DefinitionRegistry data, FactionId faction, string entityId) {

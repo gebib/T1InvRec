@@ -64,6 +64,16 @@ public static class RtsProfiler {
     private static int _colCandidates;
     private static int _colPairs;
     private static int _colMaxNeighbors;
+    private static int _aiTick;
+    private static bool _aiActed;
+    private static int _aiCooldown;
+    private static int _aiHostiles;
+    private static int _aiIdle;
+    private static int _aiOrders;
+    private static float _aiAllocKb;
+    private static float _colAllocKb;
+    private static float _pathAllocKb;
+    private static float _snapAllocKb;
     private static long _allocStart;
     private static float _allocKb;
     private static int _gc0;
@@ -104,6 +114,16 @@ public static class RtsProfiler {
     public static int ColCandidates => _colCandidates;
     public static int ColPairs => _colPairs;
     public static int ColMaxNeighbors => _colMaxNeighbors;
+    public static int AiTick => _aiTick;
+    public static bool AiActed => _aiActed;
+    public static int AiCooldown => _aiCooldown;
+    public static int AiHostiles => _aiHostiles;
+    public static int AiIdle => _aiIdle;
+    public static int AiOrders => _aiOrders;
+    public static float AiAllocKb => _aiAllocKb;
+    public static float ColAllocKb => _colAllocKb;
+    public static float PathAllocKb => _pathAllocKb;
+    public static float SnapAllocKb => _snapAllocKb;
     public static float AllocKb => _allocKb;
     public static int Gc0 => _gc0;
     public static int Gc1 => _gc1;
@@ -131,6 +151,22 @@ public static class RtsProfiler {
         if (maxNeighbors > _colMaxNeighbors) {
             _colMaxNeighbors = maxNeighbors;
         }
+    }
+
+    public static void NoteAi(int tick, bool acted, int cooldown, int hostiles, int idle, int orders) {
+        _aiTick = tick;
+        _aiActed = acted;
+        _aiCooldown = cooldown;
+        _aiHostiles = hostiles;
+        _aiIdle = idle;
+        _aiOrders = orders;
+    }
+
+    public static void AddAllocKb(float ai, float collision, float path, float snapshot) {
+        _aiAllocKb += ai;
+        _colAllocKb += collision;
+        _pathAllocKb += path;
+        _snapAllocKb += snapshot;
     }
 
     public static SpikeRecord SpikeChronological(int i) {
@@ -205,6 +241,16 @@ public static class RtsProfiler {
         _colCandidates = 0;
         _colPairs = 0;
         _colMaxNeighbors = 0;
+        _aiTick = 0;
+        _aiActed = false;
+        _aiCooldown = 0;
+        _aiHostiles = 0;
+        _aiIdle = 0;
+        _aiOrders = 0;
+        _aiAllocKb = 0;
+        _colAllocKb = 0;
+        _pathAllocKb = 0;
+        _snapAllocKb = 0;
         _allocKb = 0;
         _gc0 = 0;
         _gc1 = 0;
@@ -260,6 +306,10 @@ public static class RtsProfiler {
         _colCandidates = 0;
         _colPairs = 0;
         _colMaxNeighbors = 0;
+        _aiAllocKb = 0;
+        _colAllocKb = 0;
+        _pathAllocKb = 0;
+        _snapAllocKb = 0;
         _allocStart = GC.GetAllocatedBytesForCurrentThread();
         _gc0Start = GC.CollectionCount(0);
         _gc1Start = GC.CollectionCount(1);

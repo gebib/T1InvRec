@@ -11,6 +11,7 @@ public sealed class FlowField {
     ];
 
     private int[] _cost = [];
+    private readonly Queue<int> _wave = new();
     private int _w;
     private int _h;
 
@@ -62,10 +63,10 @@ public sealed class FlowField {
 
         var start = goalY * _w + goalX;
         _cost[start] = 0;
-        var q = new Queue<int>();
-        q.Enqueue(start);
-        while (q.Count > 0) {
-            var i = q.Dequeue();
+        _wave.Clear();
+        _wave.Enqueue(start);
+        while (_wave.Count > 0) {
+            var i = _wave.Dequeue();
             var x = i % _w;
             var y = i / _w;
             var baseCost = _cost[i];
@@ -89,7 +90,7 @@ public sealed class FlowField {
                 }
 
                 _cost[ni] = next;
-                q.Enqueue(ni);
+                _wave.Enqueue(ni);
             }
         }
 

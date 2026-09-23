@@ -154,6 +154,7 @@ public sealed class Simulation {
             return;
         }
 
+        var alloc0 = GC.GetAllocatedBytesForCurrentThread();
         using (RtsProfiler.Scope("AI")) {
             if (_settings.EnableAi && !SimPerfCuts.TurnOffAi) {
                 foreach (var slot in ActivePlayers()) {
@@ -163,6 +164,8 @@ public sealed class Simulation {
                 }
             }
         }
+
+        RtsProfiler.AddAllocKb(AllocKb(alloc0), 0, 0, 0);
 
         foreach (var command in Queue.Dequeue(Tick)) {
             Replay.Record(command);
@@ -227,8 +230,11 @@ public sealed class Simulation {
     }
 
     public SimSnapshot Snapshot() {
+        var alloc0 = GC.GetAllocatedBytesForCurrentThread();
         using var snapScope = RtsProfiler.Scope("Snapshot");
-        return _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges, Superweapons);
+        var snap = _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges, Superweapons);
+        RtsProfiler.AddAllocKb(0, 0, 0, AllocKb(alloc0));
+        return snap;
     }
 
     public StateChecksum Checksum() {
@@ -417,6 +423,10 @@ public sealed class Simulation {
     }
 
     private static long Dist2(int dx, int dy) => (long)dx * dx + (long)dy * dy;
+
+    private static float AllocKb(long start) {
+        return (GC.GetAllocatedBytesForCurrentThread() - start) / 1024f;
+    }
 
     private void SetPath(UnitState unit, FixedVector2 dest, bool exact = false) {
         EnsureNav();
@@ -1012,10 +1022,13 @@ public sealed class Simulation {
         }
 
         VacatePlaceSites();
+        var col0 = GC.GetAllocatedBytesForCurrentThread();
         using (RtsProfiler.Scope("Collision")) {
             SeparateUnits(rebuild: true);
         }
 
+        RtsProfiler.AddAllocKb(0, AllocKb(col0), 0, 0);
+        var path0 = GC.GetAllocatedBytesForCurrentThread();
         using (RtsProfiler.Scope("Pathfinding")) {
         foreach (var unit in Units.Alive) {
             if (unit.WreckTicks > 0 || unit.Order is UnitOrder.Idle) {
@@ -1084,9 +1097,13 @@ public sealed class Simulation {
         }
         }
 
+        RtsProfiler.AddAllocKb(0, 0, AllocKb(path0), 0);
+        var col1 = GC.GetAllocatedBytesForCurrentThread();
         using (RtsProfiler.Scope("Collision")) {
             SeparateUnits(rebuild: false);
         }
+
+        RtsProfiler.AddAllocKb(0, AllocKb(col1), 0, 0);
     }
 
     private void NoteGoalProgress(UnitState unit) {
