@@ -31,7 +31,7 @@ public sealed class FogOfWarSystem {
                 continue;
             }
 
-            var range = Math.Max(1, data.Unit(unit.DefId).VisionTiles);
+            var range = Math.Max(1, unit.VisionTiles);
             Reveal(grid, unit.PlayerId, tx, ty, range);
             unit.FogTileX = tx;
             unit.FogTileY = ty;

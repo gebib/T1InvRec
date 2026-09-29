@@ -23,6 +23,12 @@ public static class TickBucket {
     /// <summary>Half the units per tick. Fog reveal is sticky, so a 100 ms delay is fine.</summary>
     public const int VisionStride = 2;
 
+    /// <summary>AI players expand / train / attack on alternating ticks so eight opponents do not spike together.</summary>
+    public const int AiStride = 2;
+
+    /// <summary>Idle acquire can wait; firing with a live target still runs every tick.</summary>
+    public const int CombatAcquireStride = 4;
+
     /// <summary>
     /// True when <paramref name="entityId"/> is due on <paramref name="tick"/>.
     /// Stride 1 is always due. Partition is <c>(id % stride) == (tick % stride)</c>

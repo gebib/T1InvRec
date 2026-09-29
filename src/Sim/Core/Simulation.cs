@@ -56,9 +56,12 @@ public sealed class Simulation {
     private readonly SimulationSettings _settings;
     private readonly SpatialGrid _space;
     private readonly List<UnitState> _nearby = new(64);
+    private readonly List<UnitState> _active = new(256);
+    private readonly List<UnitState> _wreckKill = [];
     private readonly HashSet<int> _exceptOne = [];
     private readonly List<UnitState> _slotOrder = [];
     private readonly Func<UnitState, UnitState, bool> _separatePair;
+    private bool _movedThisTick;
     private readonly Comparison<UnitState> _slotFarther;
     private long _slotCx;
     private long _slotCy;
@@ -74,8 +77,11 @@ public sealed class Simulation {
         _map = map;
         _settings = settings;
         _rng = new DeterministicRng(settings.Seed);
+        Units.Bind(data);
+        Units.EnsureCapacity(UnitStore.DefaultCapacity);
         PathGrid = new PathGrid(map);
         _space = new SpatialGrid(map.Width, map.Height);
+        _space.EnsureCapacity(UnitStore.DefaultCapacity);
         _separatePair = SeparateOverlapping;
         _slotFarther = (a, b) => {
             var da = Dist2(a.Position.X - (int)_slotCx, a.Position.Y - (int)_slotCy);
@@ -176,7 +182,10 @@ public sealed class Simulation {
 
         if (!SimPerfCuts.TurnOffMovement) {
             MoveUnits();
+        } else if (!SimPerfCuts.TurnOffSpatialQueries) {
+            _space.Rebuild(Units.Alive);
         }
+
         using (RtsProfiler.Scope("Harvest")) {
             Harvest();
         }
@@ -185,7 +194,7 @@ public sealed class Simulation {
         _combat.DisableCooldowns = DisableCooldowns;
         using (RtsProfiler.Scope("Combat")) {
             if (!SimPerfCuts.TurnOffCombat) {
-                _combat.Tick(_data, Units, Buildings, _rng, Bridges, PathGrid);
+                _combat.Tick(_data, Units, Buildings, _rng, Bridges, PathGrid, _space, Tick);
             }
         }
         if (_combat.GeometryDirty) {
@@ -287,7 +296,7 @@ public sealed class Simulation {
 
                 break;
             case CommandType.Harvest:
-                if (Units.Get(command.Source) is { } harv && _data.Unit(harv.DefId).CanHarvest) {
+                if (Units.Get(command.Source) is { } harv && harv.CanHarvest) {
                     harv.Order = UnitOrder.Harvest;
                     harv.Goal = command.Destination;
                     SetPath(harv, command.Destination);
@@ -945,7 +954,7 @@ public sealed class Simulation {
         var y1 = WorldCoords.TileToFixed(oy + Math.Max(1, h));
         var px = Math.Clamp(unit.Position.X, x0, x1);
         var py = Math.Clamp(unit.Position.Y, y0, y1);
-        var r = UnitCollisionRadius(unit.DefId);
+        var r = unit.CollisionRadius;
         var dx = unit.Position.X - px;
         var dy = unit.Position.Y - py;
         return (long)dx * dx + (long)dy * dy < (long)r * r;
@@ -1014,7 +1023,10 @@ public sealed class Simulation {
 
     private void MoveUnits() {
         EnsureNav();
-        foreach (var unit in Units.Alive) {
+        Units.CollectActive(_active);
+        var alive = Units.Alive;
+        for (var i = 0; i < alive.Count; i++) {
+            var unit = alive[i];
             if (unit.WreckTicks > 0 || unit.Order is UnitOrder.Idle) {
                 unit.Moving = false;
                 unit.StuckTicks = 0;
@@ -1028,10 +1040,12 @@ public sealed class Simulation {
         }
 
         RtsProfiler.AddAllocKb(0, AllocKb(col0), 0, 0);
+        _movedThisTick = false;
         var path0 = GC.GetAllocatedBytesForCurrentThread();
         using (RtsProfiler.Scope("Pathfinding")) {
-        foreach (var unit in Units.Alive) {
-            if (unit.WreckTicks > 0 || unit.Order is UnitOrder.Idle) {
+        for (var i = 0; i < _active.Count; i++) {
+            var unit = _active[i];
+            if (!unit.Alive || unit.WreckTicks > 0 || unit.Order is UnitOrder.Idle) {
                 continue;
             }
 
@@ -1042,7 +1056,7 @@ public sealed class Simulation {
             }
 
             if (unit.Order == UnitOrder.ForceAttack) {
-                var weapon = _data.Weapon(_data.Unit(unit.DefId).WeaponId);
+                var weapon = _data.Weapon(unit.WeaponId);
                 if (weapon is not null && CombatSystem.InWeaponRange(unit, weapon, unit.Goal)) {
                     unit.Moving = false;
                     continue;
@@ -1050,12 +1064,23 @@ public sealed class Simulation {
             }
 
             var waypoint = Steer(unit);
-            var speed = _data.Unit(unit.DefId).MoveSpeed;
+            var speed = unit.MoveSpeed;
             var before = unit.Position;
-            MakeWay(unit, waypoint, speed);
-            var proposed = SidestepUnits(unit, unit.Position.MoveTowards(waypoint, speed));
+            var look = CollisionBody.Separation(unit.CollisionRadius, CollisionBody.McvRadius);
+            var crowded = SimPerfCuts.TurnOffCollision
+                || SimPerfCuts.TurnOffSpatialQueries
+                || _space.CountNearby(unit.Position.X, unit.Position.Y, look, 2) > 1;
+            if (crowded) {
+                MakeWay(unit, waypoint, speed);
+            }
+
+            var proposed = unit.Position.MoveTowards(waypoint, speed);
+            if (crowded) {
+                proposed = SidestepUnits(unit, proposed);
+            }
+
             if (!AcceptMove(unit, proposed)) {
-                if (!IsNaval(unit) && !SimPerfCuts.TurnOffPathFinding) {
+                if (!unit.IsNaval && !SimPerfCuts.TurnOffPathFinding) {
                     proposed = LocalAvoidance.Detour(
                         PathGrid,
                         unit.Position,
@@ -1063,7 +1088,9 @@ public sealed class Simulation {
                         unit.Goal,
                         speed,
                         LocalAvoidance.NeverBlocked);
-                    proposed = SidestepUnits(unit, proposed);
+                    if (crowded) {
+                        proposed = SidestepUnits(unit, proposed);
+                    }
                 }
             }
 
@@ -1079,6 +1106,7 @@ public sealed class Simulation {
             var dy = proposed.Y - before.Y;
             unit.Moving = dx != 0 || dy != 0;
             if (unit.Moving) {
+                _movedThisTick = true;
                 unit.StuckTicks = 0;
                 if (FormationMotion.ReversedStep(dx, dy, unit.LastStepX, unit.LastStepY)) {
                     unit.ReverseTicks++;
@@ -1098,12 +1126,14 @@ public sealed class Simulation {
         }
 
         RtsProfiler.AddAllocKb(0, 0, AllocKb(path0), 0);
-        var col1 = GC.GetAllocatedBytesForCurrentThread();
-        using (RtsProfiler.Scope("Collision")) {
-            SeparateUnits(rebuild: false);
-        }
+        if (_movedThisTick) {
+            var col1 = GC.GetAllocatedBytesForCurrentThread();
+            using (RtsProfiler.Scope("Collision")) {
+                SeparateUnits(rebuild: false);
+            }
 
-        RtsProfiler.AddAllocKb(0, AllocKb(col1), 0, 0);
+            RtsProfiler.AddAllocKb(0, AllocKb(col1), 0, 0);
+        }
     }
 
     private void NoteGoalProgress(UnitState unit) {
@@ -1128,7 +1158,7 @@ public sealed class Simulation {
     }
 
     private bool ShouldRestMove(UnitState unit) {
-        if (!FormationMotion.ShouldRest(unit, UnitCollisionRadius(unit.DefId))) {
+        if (!FormationMotion.ShouldRest(unit, unit.CollisionRadius)) {
             return false;
         }
 
@@ -1289,7 +1319,7 @@ public sealed class Simulation {
         }
 
         var step = LocalAvoidance.YieldSpeed(speed);
-        var ra = UnitCollisionRadius(mover.DefId);
+        var ra = mover.CollisionRadius;
         var moverGoing = mover.Order != UnitOrder.Idle && (mover.Moving || mover.StuckTicks == 0);
         FillNearby(mover.Position.X, mover.Position.Y, LocalAvoidance.LookAhead(
             CollisionBody.Separation(ra, CollisionBody.McvRadius)), sort: false);
@@ -1300,7 +1330,7 @@ public sealed class Simulation {
                 continue;
             }
 
-            var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(other.DefId));
+            var minDist = CollisionBody.Separation(ra, other.CollisionRadius);
             var look = LocalAvoidance.LookAhead(minDist);
             var fromMover = other.Position - mover.Position;
             var distSq = fromMover.LengthSquared;
@@ -1444,7 +1474,7 @@ public sealed class Simulation {
                 continue;
             }
 
-            var ra = UnitCollisionRadius(a.DefId);
+            var ra = a.CollisionRadius;
             FillNearbyBrute(a.Position.X, a.Position.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius), sort: false);
             var partners = 0;
             for (var n = 0; n < _nearby.Count && partners < CollisionBody.MaxPartnersPerPass; n++) {
@@ -1465,7 +1495,7 @@ public sealed class Simulation {
             return false;
         }
 
-        var minDist = CollisionBody.Separation(UnitCollisionRadius(a.DefId), UnitCollisionRadius(b.DefId));
+        var minDist = CollisionBody.Separation(a.CollisionRadius, b.CollisionRadius);
         var minSq = (long)minDist * minDist;
         var delta = a.Position - b.Position;
         var distSq = delta.LengthSquared;
@@ -1532,7 +1562,7 @@ public sealed class Simulation {
             return proposed;
         }
 
-        var ra = UnitCollisionRadius(unit.DefId);
+        var ra = unit.CollisionRadius;
         FillNearby(proposed.X, proposed.Y, CollisionBody.Separation(ra, CollisionBody.McvRadius), sort: false);
         var partners = 0;
         for (var n = 0; n < _nearby.Count && partners < CollisionBody.MaxPartnersPerPass; n++) {
@@ -1545,7 +1575,7 @@ public sealed class Simulation {
                 continue;
             }
 
-            var minDist = CollisionBody.Separation(ra, UnitCollisionRadius(other.DefId));
+            var minDist = CollisionBody.Separation(ra, other.CollisionRadius);
             var minSq = (long)minDist * minDist;
             var delta = proposed - other.Position;
             if (delta.LengthSquared == 0) {
@@ -1570,20 +1600,17 @@ public sealed class Simulation {
         return proposed;
     }
 
-    private int UnitCollisionRadius(string defId) {
-        return _data.TryGetUnit(defId, out var def) ? def.CollisionRadiusUnits : CollisionBody.InfantryRadius;
-    }
-
     private void Harvest() {
         var rate = _data.Balance.HarvestPerTick;
         var cargoMaxDefault = 200;
-        foreach (var unit in Units.Alive) {
-            var def = _data.Unit(unit.DefId);
-            if (!def.CanHarvest) {
+        var alive = Units.Alive;
+        for (var i = 0; i < alive.Count; i++) {
+            var unit = alive[i];
+            if (!unit.CanHarvest) {
                 continue;
             }
 
-            var cap = def.CargoCapacity > 0 ? def.CargoCapacity : cargoMaxDefault;
+            var cap = unit.CargoCapacity > 0 ? unit.CargoCapacity : cargoMaxDefault;
 
             if (unit.Order == UnitOrder.Harvest) {
                 if (unit.Cargo >= cap) {
@@ -1815,10 +1842,10 @@ public sealed class Simulation {
         }
     }
 
-    private bool IsNaval(UnitState unit) => _data.Unit(unit.DefId).IsNaval;
+    private static bool IsNaval(UnitState unit) => unit.IsNaval;
 
     private void DropContainerWreck(UnitState unit) {
-        if (unit.WreckTicks > 0 || !_data.Unit(unit.DefId).CanCarryContainer || unit.Cargo <= 0) {
+        if (unit.WreckTicks > 0 || !unit.CanCarryContainer || unit.Cargo <= 0) {
             return;
         }
 
@@ -1835,7 +1862,10 @@ public sealed class Simulation {
     }
 
     private void TickWrecks() {
-        foreach (var unit in Units.Alive.ToArray()) {
+        _wreckKill.Clear();
+        var alive = Units.Alive;
+        for (var i = 0; i < alive.Count; i++) {
+            var unit = alive[i];
             if (unit.WreckTicks <= 0) {
                 continue;
             }
@@ -1843,9 +1873,14 @@ public sealed class Simulation {
             unit.WreckTicks--;
             unit.Moving = false;
             if (unit.WreckTicks <= 0) {
-                LastWorldEvents.Add(("explode", unit.Position, unit.PlayerId));
-                Units.Kill(unit);
+                _wreckKill.Add(unit);
             }
+        }
+
+        for (var i = 0; i < _wreckKill.Count; i++) {
+            var unit = _wreckKill[i];
+            LastWorldEvents.Add(("explode", unit.Position, unit.PlayerId));
+            Units.Kill(unit);
         }
     }
 

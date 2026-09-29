@@ -16,6 +16,10 @@ namespace T1InvRec.Render.Selection;
 
 /// <summary>Draws a C&C-style rectangular minimap into a screen rectangle.</summary>
 public sealed class MinimapRenderer {
+    private bool[] _stamp = [];
+    private int _stampW;
+    private int _stampH;
+
     public void Draw(
         SpriteBatch spriteBatch,
         Texture2D pixel,
@@ -69,6 +73,8 @@ public sealed class MinimapRenderer {
             DrawDot(spriteBatch, pixel, pos, 3, color);
         }
 
+        EnsureStamp(dest.Width, dest.Height);
+        Array.Clear(_stamp, 0, _stampW * _stampH);
         foreach (var unit in snapshot.Units) {
             if (fogEnabled && unit.PlayerId != localPlayer
                 && !snapshot.IsFogVisible(localPlayer, WorldCoords.FixedToTile(unit.X), WorldCoords.FixedToTile(unit.Y), map.Width)) {
@@ -80,6 +86,18 @@ public sealed class MinimapRenderer {
                 continue;
             }
 
+            var px = (int)pos.X - dest.X;
+            var py = (int)pos.Y - dest.Y;
+            if ((uint)px >= (uint)_stampW || (uint)py >= (uint)_stampH) {
+                continue;
+            }
+
+            var si = py * _stampW + px;
+            if (_stamp[si]) {
+                continue;
+            }
+
+            _stamp[si] = true;
             DrawDot(spriteBatch, pixel, pos, 3, playerColors.GetValueOrDefault(unit.PlayerId, Color.White));
         }
 
@@ -180,6 +198,18 @@ public sealed class MinimapRenderer {
         spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Bottom - t, rect.Width, t), color);
         spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Y, t, rect.Height), color);
         spriteBatch.Draw(pixel, new Rectangle(rect.Right - t, rect.Y, t, rect.Height), color);
+    }
+
+    private void EnsureStamp(int width, int height) {
+        width = Math.Max(1, width);
+        height = Math.Max(1, height);
+        var n = width * height;
+        if (_stamp.Length < n) {
+            _stamp = new bool[n];
+        }
+
+        _stampW = width;
+        _stampH = height;
     }
 
     private static bool InFitted(MinimapSpace space, Vector2 pos) {

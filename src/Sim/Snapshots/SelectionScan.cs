@@ -78,4 +78,48 @@ public static class SelectionScan {
 
         return into.Count;
     }
+
+    /// <summary>
+    ///     World-AABB candidates for a marquee. When <paramref name="spatial"/>
+    ///     is present this is O(cells); otherwise it scans all units.
+    /// </summary>
+    public static void CollectWorldAabb(
+        IReadOnlyList<SnapshotUnit> units,
+        SnapshotSpatial? spatial,
+        int minX,
+        int minY,
+        int maxX,
+        int maxY,
+        Func<int, bool> friendly,
+        List<int> into) {
+        into.Clear();
+        if (spatial is { Count: > 0 }) {
+            spatial.QueryAabb(minX, minY, maxX, maxY, into);
+            var write = 0;
+            for (var i = 0; i < into.Count; i++) {
+                var u = units[into[i]];
+                if (u.X >= minX && u.X <= maxX && u.Y >= minY && u.Y <= maxY) {
+                    into[write++] = into[i];
+                }
+            }
+
+            if (write < into.Count) {
+                into.RemoveRange(write, into.Count - write);
+            }
+
+            return;
+        }
+
+        var n = units.Count;
+        for (var i = 0; i < n; i++) {
+            var u = units[i];
+            if (!friendly(u.PlayerId)) {
+                continue;
+            }
+
+            if (u.X >= minX && u.X <= maxX && u.Y >= minY && u.Y <= maxY) {
+                into.Add(i);
+            }
+        }
+    }
 }

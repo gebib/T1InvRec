@@ -23,6 +23,13 @@ public sealed class SnapshotBuilder {
     private readonly bool[][] _radar = [new bool[8], new bool[8]];
     private readonly byte[]?[] _fog0 = new byte[2][];
     private readonly byte[]?[] _fog1 = new byte[2][];
+    private readonly List<SnapshotOre>[] _ore = [new(64), new(64)];
+    private readonly List<SnapshotQueueJob>[] _queue = [new(16), new(16)];
+    private readonly List<SnapshotContainer>[] _boxes = [new(8), new(8)];
+    private readonly List<SnapshotBridge>[] _bridges = [new(8), new(8)];
+    private readonly List<SnapshotSwBolt>[] _bolts = [new(4), new(4)];
+    private readonly List<(int X, int Y)>[] _trees = [new(8), new(8)];
+    private readonly SnapshotSpatial[] _spatial = [new(), new()];
 
     public SimSnapshot Build(
         int tick,
@@ -48,11 +55,14 @@ public sealed class SnapshotBuilder {
         }
 
         foreach (var unit in units.Alive) {
-            var def = data.Unit(unit.DefId);
+            var maxHp = unit.MaxHp > 0 ? unit.MaxHp : unit.Hp;
             unitSnaps.Add(new SnapshotUnit(
-                unit.Id, unit.PlayerId, unit.DefId, unit.Position.X, unit.Position.Y, unit.Hp, def.MaxHp,
+                unit.Id, unit.PlayerId, unit.DefId, unit.Position.X, unit.Position.Y, unit.Hp, maxHp,
                 unit.Cargo, unit.Facing, unit.Moving, VeterancySystem.Rank(unit.Xp), unit.FireFlash > 0, unit.WreckTicks > 0));
         }
+
+        var spatial = _spatial[slot];
+        spatial.Rebuild(unitSnaps, fog.Width, fog.Height);
 
         var buildingSnaps = _buildings[slot];
         buildingSnaps.Clear();
@@ -68,11 +78,16 @@ public sealed class SnapshotBuilder {
                 building.FootprintW, building.FootprintH, building.Cooldown, building.OverloadTicks));
         }
 
-        var ore = economy.Ore.Where(o => o.Remaining > 0)
-            .Select(o => new SnapshotOre(o.TileX, o.TileY, o.Remaining, o.Kind))
-            .ToList();
+        var ore = _ore[slot];
+        ore.Clear();
+        foreach (var o in economy.Ore) {
+            if (o.Remaining > 0) {
+                ore.Add(new SnapshotOre(o.TileX, o.TileY, o.Remaining, o.Kind));
+            }
+        }
 
-        var queue = new List<SnapshotQueueJob>();
+        var queue = _queue[slot];
+        queue.Clear();
         for (var p = 0; p < 8; p++) {
             foreach (var job in orders.Jobs(p)) {
                 queue.Add(new SnapshotQueueJob(p, job.DefId, job.Remaining, job.Total, job.Standby, job.Ready, job.IsBuilding));
@@ -127,18 +142,69 @@ public sealed class SnapshotBuilder {
             Production = queue,
             FogPlayer0 = _fog0[slot]!,
             FogPlayer1 = _fog1[slot]!,
-            Containers = containers is null
-                ? []
-                : containers.Alive.Select(c => new SnapshotContainer(c.TileX, c.TileY, c.OwnerPlayerId)).ToList(),
-            Bridges = bridges is null
-                ? []
-                : bridges.All.Select(b => new SnapshotBridge(b.TileX, b.TileY, b.Hp, b.MaxHp)).ToList(),
-            SuperweaponBolts = superweapons is null
-                ? []
-                : superweapons.Bolts.Select(b => new SnapshotSwBolt(b.Kind, b.PlayerId, b.Position.X, b.Position.Y, b.Size)).ToList(),
-            ClearedTrees = superweapons is null ? [] : superweapons.ClearedTrees.ToList(),
-            HasRadar = radar
+            Containers = FillContainers(slot, containers),
+            Bridges = FillBridges(slot, bridges),
+            SuperweaponBolts = FillBolts(slot, superweapons),
+            ClearedTrees = FillTrees(slot, superweapons),
+            HasRadar = radar,
+            Spatial = spatial
         };
+    }
+
+    private IReadOnlyList<SnapshotContainer> FillContainers(int slot, ContainerStore? containers) {
+        var list = _boxes[slot];
+        list.Clear();
+        if (containers is null) {
+            return list;
+        }
+
+        foreach (var c in containers.Alive) {
+            list.Add(new SnapshotContainer(c.TileX, c.TileY, c.OwnerPlayerId));
+        }
+
+        return list;
+    }
+
+    private IReadOnlyList<SnapshotBridge> FillBridges(int slot, BridgeStore? bridges) {
+        var list = _bridges[slot];
+        list.Clear();
+        if (bridges is null) {
+            return list;
+        }
+
+        foreach (var b in bridges.All) {
+            list.Add(new SnapshotBridge(b.TileX, b.TileY, b.Hp, b.MaxHp));
+        }
+
+        return list;
+    }
+
+    private IReadOnlyList<SnapshotSwBolt> FillBolts(int slot, SuperweaponWorld? superweapons) {
+        var list = _bolts[slot];
+        list.Clear();
+        if (superweapons is null) {
+            return list;
+        }
+
+        foreach (var b in superweapons.Bolts) {
+            list.Add(new SnapshotSwBolt(b.Kind, b.PlayerId, b.Position.X, b.Position.Y, b.Size));
+        }
+
+        return list;
+    }
+
+    private IReadOnlyList<(int X, int Y)> FillTrees(int slot, SuperweaponWorld? superweapons) {
+        var list = _trees[slot];
+        list.Clear();
+        if (superweapons is null) {
+            return list;
+        }
+
+        foreach (var t in superweapons.ClearedTrees) {
+            list.Add(t);
+        }
+
+        return list;
     }
 
     private static void Fill(Func<int, int> read, int[] dst) {

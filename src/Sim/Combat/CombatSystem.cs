@@ -65,7 +65,9 @@ public sealed class CombatSystem {
         BuildingStore buildings,
         DeterministicRng rng,
         BridgeStore? bridges = null,
-        PathGrid? pathGrid = null) {
+        PathGrid? pathGrid = null,
+        SpatialGrid? space = null,
+        int tick = 0) {
         Events.Clear();
         GeometryDirty = false;
         CaptureAlive(units, buildings);
@@ -79,8 +81,7 @@ public sealed class CombatSystem {
                 unit.FireFlash--;
             }
 
-            var def = data.Unit(unit.DefId);
-            var weapon = data.Weapon(def.WeaponId);
+            var weapon = data.Weapon(unit.WeaponId);
             if (weapon is null) {
                 continue;
             }
@@ -103,7 +104,11 @@ public sealed class CombatSystem {
             var targetUnit = units.Get(unit.Target);
             var targetBuilding = buildings.Get(unit.Target);
             if (targetUnit is not { Alive: true } && targetBuilding is not { Alive: true }) {
-                unit.Target = Acquire(units, buildings, unit, weapon.RangeTiles);
+                if (!TickBucket.Due(tick, unit.Id.Value, TickBucket.CombatAcquireStride)) {
+                    continue;
+                }
+
+                unit.Target = Acquire(units, buildings, unit, weapon.RangeTiles, space);
                 targetUnit = units.Get(unit.Target);
                 targetBuilding = buildings.Get(unit.Target);
                 if (!unit.Target.IsNone && unit.Cooldown <= 0) {
@@ -156,7 +161,7 @@ public sealed class CombatSystem {
             }
         }
 
-        TickTurrets(data, units, buildings, rng);
+        TickTurrets(data, units, buildings, rng, space);
     }
 
     private void CaptureAlive(UnitStore units, BuildingStore buildings) {
@@ -196,34 +201,70 @@ public sealed class CombatSystem {
         }
     }
 
-    private EntityId Acquire(UnitStore units, BuildingStore buildings, UnitState self, int rangeTiles) {
+    private int HostileUnitCount(int playerId) {
+        var n = 0;
+        for (var p = 0; p < 8; p++) {
+            if (p == playerId || Allied(playerId, p)) {
+                continue;
+            }
+
+            n += _unitsByPlayer[p].Count;
+        }
+
+        return n;
+    }
+
+    private EntityId Acquire(
+        UnitStore units,
+        BuildingStore buildings,
+        UnitState self,
+        int rangeTiles,
+        SpatialGrid? space) {
         var range = rangeTiles * FixedVector2.UnitsPerTile;
         var rangeSq = (long)range * range;
         EntityId best = EntityId.None;
         long bestD = long.MaxValue;
 
-        for (var p = 0; p < 8; p++) {
-            if (p == self.PlayerId || Allied(self.PlayerId, p)) {
-                continue;
-            }
+        var hostileN = HostileUnitCount(self.PlayerId);
+        if (hostileN > 0) {
+            if (hostileN > 48 && space is not null && space.Count > 0) {
+                var hit = space.FindNearest(
+                    self.Position.X,
+                    self.Position.Y,
+                    range,
+                    other => other.Alive
+                        && other.WreckTicks <= 0
+                        && other.Id.Value != self.Id.Value
+                        && other.PlayerId != self.PlayerId
+                        && !Allied(self.PlayerId, other.PlayerId));
+                if (hit is not null) {
+                    return hit.Id;
+                }
+            } else {
+                for (var p = 0; p < 8; p++) {
+                    if (p == self.PlayerId || Allied(self.PlayerId, p)) {
+                        continue;
+                    }
 
-            var foes = _unitsByPlayer[p];
-            for (var i = 0; i < foes.Count; i++) {
-                var other = foes[i];
-                if (!other.Alive || other.WreckTicks > 0) {
-                    continue;
+                    var foes = _unitsByPlayer[p];
+                    for (var i = 0; i < foes.Count; i++) {
+                        var other = foes[i];
+                        if (!other.Alive || other.WreckTicks > 0) {
+                            continue;
+                        }
+
+                        var d = (other.Position - self.Position).LengthSquared;
+                        if (d <= rangeSq && d < bestD) {
+                            bestD = d;
+                            best = other.Id;
+                        }
+                    }
                 }
 
-                var d = (other.Position - self.Position).LengthSquared;
-                if (d <= rangeSq && d < bestD) {
-                    bestD = d;
-                    best = other.Id;
+                if (!best.IsNone) {
+                    return best;
                 }
             }
-        }
-
-        if (!best.IsNone) {
-            return best;
         }
 
         for (var p = 0; p < 8; p++) {
@@ -350,7 +391,12 @@ public sealed class CombatSystem {
 
     private bool Allied(int a, int b) => IsAllied?.Invoke(a, b) == true;
 
-    private void TickTurrets(DefinitionRegistry data, UnitStore units, BuildingStore buildings, DeterministicRng rng) {
+    private void TickTurrets(
+        DefinitionRegistry data,
+        UnitStore units,
+        BuildingStore buildings,
+        DeterministicRng rng,
+        SpatialGrid? space) {
         for (var i = 0; i < _buildingBufN; i++) {
             var building = _buildingBuf[i];
             if (!building.Alive || !building.IsComplete) {
@@ -379,7 +425,7 @@ public sealed class CombatSystem {
             _turretDummy.PlayerId = building.PlayerId;
             _turretDummy.DefId = building.DefId;
             _turretDummy.Position = origin;
-            var target = Acquire(units, buildings, _turretDummy, weapon.RangeTiles);
+            var target = Acquire(units, buildings, _turretDummy, weapon.RangeTiles, space);
             if (target.IsNone) {
                 continue;
             }

@@ -73,6 +73,11 @@ public sealed class AiSystem {
             return;
         }
 
+        if (!TickBucket.Due(tick, playerId, TickBucket.AiStride)) {
+            RtsProfiler.NoteAi(tick, acted: false, _cooldown[playerId], 0, 0, 0);
+            return;
+        }
+
         _cooldown[playerId] = profile.Cooldown;
         var army = CombatCount(playerId, data, units);
         var coreDone = CoreComplete(playerId, faction, profile, data, buildings);

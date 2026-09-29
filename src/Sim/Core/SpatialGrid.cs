@@ -71,6 +71,11 @@ public sealed class SpatialGrid {
     public int CellsY => _cellsY;
     public int Count => _used;
 
+    public void EnsureCapacity(int units) {
+        EnsureSlots(units);
+        EnsureId(units);
+    }
+
     /// <summary>
     /// Drop every living unit (skips wrecks). O(units + occupied cells).
     /// Grows slot arrays only when the peak alive count rises.
@@ -156,10 +161,94 @@ public sealed class SpatialGrid {
     }
 
     /// <summary>
+    ///     How many centers lie within <paramref name="radius"/>. Stops at
+    ///     <paramref name="stopAt"/> so a free cell is an O(1) occupancy probe.
+    /// </summary>
+    public int CountNearby(int x, int y, int radius, int stopAt = 2) {
+        if (_used == 0 || radius < 0 || stopAt <= 0) {
+            return 0;
+        }
+
+        var r = radius;
+        var minCx = CellCoord(x - r, _cellsX);
+        var maxCx = CellCoord(x + r, _cellsX);
+        var minCy = CellCoord(y - r, _cellsY);
+        var maxCy = CellCoord(y + r, _cellsY);
+        var radiusSq = (long)r * r;
+        var count = 0;
+        for (var cy = minCy; cy <= maxCy; cy++) {
+            var row = cy * _cellsX;
+            for (var cx = minCx; cx <= maxCx; cx++) {
+                for (var slot = _head[row + cx]; slot >= 0; slot = _next[slot]) {
+                    var unit = _items[slot];
+                    var dx = (long)unit.Position.X - x;
+                    var dy = (long)unit.Position.Y - y;
+                    if (dx * dx + dy * dy <= radiusSq) {
+                        count++;
+                        if (count >= stopAt) {
+                            return count;
+                        }
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    ///     Closest unit inside <paramref name="radius"/> that passes
+    ///     <paramref name="match"/>. Tie-break is lower entity id (lockstep).
+    /// </summary>
+    public UnitState? FindNearest(int x, int y, int radius, Func<UnitState, bool> match) {
+        if (_used == 0 || radius < 0 || match is null) {
+            return null;
+        }
+
+        var r = radius;
+        var minCx = CellCoord(x - r, _cellsX);
+        var maxCx = CellCoord(x + r, _cellsX);
+        var minCy = CellCoord(y - r, _cellsY);
+        var maxCy = CellCoord(y + r, _cellsY);
+        var radiusSq = (long)r * r;
+        UnitState? best = null;
+        var bestD = long.MaxValue;
+        var bestId = int.MaxValue;
+        for (var cy = minCy; cy <= maxCy; cy++) {
+            var row = cy * _cellsX;
+            for (var cx = minCx; cx <= maxCx; cx++) {
+                for (var slot = _head[row + cx]; slot >= 0; slot = _next[slot]) {
+                    var unit = _items[slot];
+                    if (!match(unit)) {
+                        continue;
+                    }
+
+                    var dx = (long)unit.Position.X - x;
+                    var dy = (long)unit.Position.Y - y;
+                    var d = dx * dx + dy * dy;
+                    if (d > radiusSq) {
+                        continue;
+                    }
+
+                    if (d < bestD || (d == bestD && unit.Id.Value < bestId)) {
+                        bestD = d;
+                        bestId = unit.Id.Value;
+                        best = unit;
+                    }
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
     ///     Unique pairs (idA &lt; idB) whose centers are within
     ///     <paramref name="maxRadius"/>. Walks occupied cells; no per-unit list.
     ///     <paramref name="maxPartners"/> caps how many partners each unit emits
     ///     so a stacked pile cannot go O(N²).
+    ///     Idle units only emit idle-idle pairs in the same cell; movers still
+    ///     scan the full neighborhood so a moving tank pushes parked ones.
     /// </summary>
     public BroadphaseStats EachPair(int maxRadius, int maxPartners, Func<UnitState, UnitState, bool> onPair) {
         var stats = new BroadphaseStats();
@@ -179,18 +268,38 @@ public sealed class SpatialGrid {
                 stats.Units++;
                 var ax = a.Position.X;
                 var ay = a.Position.Y;
-                var minCx = CellCoord(ax - maxRadius, _cellsX);
-                var maxCx = CellCoord(ax + maxRadius, _cellsX);
-                var minCy = CellCoord(ay - maxRadius, _cellsY);
-                var maxCy = CellCoord(ay + maxRadius, _cellsY);
+                var aActive = a.Moving || a.Order != UnitOrder.Idle;
+                int minCx;
+                int maxCx;
+                int minCy;
+                int maxCy;
+                if (aActive) {
+                    minCx = CellCoord(ax - maxRadius, _cellsX);
+                    maxCx = CellCoord(ax + maxRadius, _cellsX);
+                    minCy = CellCoord(ay - maxRadius, _cellsY);
+                    maxCy = CellCoord(ay + maxRadius, _cellsY);
+                } else {
+                    var acx = cell % _cellsX;
+                    var acy = cell / _cellsX;
+                    minCx = Math.Max(0, acx - 1);
+                    maxCx = Math.Min(_cellsX - 1, acx + 1);
+                    minCy = Math.Max(0, acy - 1);
+                    maxCy = Math.Min(_cellsY - 1, acy + 1);
+                }
+
                 var partners = 0;
                 var neighbors = 0;
                 for (var cy = minCy; cy <= maxCy && partners < maxPartners; cy++) {
                     var row = cy * _cellsX;
                     for (var cx = minCx; cx <= maxCx && partners < maxPartners; cx++) {
+                        var sameCell = row + cx == cell;
                         for (var slotB = _head[row + cx]; slotB >= 0; slotB = _next[slotB]) {
                             var b = _items[slotB];
                             if (b.Id.Value <= a.Id.Value) {
+                                continue;
+                            }
+
+                            if (!aActive && !b.Moving && b.Order == UnitOrder.Idle && !sameCell) {
                                 continue;
                             }
 

@@ -49,4 +49,25 @@ public sealed class SelectionScaleTests {
         Assert.True(flags.Combat);
         Assert.False(flags.Harvester);
     }
+
+    [Fact]
+    public void CollectWorldAabb_SpatialMatchesLinear() {
+        var units = new List<SnapshotUnit>(256);
+        for (var i = 0; i < 256; i++) {
+            var x = (i % 16) * 1024 + 512;
+            var y = (i / 16) * 1024 + 512;
+            units.Add(new SnapshotUnit(new EntityId(i + 1), 0, "naaf_sentinel_tank", x, y, 400, 400, 0, 0, false));
+        }
+
+        var spatial = new SnapshotSpatial();
+        spatial.Rebuild(units, 16, 16);
+        var viaGrid = new List<int>();
+        var viaScan = new List<int>();
+        SelectionScan.CollectWorldAabb(units, spatial, 0, 0, 4096, 4096, _ => true, viaGrid);
+        SelectionScan.CollectWorldAabb(units, null, 0, 0, 4096, 4096, _ => true, viaScan);
+        viaGrid.Sort();
+        viaScan.Sort();
+        Assert.Equal(viaScan, viaGrid);
+        Assert.True(viaGrid.Count > 0);
+    }
 }

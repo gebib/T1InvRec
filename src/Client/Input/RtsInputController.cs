@@ -38,6 +38,7 @@ public sealed class RtsInputController {
     private Point? _formOrigin;
     private readonly List<FormationLine.Point> _formWorld = [];
     private readonly List<FormStroke> _formGhosts = [];
+    private readonly List<int> _boxHits = [];
     private readonly List<FormationLine.Ghost> _formPaint = [];
     private readonly List<FormationLine.Stamp> _formLiveDots = [];
     private readonly HashSet<long> _formCells = [];
@@ -1118,17 +1119,33 @@ public sealed class RtsInputController {
         int vh,
         Func<int, bool> friendly) {
         var lod = UnitSpriteSheets.LodDirs(camera.Zoom, snapshot.Units.Count);
-        foreach (var unit in snapshot.Units) {
+        var pad = WorldMetrics.UnitsPerTile * 2;
+        var a = camera.ScreenToWorld(rect.Left, rect.Top, worldVw, vh);
+        var b = camera.ScreenToWorld(rect.Right, rect.Top, worldVw, vh);
+        var c = camera.ScreenToWorld(rect.Left, rect.Bottom, worldVw, vh);
+        var d = camera.ScreenToWorld(rect.Right, rect.Bottom, worldVw, vh);
+        var minX = Math.Min(Math.Min(a.WorldX, b.WorldX), Math.Min(c.WorldX, d.WorldX)) - pad;
+        var maxX = Math.Max(Math.Max(a.WorldX, b.WorldX), Math.Max(c.WorldX, d.WorldX)) + pad;
+        var minY = Math.Min(Math.Min(a.WorldY, b.WorldY), Math.Min(c.WorldY, d.WorldY)) - pad;
+        var maxY = Math.Max(Math.Max(a.WorldY, b.WorldY), Math.Max(c.WorldY, d.WorldY)) + pad;
+        SelectionScan.CollectWorldAabb(snapshot.Units, snapshot.Spatial, minX, minY, maxX, maxY, friendly, _boxHits);
+        for (var i = 0; i < _boxHits.Count; i++) {
+            var unit = snapshot.Units[_boxHits[i]];
             if (!friendly(unit.PlayerId)) {
                 continue;
             }
 
-            if (!WorldSprite.TryUnit(data, _worldSprites, unit, snapshot.Tick, lod, out var tex, out var source, out var origin, out _)) {
+            if (!WorldSprite.TryUnit(data, _worldSprites, unit, snapshot.Tick, lod, out _, out var source, out var origin, out _)) {
+                var p = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
+                if (rect.Contains((int)p.X, (int)p.Y)) {
+                    Selected.Add(unit.Id.Value);
+                }
+
                 continue;
             }
 
-            var p = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
-            if (rect.Intersects(SpriteHitCache.DestRect(p, origin, source.Width, source.Height, camera.ViewScale))) {
+            var view = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
+            if (rect.Intersects(SpriteHitCache.DestRect(view, origin, source.Width, source.Height, camera.ViewScale))) {
                 Selected.Add(unit.Id.Value);
             }
         }

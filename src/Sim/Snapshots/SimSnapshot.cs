@@ -192,6 +192,7 @@ public sealed class SimSnapshot {
     public IReadOnlyList<SnapshotQueueJob> Production { get; init; } = [];
     public byte[] FogPlayer0 { get; init; } = [];
     public byte[] FogPlayer1 { get; init; } = [];
+    public SnapshotSpatial? Spatial { get; init; }
 
     public bool IsFogVisible(int localPlayer, int tileX, int tileY, int mapWidth) {
         var fog = localPlayer == 0 ? FogPlayer0 : FogPlayer1;
