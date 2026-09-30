@@ -7,13 +7,13 @@
 #define PS_SHADERMODEL ps_4_0
 #endif
 
-// InstancedSprite.fx — product 50k unit path (DesktopGL / HiDef).
+// InstancedSprite.fx — product 8k/10k unit path (DesktopGL / HiDef).
 //
 // Why OpenGL + atlas, not DX11 Texture2DArray / Vulkan:
 //   This repo ships MonoGame DesktopGL. HiDef gives hardware instancing.
 //   ps_3_0 cannot declare Texture2DArray, so each instance carries a source
 //   rectangle in UV space and we sample one Texture2D atlas per draw call.
-//   Dozens of atlas batches beat 50k SpriteBatch sprites. A WindowsDX +
+//   Dozens of atlas batches beat one SpriteBatch sprite per unit. A WindowsDX +
 //   Texture2DArray path still lives in RtsInstancing.fx as an unused experiment.
 //
 // Stream 0 (per vertex):  POSITION0 + TEXCOORD0 — shared 0..1 quad.

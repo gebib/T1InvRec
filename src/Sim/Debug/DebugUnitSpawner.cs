@@ -12,7 +12,7 @@ namespace T1InvRec.Sim.Debug;
 ///     <c>Data/Debug</c> and <c>Client/Debug</c>.
 /// </summary>
 public static class DebugUnitSpawner {
-    public const int MaxCount = DebugSpawnCommands.MaxCount;
+    public static int MaxCount => DebugSpawnCommands.MaxCount;
 
     public static string SpawnSidebar(Simulation sim, DefinitionRegistry data, int playerId, string tab, int count) {
         if (count < 0) {
@@ -55,12 +55,19 @@ public static class DebugUnitSpawner {
         }
 
         if (count > MaxCount) {
-            error = "spawn: count must be 0.." + MaxCount;
+            error = "spawn: count must be 0.." + MaxCount + " (hard cap)";
             return false;
         }
 
+        var requested = count;
+        var room = sim.Units.SlotsLeft;
+        if (count > room) {
+            count = room;
+        }
+
         if (count == 0) {
-            work = DebugSidebarSpawnWork.Done("spawn: 0");
+            work = DebugSidebarSpawnWork.Done(
+                requested == 0 ? "spawn: 0" : "spawn: hard cap " + UnitStore.HardCap);
             return true;
         }
 
@@ -326,7 +333,12 @@ public sealed class DebugSidebarSpawnWork {
         var take = Math.Min(Math.Max(1, batch), _spots.Count - _index);
         for (var n = 0; n < take; n++, _index++) {
             var pos = _spots[_index];
-            var unit = _sim.Units.Create(_playerId, _defId, pos, _hp);
+            var unit = _sim.Units.TryCreate(_playerId, _defId, pos, _hp);
+            if (unit is null) {
+                Result = "spawn: hard cap " + UnitStore.HardCap;
+                return false;
+            }
+
             unit.Facing = UnitFacing.FromDelta(_enemyPos.X - pos.X, _enemyPos.Y - pos.Y);
         }
 

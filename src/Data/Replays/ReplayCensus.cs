@@ -24,7 +24,8 @@ public static class ReplayCensus {
     public const int MaxTeams = 8;
     public const int MaxPlayers = 8;
     public const int MaxSpectators = 30;
-    public const int MaxAxis = 50_000;
+    /// <summary>Graph axis for living-unit census (ADR 0004 hard cap). Not credits or embryos.</summary>
+    public const int MaxAxis = 10_000;
 
     public static IReadOnlyList<ReplayCensusSeries> For(ReplayRecord replay) {
         var players = (replay.Players ?? []).ToList();
@@ -206,13 +207,14 @@ public static class ReplayCensus {
             var pick = (seed + g * 17) % 6;
             var jitter = 0.70f + ((seed / (g + 1)) % 45) / 80f;
             var phase = g * 0.47f + (seed % 9) * 0.13f;
+            // Dummy peaks stay under the 10k living-unit hard cap (ADR 0004).
             var plan = pick switch {
-                0 => new BattlePlan(12800 + n * 1400, 2100 + n * 260, 1300 + n * 180, 0.28f, 0.50f, 0.40f, 0.08f, 0.34f, 0.14f, 11.2f, 6.4f, phase),
-                1 => new BattlePlan(1900 + n * 280, 9200 + n * 980, 1600 + n * 220, 0.48f, 0.34f, 0.32f, 0.09f, 0.14f, 0.30f, 6.1f, 10.4f, phase),
-                2 => new BattlePlan(2100 + n * 260, 1600 + n * 220, 4100 + n * 480, 0.54f, 0.58f, 0.26f, 0.05f, 0.12f, 0.10f, 5.2f, 4.8f, phase),
-                3 => new BattlePlan(8600 + n * 900, 5400 + n * 620, 2400 + n * 320, 0.66f, 0.70f, 0.50f, 0.14f, 0.18f, 0.16f, 7.4f, 7.0f, phase),
-                4 => new BattlePlan(4800 + n * 520, 3600 + n * 400, 900 + n * 120, 0.22f, 0.30f, 0.46f, 0.04f, 0.38f, 0.32f, 13.5f, 12.1f, phase),
-                _ => new BattlePlan(6400 + n * 720, 2800 + n * 340, 2200 + n * 280, 0.40f, 0.44f, 0.36f, 0.11f, 0.20f, 0.18f, 8.6f, 8.0f, phase)
+                0 => new BattlePlan(3600 + n * 320, 2400 + n * 180, 1600 + n * 140, 0.28f, 0.50f, 0.40f, 0.08f, 0.34f, 0.14f, 11.2f, 6.4f, phase),
+                1 => new BattlePlan(1600 + n * 180, 3200 + n * 280, 1700 + n * 150, 0.48f, 0.34f, 0.32f, 0.09f, 0.14f, 0.30f, 6.1f, 10.4f, phase),
+                2 => new BattlePlan(1800 + n * 160, 2400 + n * 160, 2800 + n * 220, 0.54f, 0.58f, 0.26f, 0.05f, 0.12f, 0.10f, 5.2f, 4.8f, phase),
+                3 => new BattlePlan(2800 + n * 260, 2600 + n * 200, 1900 + n * 160, 0.66f, 0.70f, 0.50f, 0.14f, 0.18f, 0.16f, 7.4f, 7.0f, phase),
+                4 => new BattlePlan(2200 + n * 200, 2500 + n * 180, 1600 + n * 100, 0.22f, 0.30f, 0.46f, 0.04f, 0.38f, 0.32f, 13.5f, 12.1f, phase),
+                _ => new BattlePlan(2500 + n * 220, 2400 + n * 170, 1800 + n * 140, 0.40f, 0.44f, 0.36f, 0.11f, 0.20f, 0.18f, 8.6f, 8.0f, phase)
             };
             return plan with {
                 InfCap = plan.InfCap * jitter,

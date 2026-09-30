@@ -6,7 +6,7 @@ namespace T1InvRec.Render.Instancing;
  * File: src/Render/Instancing/ViewCull.cs
  *
  * 2D AABB vs the monitor viewport. Units that fail this test never enter the
- * instance buffer — that is the memory-throughput save at 50k. This is not a 3D
+ * instance buffer — that is the memory-throughput save at the 8k/10k cap. This is not a 3D
  * frustum: IsometricCamera is a 2:1 dimetric projection onto screen pixels.
  *
  * Padding must cover the sprite (cell + shadow offset). Too tight and feet pop

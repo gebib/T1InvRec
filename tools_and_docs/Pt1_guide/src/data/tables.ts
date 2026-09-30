@@ -7,7 +7,8 @@ export const TABLE_DECISIONS: InfoTable = tbl("Kickoff decisions (locked — do 
 ], [
   ["Lanes", "Only a1 / a2 / a3. a3_patch_and_feature is daily (newest). a2_minor collects finished features. a1_major is the last big stable. Merge a3 → a2 when a set is ready to collect, then a2 → a1 when it becomes the new stable."],
   ["Order", "This guide PT-00 → PT-21. Data before menus. PT-19–PT-21 are gameplay-fun / logistics / scale proofs added after the systems slice (do not uncheck PT-00–PT-18)."],
-  ["Logistics fun", "In Prototype 1. Cargo is ISO shipping containers (not crates): truck hook-lift, parachute, or sea. NAAF/ACF: one transported resource + one battlefield effect; map-placed Oil Extraction Facilities (engineer capture → interval credits); depleting ore patches. 50k is a measured stress ladder, not the definition of success."],
+  ["Logistics fun", "In Prototype 1. Cargo is ISO shipping containers (not crates): truck hook-lift, parachute, or sea. NAAF/ACF: one transported resource + one battlefield effect; map-placed Oil Extraction Facilities (engineer capture → interval credits); depleting ore patches."],
+  ["Unit cap", "Playable target is **8,000** living units at **60 FPS minimum** (ADR 0004). Not there yet. 8 players → **1,000 units per player** at that limit. Hard cap **10,000** — spawn/train refuse past this. No 50k simultaneous-unit goal (story 50,000 embryos and mega-ore 50,000 are unrelated)."],
   ["Engineer capture", "NAAF Combat Engineer and ACF Field Engineer capture any enemy-owned building and listed civilian/neutral structures (including Oil Extraction Facility). Houses stay garrison-only. UFO has no engineer in Prototype 1."],
   ["Ore patches", "Ore is a multi-tile patch. Harvesting depletes tiles and swaps them to a depleted-ground frame (new terrain tiles). Finite in Prototype 1."],
   ["Art", "Blender → isometric on the real pipeline (ugly OK). Missing a system is not OK."],
@@ -39,7 +40,7 @@ export const TABLE_DONE_VS_LATER: InfoTable = tbl("What “prototype done” mea
   ["GDD default bindings; remap-shaped action map", "Remap UI, DualShock, analog"],
   ["IPlatformServices + DevAccount + LAN + T1_Infrastructure", "Real platform SDK SDK"],
   ["Logistics warfare is fun and legible (PT-19–PT-20): containers, trucks, capture oil, depleting ore", "Every resource type / air+naval fleet / full catalog"],
-  ["Scale ladder + budgets + one late spectator (PT-21)", "60 FPS min-spec 50k, Linux/mac ship QA, CGI"],
+  ["Scale ladder + budgets + one late spectator (PT-21); 8k @ 60 FPS is the ship goal, 10k hard cap (ADR 0004)", "Linux/mac ship QA, CGI, atlas polish"],
   ["Systems exist; ugly art is OK", "Atlas polish, remaining missions, real platform SDK"],
 ]);
 
@@ -60,7 +61,7 @@ export const TABLE_OUT: InfoTable = tbl("Explicitly out of Prototype 1", ["Out",
   ["Full catalogs & national specialists", "Spine roster only"],
   ["Key remap UI, DualShock/Xbox, analog", "Architecture now; bindings UI later"],
   ["Survival mode, co-op campaign", "Menu row may exist as locked"],
-  ["60 FPS min-spec 50k, Linux/mac ship QA, CGI", "PT-21 measures the curve; ship QA is production"],
+  ["Linux/mac ship QA, CGI, remaining catalog", "8k @ 60 FPS and the 10k hard cap are the unit-count contract (ADR 0004), not leftover scope"],
   ["Mods", "Out of slice"],
 ]);
 
@@ -211,7 +212,7 @@ export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command se
   ["Developer", "Save", "save [slot], load [slot]"],
   ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], t1_profiler [isEnabled], pan_unbound [isEnabled], set_default_window_size [hd | 2k | widthxheight]"],
   ["Developer", "Audio", "audio <mode> [bus]"],
-  ["Developer", "DEBUG", "start_skirmish, auto_skirmish, list_maps, spawn_infantry, spawn_vehicle"],
+  ["Developer", "DEBUG", "start_skirmish, auto_skirmish, list_maps, spawn_infantry, spawn_vehicle, max_unit_limit_10k [isEnabled]"],
 ]);
 
 export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as action ids", ["Cluster", "Examples"], [
@@ -288,8 +289,8 @@ export const TABLE_SCALE_LADDER: InfoTable = tbl("Scale ladder (fun first, then 
 ], [
   ["Mechanical", "50–200", "Is the logistics loop understandable?"],
   ["Tactical", "500–2,000", "Do interception and escort decisions work?"],
-  ["Operational", "5,000–10,000", "Can players command and read the battle?"],
-  ["Technical stress", "50,000", "Can the architecture meet its budget? Record the bottleneck, not one lucky FPS."],
+  ["Operational / playable target", "8,000", "Locked (ADR 0004). 60 FPS minimum at this count. 8 players → 1,000 units each. First measured OK-playability count after the 2026-08-30 scale pass; FPS is still below the goal."],
+  ["Hard cap", "10,000", "Intentional product limit. Spawn and train refuse. Measure that the match stays sane; do not raise this."],
 ]);
 
 export const TABLE_PERF_BUDGETS: InfoTable = tbl("Measure sim separately from render", [

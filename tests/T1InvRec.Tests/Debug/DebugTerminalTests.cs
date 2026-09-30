@@ -1,5 +1,6 @@
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Debug.Commands;
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Input;
 
 namespace T1InvRec.Tests.Debug;
@@ -22,7 +23,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "t1_profiler", "pan_unbound", "set_default_window_size", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "give_fund", "disable_cooldown", "end_mission", "turn_off_ai", "turn_off_path_finding", "turn_off_collision", "turn_off_spatial_queries", "turn_off_combat", "turn_off_movement" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "t1_profiler", "pan_unbound", "set_default_window_size", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "max_unit_limit_10k", "give_fund", "disable_cooldown", "end_mission", "turn_off_ai", "turn_off_path_finding", "turn_off_collision", "turn_off_spatial_queries", "turn_off_combat", "turn_off_movement" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -150,18 +151,51 @@ public sealed class DebugTerminalTests {
         Assert.Contains(match.Scrollback, line =>
             line.Kind == DebugLogKind.Output && line.Text.Contains("spawn: ok", StringComparison.Ordinal));
 
-        match.InsertText("spawn_infantry 60000");
+        match.InsertText("spawn_infantry 10000");
         match.Submit();
-        Assert.Equal(60000, count);
+        Assert.Equal(10000, count);
 
-        match.InsertText("spawn_infantry 60001");
+        match.InsertText("spawn_infantry 10001");
         match.Submit();
         Assert.Contains(match.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("-60000..60000", StringComparison.Ordinal));
+            line.Kind == DebugLogKind.Error && line.Text.Contains("-10000..10000", StringComparison.Ordinal));
 
         match.InsertText("spawn_infantry -4");
         match.Submit();
         Assert.Equal(-4, count);
+    }
+
+    [Fact]
+    public void MaxUnitLimit10k_DefaultsTrue_AndFalseLiftsSpawnRange() {
+        UnitCaps.Reset();
+        try {
+            var match = CreateSession(inMatch: true);
+            var count = 0;
+            match.Runtime.SpawnSidebarUnits = (_, n) => {
+                count = n;
+                return "spawn: ok";
+            };
+
+            match.InsertText("max_unit_limit_10k");
+            match.Submit();
+            Assert.Contains(match.Scrollback, line =>
+                line.Kind == DebugLogKind.Output && line.Text.Contains("max_unit_limit_10k: true", StringComparison.Ordinal));
+            Assert.True(UnitCaps.EnforceHard);
+
+            match.InsertText("max_unit_limit_10k false");
+            match.Submit();
+            Assert.False(UnitCaps.EnforceHard);
+
+            match.InsertText("spawn_infantry 20000");
+            match.Submit();
+            Assert.Equal(20000, count);
+
+            match.InsertText("max_unit_limit_10k true");
+            match.Submit();
+            Assert.True(UnitCaps.EnforceHard);
+        } finally {
+            UnitCaps.Reset();
+        }
     }
 
     [Fact]

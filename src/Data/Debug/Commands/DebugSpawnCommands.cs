@@ -1,12 +1,20 @@
+using T1InvRec.Data.Gameplay;
+
 namespace T1InvRec.Data.Debug.Commands;
 
 /// <summary>
 ///     Match cheats: spawn sidebar units. Handlers live here; sim work is <c>Sim.Debug</c>.
 /// </summary>
 public static class DebugSpawnCommands {
-    public const int MaxCount = 60000;
+    public static int MaxCount => UnitCaps.SpawnMax;
 
     public static void Register(DebugCommandRegistry registry) {
+        registry.Register(
+            "max_unit_limit_10k",
+            "max_unit_limit_10k [isEnabled]",
+            "Enforces the 10,000 living-unit hard cap (ADR 0004). On by default. false lets debug spawn and train go past 10k.",
+            "DEBUG",
+            SetMaxUnitLimit);
         registry.Register(
             "spawn_infantry",
             "spawn_infantry <intNumber>",
@@ -19,6 +27,22 @@ public static class DebugSpawnCommands {
             "Spawns n tanks near the local HQ (enemy-facing). Negative n removes that many of the same tank, newest first.",
             "DEBUG",
             ctx => Spawn(ctx, "vehicles"));
+    }
+
+    private static void SetMaxUnitLimit(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print("max_unit_limit_10k: " + CoreDebugCommands.Flag(UnitCaps.EnforceHard));
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: max_unit_limit_10k [isEnabled]");
+            return;
+        }
+
+        UnitCaps.EnforceHard = parsed.Value;
+        ctx.Print("max_unit_limit_10k: " + CoreDebugCommands.Flag(UnitCaps.EnforceHard));
     }
 
     private static void Spawn(DebugCommandContext ctx, string tab) {

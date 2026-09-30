@@ -138,10 +138,10 @@ export const PHASE_PT18: Phase = {
   emoji: "✅",
   accent: "#c0caf5",
   summary:
-    "Systems-slice acceptance (menus, HUD, spine, 6 missions, speedrun, LAN/studio). Gameplay-fun / logistics / scale proofs continue in PT-19–PT-21 — do not uncheck this gate for those. After PT-21, production leftover is atlas, remaining catalog/missions, remap, real platform SDK, 60fps min-spec 50k, CGI.",
+    "Systems-slice acceptance (menus, HUD, spine, 6 missions, speedrun, LAN/studio). Gameplay-fun / logistics / 8k-scale proofs continue in PT-19–PT-21 — do not uncheck this gate for those. After PT-21, leftover is atlas, remaining catalog/missions, remap, real platform SDK, 8k @ 60 FPS polish, CGI.",
   exitCriteria: [
     "Walk the acceptance table without a 'we'll add that system later'.",
-    "Known issues for this slice are optimization/art only. Logistics fun and the 50k ladder are PT-19–PT-21, not a hole here.",
+    "Known issues for this slice are optimization/art only. Logistics fun and the 8k playable-cap proof are PT-19–PT-21, not a hole here.",
   ],
   subphases: [
     sub(
@@ -180,8 +180,8 @@ export const PHASE_PT18: Phase = {
               ["Key remap + DualShock/analog", "Fill InputAction bindings UI"],
               ["Real platform SDK instead of DevAccount", "Swap Platform adapter"],
               ["Logistics fun, overlays, playtests A/B/F, combat×supply", "PT-19–PT-20 (new; do not uncheck this gate)"],
-              ["Lockstep replay/impairment proofs, 1 spectator, scale ladder, decision report", "PT-21 (new; 50k is a measured curve, not 60fps ship QA)"],
-              ["60fps min-spec 50k, Linux/mac ship QA, CGI", "Production after PT-21"],
+              ["Lockstep replay/impairment proofs, 1 spectator, scale ladder 1k–8k–10k, decision report", "PT-21 (ADR 0004; 8k @ 60 FPS is the ship goal)"],
+              ["Linux/mac ship QA, CGI, remaining catalog", "After PT-21; unit caps stay 8k playable / 10k hard"],
             ],
           },
         ],

@@ -50,7 +50,7 @@ export const PHASE_PT19: Phase = {
         ),
         read(
           "pt19-r1",
-          "50,000 units is a later stress ladder (PT-21), not this slice's pass/fail.",
+          "Playable target is 8,000 at 60 FPS (ADR 0004). Hard cap 10,000. No 50k army — that number is embryos / ore, not living units.",
           C,
           "First prove hundreds or a few thousand. Ugly placeholders are required. A successful result is not 'trucks move resources'.",
         ),
@@ -274,12 +274,12 @@ export const PHASE_PT21: Phase = {
   emoji: "📐",
   accent: "#bb9af7",
   summary:
-    "Gaps that belonged in PT-07/PT-16 plus the scale ladder. Do not replace existing checksum/replay/LAN — extend them. 50k is a measurement, not a ship-QA pass.",
+    "Gaps that belonged in PT-07/PT-16 plus the scale ladder. Do not replace existing checksum/replay/LAN — extend them. Playable target is 8k @ 60 FPS; hard cap is 10k (ADR 0004). There is no 50k army track.",
   exitCriteria: [
     "Recorded match replays at different render speeds with matching checkpoint hashes (and on a second machine if two PCs are available).",
     "Network impairment: latency/jitter/loss — match stays synced or fails with a clear desync; reconnect or documented gap.",
     "One late-joining spectator proved; 30 spectators are out.",
-    "Scale ladder 1k→5k→10k→25k→50k run as scripted scenarios; cost curve and bottleneck written down.",
+    "Scale ladder recorded at 1k / 2k / 4k / 8k / 10k; cost curve and bottleneck written down. Pass includes 60 FPS at 8k as the ship goal (not yet met) and refuse-past-10k (ADR 0004).",
     "Decision report: fun, clarity, control, interaction, determinism, performance, networking, scope.",
   ],
   subphases: [
@@ -360,14 +360,14 @@ export const PHASE_PT21: Phase = {
       [
         read(
           "pt21-e0",
-          "Do not assume 50k simulated units means humans can command 50k individually drawn units.",
+          "Playable target is 8,000 at 60 FPS. Hard cap is 10,000. Do not assume more simulated units than a human can command.",
           C,
         ),
         todo(
           "pt21-e1",
-          "Scripted, repeatable scenarios at 1k, 5k, 10k, 25k, 50k (simplified units OK at the top end).",
+          "Keep the scripted ladder. Rungs are 1k / 2k / 4k / 8k / 10k. There are no 16k–50k army rungs.",
           C,
-          "Pass: identify the cost curve and dominant bottleneck (sim vs path vs logistics vs render). Not one favorable FPS. Wire InstancedUnitRenderer when counts demand it; do not drop visual quality to fake 50k. Measure on the live loop with t1_profiler true (hierarchical AI / Pathfinding / Collision / Combat); debug_hud is FPS/GC only.",
+          "Pass: 8k select+move is the 60 FPS ship goal (not yet met); 10k must refuse further spawn. Write the cost curve (sim vs path vs collision vs combat vs render). InstancedSpriteRenderer is already the live unit path. Measure with t1_profiler true; debug_hud is FPS/GC only.",
         ),
         todo(
           "pt21-e2",

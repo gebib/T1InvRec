@@ -1,10 +1,18 @@
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Data.Loading;
 using T1InvRec.Sim.Core;
 using T1InvRec.Sim.Stores;
 
 namespace T1InvRec.Tests.Sim;
 
-public sealed class UnitStoreScaleTests {
+public sealed class UnitStoreScaleTests : IDisposable {
+    public UnitStoreScaleTests() {
+        UnitCaps.Reset();
+    }
+
+    public void Dispose() {
+        UnitCaps.Reset();
+    }
     [Fact]
     public void Kill_IsSwapRemove_AndGetMissesDead() {
         var pack = new DataLoader().Load(TestPaths.ContentRoot);
@@ -38,5 +46,40 @@ public sealed class UnitStoreScaleTests {
         store.CollectActive(dest);
         Assert.Single(dest);
         Assert.Same(move, dest[0]);
+    }
+
+    [Fact]
+    public void Caps_AreEightThousandPlayableAndTenThousandHard() {
+        Assert.Equal(8_000, UnitStore.PlayableCap);
+        Assert.Equal(10_000, UnitStore.HardCap);
+        Assert.Equal(1_000, UnitCaps.PerPlayerAtPlayable);
+        Assert.True(UnitCaps.EnforceHard);
+    }
+
+    [Fact]
+    public void TryCreate_StopsAtHardCap() {
+        var store = new UnitStore();
+        for (var i = 0; i < UnitStore.HardCap; i++) {
+            Assert.NotNull(store.TryCreate(0, "naaf_sentinel_tank", default, 1));
+        }
+
+        Assert.True(store.AtHardCap);
+        Assert.Equal(0, store.SlotsLeft);
+        Assert.Equal(UnitStore.HardCap, store.Alive.Count);
+        Assert.Null(store.TryCreate(0, "naaf_sentinel_tank", default, 1));
+        Assert.Throws<InvalidOperationException>(() => store.Create(0, "naaf_sentinel_tank", default, 1));
+    }
+
+    [Fact]
+    public void TryCreate_WhenLimitOff_AllowsPastHardCap() {
+        UnitCaps.EnforceHard = false;
+        var store = new UnitStore();
+        for (var i = 0; i < UnitStore.HardCap; i++) {
+            Assert.NotNull(store.TryCreate(0, "naaf_sentinel_tank", default, 1));
+        }
+
+        Assert.False(store.AtHardCap);
+        Assert.NotNull(store.TryCreate(0, "naaf_sentinel_tank", default, 1));
+        Assert.Equal(UnitStore.HardCap + 1, store.Alive.Count);
     }
 }

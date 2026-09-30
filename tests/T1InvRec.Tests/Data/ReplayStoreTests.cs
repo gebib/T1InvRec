@@ -305,15 +305,15 @@ public sealed class ReplayStoreTests {
     }
 
     [Fact]
-    public void Census_AxisUsesKAfter1000_AndCapsAt50k() {
+    public void Census_AxisUsesKAfter1000_AndCapsAt10k() {
         Assert.Equal("0", ReplayCensus.FormatAxis(0));
         Assert.Equal("500", ReplayCensus.FormatAxis(500));
         Assert.Equal("1000", ReplayCensus.FormatAxis(1000));
         Assert.Equal("1.5K", ReplayCensus.FormatAxis(1500));
         Assert.Equal("10K", ReplayCensus.FormatAxis(10_000));
-        Assert.Equal("12.5K", ReplayCensus.FormatAxis(12_500));
-        Assert.Equal("50K", ReplayCensus.FormatAxis(50_000));
-        Assert.Equal("50K", ReplayCensus.FormatAxis(80_000));
+        Assert.Equal("10K", ReplayCensus.FormatAxis(12_500));
+        Assert.Equal("10K", ReplayCensus.FormatAxis(50_000));
+        Assert.Equal("10K", ReplayCensus.FormatAxis(80_000));
 
         var packed = ReplayCensus.For(new ReplayRecord {
             Id = "axis-cap",

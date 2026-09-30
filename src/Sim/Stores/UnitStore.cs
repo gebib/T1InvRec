@@ -9,8 +9,8 @@ namespace T1InvRec.Sim.Stores;
  *
  * Contiguous alive list + id map. Kill is swap-remove (O(1)). Hot def stats
  * are copied onto the unit at spawn so tick loops do not dictionary-lookup
- * DefId. Capacity is reserved for the 50k GDD cap so the list does not grow
- * during a match.
+ * DefId. Capacity is reserved for the 10k hard cap (ADR 0004) so the list
+ * does not grow during a match.
  */
 
 public enum UnitOrder {
@@ -93,9 +93,11 @@ public sealed class UnitState {
     }
 }
 
-/// <summary>Swap-remove unit store with pre-reserved 50k slots.</summary>
+/// <summary>Swap-remove unit store. Playable target 8k @ 60 FPS; hard cap 10k (ADR 0004).</summary>
 public sealed class UnitStore {
-    public const int DefaultCapacity = 50_000;
+    public const int PlayableCap = UnitCaps.Playable;
+    public const int HardCap = UnitCaps.Hard;
+    public const int DefaultCapacity = HardCap;
 
     private readonly Dictionary<int, UnitState> _byId = new(DefaultCapacity);
     private readonly List<UnitState> _alive = new(DefaultCapacity);
@@ -110,12 +112,31 @@ public sealed class UnitStore {
 
     public void EnsureCapacity(int additional) {
         var need = _alive.Count + Math.Max(0, additional);
+        if (UnitCaps.EnforceHard) {
+            need = Math.Min(HardCap, need);
+        }
+
         if (_alive.Capacity < need) {
             _alive.Capacity = need;
         }
     }
 
+    public bool AtHardCap => UnitCaps.EnforceHard && _alive.Count >= HardCap;
+
+    public int SlotsLeft => UnitCaps.EnforceHard
+        ? Math.Max(0, HardCap - _alive.Count)
+        : int.MaxValue - _alive.Count;
+
     public UnitState Create(int playerId, string defId, FixedVector2 position, int hp) {
+        return TryCreate(playerId, defId, position, hp)
+            ?? throw new InvalidOperationException("Unit hard cap is " + HardCap + " (ADR 0004).");
+    }
+
+    public UnitState? TryCreate(int playerId, string defId, FixedVector2 position, int hp) {
+        if (AtHardCap) {
+            return null;
+        }
+
         var interned = string.IsInterned(defId) ?? string.Intern(defId);
         var unit = new UnitState {
             Id = new EntityId(_nextId++),

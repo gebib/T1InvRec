@@ -42,7 +42,7 @@ public sealed class ScaleBenchmark : IDisposable {
             return;
         }
 
-        var counts = new[] { 1000, 2000, 4000, 8000, 16000 };
+        var counts = new[] { 1000, 2000, 4000, 8000, 10000 };
         var log = new StringBuilder();
         log.AppendLine("T1 SCALE BENCH  (headless sim, 10 Hz ticks, no render)");
         log.AppendLine("count  scenario                         step_ms  sim  coll  path  combat  fog  snap  alloc_kb");
@@ -73,7 +73,7 @@ public sealed class ScaleBenchmark : IDisposable {
         }
 
         const double Budget10Hz = 100.0;
-        var counts = new[] { 4000, 8000, 16000, 24000, 32000, 40000, 50000 };
+        var counts = new[] { 1000, 2000, 4000, 8000, 10000 };
         var log = new StringBuilder();
         log.AppendLine("T1 SCALE CEILING  (headless Step only; 100 ms = 10 Hz budget)");
         log.AppendLine("scenario      count   step_ms   coll    path  combat    fog   snap  alloc_kb  under_budget");

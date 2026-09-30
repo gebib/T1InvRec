@@ -615,12 +615,14 @@ public sealed class Simulation {
             } else if (_data.HasUnit(finished.DefId)) {
                 var def = _data.Unit(finished.DefId);
                 if (ProductionSystem.TrySpawnBeside(PathGrid, Buildings, Units, playerId, def.Id, _data, out var spawn)) {
-                    var spawned = Units.Create(playerId, def.Id, spawn, def.MaxHp);
-                    if (def.CanCarryContainer) {
-                        spawned.Cargo = 0;
-                    }
+                    var spawned = Units.TryCreate(playerId, def.Id, spawn, def.MaxHp);
+                    if (spawned is not null) {
+                        if (def.CanCarryContainer) {
+                            spawned.Cargo = 0;
+                        }
 
-                    LastWorldEvents.Add(("unit_ready", spawn, playerId));
+                        LastWorldEvents.Add(("unit_ready", spawn, playerId));
+                    }
                 }
             }
 

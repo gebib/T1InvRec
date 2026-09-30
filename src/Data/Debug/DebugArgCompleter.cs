@@ -80,7 +80,8 @@ public static class DebugArgCompleter {
             or "freeze_the_game"
             or "turn_off_ai" or "turn_off_path_finding"
             or "turn_off_collision" or "turn_off_spatial_queries"
-            or "turn_off_combat" or "turn_off_movement";
+            or "turn_off_combat" or "turn_off_movement"
+            or "max_unit_limit_10k";
     }
 
     private static List<CompleteItem> AutoSkirmish(DebugRuntimeState runtime) {

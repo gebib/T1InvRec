@@ -321,8 +321,8 @@ export function App() {
               <span className="pill critical">red phase gate</span> only when that phase&apos;s exit criteria
               are honestly true. PT-00–PT-18 is the systems slice (keep those checks). PT-19–PT-21 prove
               logistics fun, readability, lockstep under load, and a measured scale ladder. After that,
-              leftover is atlas polish, remaining catalog/missions, remap, real Steam, 60fps min-spec 50k,
-              CGI — not missing systems.
+              leftover is atlas polish, remaining catalog/missions, remap, real Steam, 8k @ 60 FPS polish,
+              CGI — not missing systems. Playable target is 8,000 at 60 FPS; hard cap is 10,000 (ADR 0004).
             </p>
             <div className="legend">
               <span className="pill kind-read">■ READ</span>

@@ -4,12 +4,12 @@ using Microsoft.Xna.Framework.Graphics;
 namespace T1InvRec.Render.Instancing;
 
 /// <summary>
-///     50k-unit path: one static quad (stream 0) + a discard-mapped instance buffer (stream 1),
+///     8k/10k-unit path: one static quad (stream 0) + a discard-mapped instance buffer (stream 1),
 ///     drawn with <see cref="GraphicsDevice.DrawInstancedPrimitives"/>. Bypasses SpriteBatch.
 ///     All scratch arrays are allocated at construction; Upload/Draw do not hit the heap.
 /// </summary>
 public sealed class InstancedUnitRenderer : IDisposable {
-    public const int DefaultCapacity = 50_000;
+    public const int DefaultCapacity = 10_000;
     public const string EffectContentName = "Shaders/RtsInstancing";
 
     private readonly GraphicsDevice _device;

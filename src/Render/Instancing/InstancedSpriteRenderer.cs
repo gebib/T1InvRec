@@ -8,21 +8,21 @@ namespace T1InvRec.Render.Instancing;
 /*
  * File: src/Render/Instancing/InstancedSpriteRenderer.cs
  *
- * Live 50k unit path. One static quad (stream 0) + a discard-mapped DynamicVertexBuffer
+ * Live 8k/10k unit path (ADR 0004). One static quad (stream 0) + a discard-mapped DynamicVertexBuffer
  * of InstanceData (stream 1). GraphicsDevice.DrawInstancedPrimitives — no SpriteBatch.
  *
  * DrawSprite writes the next slot by index. Flush:
  *   1. Shadows (layer 0) grouped by atlas — sit under everything.
  *   2. Bodies (layer 1) sorted by screen Y, then consecutive atlas runs.
  *
- * Multiple atlases = multiple instanced draw calls (dozens), not 50k SpriteBatch
+ * Multiple atlases = multiple instanced draw calls (dozens), not one SpriteBatch per unit
  * sprites. Texture2DArray is the unused experiment in InstancedUnitRenderer;
  * DesktopGL ps_3_0 cannot sample arrays, so atlas UV slicing is the product path.
  */
 
 /// <summary>Allocation-free hardware-instanced 2D sprite pipeline.</summary>
 public sealed class InstancedSpriteRenderer : IDisposable {
-    public const int DefaultCapacity = 60_000;
+    public const int DefaultCapacity = 22_000;
     public const string EffectContentName = "Shaders/InstancedSprite";
     public const float LayerShadow = 0f;
     public const float LayerBody = 1f;

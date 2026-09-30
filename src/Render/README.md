@@ -12,7 +12,7 @@
 Render/
 ├── WorldRenderer.cs
 ├── Instancing/
-│   ├── InstancedSpriteRenderer.cs  LIVE atlas GPU instancing (50k / 60k buffer)
+│   ├── InstancedSpriteRenderer.cs  LIVE atlas GPU instancing (8k/10k path; ~22k buffer)
 │   ├── InstancedSpriteScene.cs     snapshot → cull → DrawSprite (no per-unit Update)
 │   ├── InstanceData.cs             64-byte instance stream
 │   ├── ViewCull.cs                 2D viewport AABB
