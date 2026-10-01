@@ -22,7 +22,7 @@ UI.ImGui/
 
 The paused **Editor** button (`ClientViewMode.Editor`) is **not** the in-match profiler. `t1_profiler true` draws a floating ImGui window on top of the **running** RTS loop (menus, loading, or gameplay). Sim keeps ticking. Window **X** is the same as `t1_profiler false`.
 
-The dashboard has a **System cuts** table (green = running, red = bypassed): AI, pathfinding, collision, spatial queries. Cuts skip work only — they do not crash. Multithreading is shown as N/A (lockstep is one thread). Same flags persist and also exist as terminal `turn_off_*` commands.
+The dashboard has a **System cuts** table (green = running, red = bypassed): AI, pathfinding, collision, spatial queries. Cuts skip work only — they do not crash. Multithreading is shown as N/A (lockstep is one thread). Same flags persist and also exist as terminal `turn_off_*` commands. Living-unit hard cap is terminal `max_unit_limit_10k` (default on), not an ImGui cut.
 
 | Piece | Path |
 |-------|------|

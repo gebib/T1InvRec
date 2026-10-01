@@ -322,7 +322,8 @@ export function App() {
               are honestly true. PT-00–PT-18 is the systems slice (keep those checks). PT-19–PT-21 prove
               logistics fun, readability, lockstep under load, and a measured scale ladder. After that,
               leftover is atlas polish, remaining catalog/missions, remap, real Steam, 8k @ 60 FPS polish,
-              CGI — not missing systems. Playable target is 8,000 at 60 FPS; hard cap is 10,000 (ADR 0004).
+              CGI — not missing systems. Playable target is 8,000 at 60 FPS; hard cap is 10,000
+              (ADR 0004; debug max_unit_limit_10k, default on).
             </p>
             <div className="legend">
               <span className="pill kind-read">■ READ</span>

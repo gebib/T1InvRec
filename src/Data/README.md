@@ -29,4 +29,6 @@ Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidat
 
 **`RtsProfiler`:** pooled hierarchical wall-clock (`t1_profiler`). Sim and Client wrap `using (RtsProfiler.Scope("…"))`. When tracking is off, a scope is a bool check (no GC). The ImGui window lives in `UI.ImGui`, not here.
 
+**Unit caps:** `Gameplay/UnitCaps.cs` — playable 8,000 @ 60 FPS, hard 10,000 (ADR 0004). Debug `max_unit_limit_10k [isEnabled]` (default **true**) is `UnitCaps.EnforceHard`. Off lifts the cap for this process only.
+
 **Why separate from Sim?** So tools can validate a data pack without spinning a full match, and so UI can look up strings without referencing Sim internals.

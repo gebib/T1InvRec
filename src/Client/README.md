@@ -32,4 +32,6 @@ Client/
 
 **Live profiler vs SpriteBatch telemetry:** `debug_hud [isEnabled]` is the SpriteBatch overlay from boot (FPS, GC, unit counts). `t1_profiler [isEnabled]` turns on `RtsProfiler` and the ImGui **Performance Analytics Dashboard** on the **running** match — it does not switch to Editor mode and does not pause Sim. Window X = `t1_profiler false`. The dashboard’s **System cuts** (green/red) isolate AI, pathfinding, collision, and spatial queries without crashing. See GDD `a3` §7.1 and `src/UI.ImGui/README.md`.
 
+**Unit cap:** product hard cap is 10,000 living units (ADR 0004). `max_unit_limit_10k [isEnabled]` (default **true**) enforces it. `max_unit_limit_10k false` lets `spawn_infantry` / `spawn_vehicle` / train go past 10k for this process.
+
 **Does not belong here:** simulation rules, JSON definitions, GDD docs.

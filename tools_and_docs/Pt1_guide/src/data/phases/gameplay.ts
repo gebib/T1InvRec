@@ -50,7 +50,7 @@ export const PHASE_PT19: Phase = {
         ),
         read(
           "pt19-r1",
-          "Playable target is 8,000 at 60 FPS (ADR 0004). Hard cap 10,000. No 50k army — that number is embryos / ore, not living units.",
+          "Playable target is 8,000 at 60 FPS (ADR 0004). Hard cap 10,000 (`max_unit_limit_10k` default true).",
           C,
           "First prove hundreds or a few thousand. Ugly placeholders are required. A successful result is not 'trucks move resources'.",
         ),
@@ -274,12 +274,12 @@ export const PHASE_PT21: Phase = {
   emoji: "📐",
   accent: "#bb9af7",
   summary:
-    "Gaps that belonged in PT-07/PT-16 plus the scale ladder. Do not replace existing checksum/replay/LAN — extend them. Playable target is 8k @ 60 FPS; hard cap is 10k (ADR 0004). There is no 50k army track.",
+    "Gaps that belonged in PT-07/PT-16 plus the scale ladder. Do not replace existing checksum/replay/LAN — extend them. Playable target is 8k @ 60 FPS; hard cap is 10k (ADR 0004).",
   exitCriteria: [
     "Recorded match replays at different render speeds with matching checkpoint hashes (and on a second machine if two PCs are available).",
     "Network impairment: latency/jitter/loss — match stays synced or fails with a clear desync; reconnect or documented gap.",
     "One late-joining spectator proved; 30 spectators are out.",
-    "Scale ladder recorded at 1k / 2k / 4k / 8k / 10k; cost curve and bottleneck written down. Pass includes 60 FPS at 8k as the ship goal (not yet met) and refuse-past-10k (ADR 0004).",
+    "Scale ladder recorded at 1k / 2k / 4k / 8k / 10k; cost curve and bottleneck written down. Pass includes 60 FPS at 8k and refuse-past-10k while max_unit_limit_10k is true (ADR 0004).",
     "Decision report: fun, clarity, control, interaction, determinism, performance, networking, scope.",
   ],
   subphases: [
@@ -360,14 +360,14 @@ export const PHASE_PT21: Phase = {
       [
         read(
           "pt21-e0",
-          "Playable target is 8,000 at 60 FPS. Hard cap is 10,000. Do not assume more simulated units than a human can command.",
+          "Playable target is 8,000 at 60 FPS. Hard cap is 10,000 (`max_unit_limit_10k` default true). Do not assume more simulated units than a human can command.",
           C,
         ),
         todo(
           "pt21-e1",
-          "Keep the scripted ladder. Rungs are 1k / 2k / 4k / 8k / 10k. There are no 16k–50k army rungs.",
+          "Keep the scripted ladder. Rungs are 1k / 2k / 4k / 8k / 10k.",
           C,
-          "Pass: 8k select+move is the 60 FPS ship goal (not yet met); 10k must refuse further spawn. Write the cost curve (sim vs path vs collision vs combat vs render). InstancedSpriteRenderer is already the live unit path. Measure with t1_profiler true; debug_hud is FPS/GC only.",
+          "Pass: 8k select+move at 60 FPS; 10k refuses further spawn while max_unit_limit_10k is true. Write the cost curve (sim vs path vs collision vs combat vs render). InstancedSpriteRenderer is already the live unit path. Measure with t1_profiler true; debug_hud is FPS/GC only.",
         ),
         todo(
           "pt21-e2",

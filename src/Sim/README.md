@@ -30,6 +30,8 @@ Sim/
 
 **Perf scopes:** `Simulation.Step` wraps `RtsProfiler.Scope("AI"|"Pathfinding"|"Collision"|"Combat")` from `Data.Debug` only. That is allowed. Do not take an ImGui dependency to “see” timings — `t1_profiler` draws in the client. Live isolate switches are `SimPerfCuts` (same assembly): a cut skips that work and never throws.
 
+**Unit store:** `UnitStore` refuses spawn past 10,000 while `UnitCaps.EnforceHard` is true (debug `max_unit_limit_10k`, default on). Production and debug spawn use `TryCreate`.
+
 **How others use it:** Client feeds validated commands each tick → Sim.Step → SnapshotBuilder → Render/Audio/HUD. Net replicates the **same commands** to every peer’s Sim.
 
 **Does not belong here:** drawing, sound, menus, Steam APIs.

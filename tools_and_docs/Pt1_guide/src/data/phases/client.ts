@@ -209,7 +209,7 @@ export const PHASE_PT04: Phase = {
         "pt04-t3",
         "Register module commands as those systems exist (table).",
         H,
-        "When fog exists, fog [isEnabled] turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu. Render: debug_hud [isEnabled] is the SpriteBatch telemetry overlay from boot; t1_profiler [isEnabled] is the live ImGui Performance Analytics Dashboard (does not pause the match). Window X = t1_profiler false. set_default_window_size [hd | 2k | widthxheight] sets the OS game window size (applied now, persisted as the next-launch default; drag-resize is not remembered).",
+        "When fog exists, fog [isEnabled] turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu. Render: debug_hud [isEnabled] is the SpriteBatch telemetry overlay from boot; t1_profiler [isEnabled] is the live ImGui Performance Analytics Dashboard (does not pause the match). Window X = t1_profiler false. set_default_window_size [hd | 2k | widthxheight] sets the OS game window size (applied now, persisted as the next-launch default; drag-resize is not remembered). Scale: max_unit_limit_10k [isEnabled] (default true) enforces the 10,000 living-unit hard cap.",
       ),
       todo(
         "pt04-t4",
