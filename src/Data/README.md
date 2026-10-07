@@ -27,7 +27,7 @@ Data/
 
 Boot prints `data_hash` and `simulation_hash` (see `Game1`). Tests: `DataValidationTests`, `DataHashTests`, `DebugTerminalTests`, `RtsProfilerTests`, `LetterboxMathTests`. Input layouts (gameplay remap shape, frozen menu chords, frozen text-edit) live in `Input/` — see GDD `a0` §9.
 
-**`RtsProfiler`:** pooled hierarchical wall-clock (`t1_profiler`). Sim and Client wrap `using (RtsProfiler.Scope("…"))`. When tracking is off, a scope is a bool check (no GC). The ImGui window lives in `UI.ImGui`, not here.
+**`RtsProfiler`:** pooled hierarchical wall-clock (`t1_profiler`). Sim and Client wrap `using (RtsProfiler.Scope("…"))`. When tracking is off, a scope is a bool check (no GC). The ImGui window lives in `UI.ImGui` and compiles out of Release (`T1DevTools` / `DevToolsBuild.Enabled`). Scopes stay in every build.
 
 **Unit caps:** `Gameplay/UnitCaps.cs` — playable 8,000 @ 60 FPS, hard 10,000 (ADR 0004). Debug `max_unit_limit_10k [isEnabled]` (default **true**) is `UnitCaps.EnforceHard`. Off lifts the cap for this process only.
 

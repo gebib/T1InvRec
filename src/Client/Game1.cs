@@ -41,8 +41,10 @@ public class Game1 : Game {
     private readonly UiRuntimeBootstrap _ui = new();
     private BackendApiClient? _backend;
     private CampaignProgressStore _campaign = null!;
+#if T1_DEVTOOLS
     private DebugSessionPrefsStore _debugPrefs = null!;
     private DebugCommandHistoryStore _debugHistory = null!;
+#endif
     private CodeFont? _codeFont;
     private DisplayPolicy _display = null!;
     private InputMap _input = null!;
@@ -56,9 +58,11 @@ public class Game1 : Game {
     private IAccountService _steam = null!;
     private OnlineSessionAdapter _steamSession = null!;
     private Texture2D? _steamAvatar;
-    private DebugTerminalOverlay _terminal = null!;
+    private readonly ClientDevTools _dev = new();
     private readonly InGameChatController _chat = new();
+#if T1_DEVTOOLS
     private bool _hpDebugWasOn;
+#endif
     private readonly RtsCursor _shellCursor = new();
     private Dictionary<string, Texture2D> _cursorTextures = new(StringComparer.OrdinalIgnoreCase);
     private SpriteFont _uiFont = null!;
@@ -90,8 +94,10 @@ public class Game1 : Game {
         _input = new InputMap(InputLayoutStore.LoadOrCreate());
         _campaign = CampaignProgressStore.LoadOrCreate();
         _prefs = UserPreferencesStore.LoadOrCreate();
+#if T1_DEVTOOLS
         _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
         _debugHistory = DebugCommandHistoryStore.LoadOrCreate();
+#endif
         // Temporary: start uncapped so t1_profiler can see true FPS. Options VSync / frame cap still apply this session.
         _prefs.Prefs.VSync = false;
         _prefs.Prefs.FrameCap = 0;
@@ -108,8 +114,18 @@ public class Game1 : Game {
 
         _steamSession = new OnlineSessionAdapter(_steam);
         UiLocalizationBridge.TrySetLocale(_prefs.Prefs.Locale);
-        _terminal = CreateTerminal();
+        LoadDataPack();
+#if T1_DEVTOOLS
+        _dev.Attach(CreateTerminal());
         _hpDebugWasOn = RtsProfiler.IsTrackingActive;
+#else
+        _dev.InitShip(
+            ReadVersion(),
+            _pack?.DataHash ?? "",
+            _pack?.SimulationHash ?? "",
+            _prefs.Prefs.FogOfWar,
+            _campaign.UnlockCampaigns);
+#endif
         ApplyInputBase();
         _backend = BackendApiClient.FromConfig();
         _studio = new StudioMenuClient(_backend);
@@ -126,7 +142,7 @@ public class Game1 : Game {
         _uiFont.DefaultCharacter = ' ';
         _pixel = UiPixel.Create(GraphicsDevice);
         _codeFont = CodeFont.Load();
-        _terminal.Font = _codeFont;
+        _dev.SetFont(_codeFont);
         var sdf = TryLoadEffect(UiSdfText.ContentName);
         var typeface = UiTypeface.Load();
         _ui.Initialize(GraphicsDevice, _spriteBatch, _uiFont, _pixel, sdf, typeface);
@@ -154,7 +170,7 @@ public class Game1 : Game {
         ApplyStoredDefaultWindow();
         _display.ApplyOsMinimumSize();
 
-        if (_terminal.Session.Runtime.AutoSkirmish) {
+        if (ClientDevTools.CompiledIn && _dev.Runtime.AutoSkirmish) {
             StartQuickySkirmish();
         }
 
@@ -186,15 +202,15 @@ public class Game1 : Game {
         _debugHud.BeginUpdate();
         InputListen.WindowActive = IsActive;
         UiCursor.BeginFrame();
-        _terminal.Session.TickWork();
-        _terminal.Session.Runtime.InMatch = _shell.InMatch;
-        _terminal.Session.Runtime.UnlockCampaigns = _campaign.UnlockCampaigns;
+        _dev.TickWork();
+        _dev.Runtime.InMatch = _shell.InMatch;
+        _dev.Runtime.UnlockCampaigns = _campaign.UnlockCampaigns;
         if (_ui.Host is { } host) {
             _input.InvertScrollVertical = host.Prefs.InvertScrollVertical;
             _input.InvertScrollHorizontal = host.Prefs.InvertScrollHorizontal;
         }
 
-        _input.Stack.OverlayCapturesKeys = _input.Stack.TerminalOpen && _terminal.KeyboardFocus;
+        _input.Stack.OverlayCapturesKeys = _input.Stack.TerminalOpen && _dev.KeyboardFocus;
         var inputEvents = _input.Update(gameTime);
         if (IsActive) {
             foreach (var evt in inputEvents) {
@@ -203,6 +219,10 @@ public class Game1 : Game {
             }
 
             if (evt.Action == InputAction.ToggleTerminal) {
+                if (!ClientDevTools.CompiledIn) {
+                    continue;
+                }
+
                 var wantOpen = !_input.Stack.TerminalOpen;
                 if (wantOpen) {
                     CloseChat();
@@ -210,7 +230,7 @@ public class Game1 : Game {
 
                 InputRouter.ToggleTerminal(_input.Stack);
                 if (wantOpen && _input.Stack.TerminalOpen) {
-                    _terminal.Open();
+                    _dev.Open();
                 }
 
                 continue;
@@ -243,10 +263,10 @@ public class Game1 : Game {
             }
         }
 
-        if (_input.Stack.TerminalOpen) {
-            _terminal.Update(gameTime, _ui.DesignPointer(), _ui.DesignWorkArea());
-            _input.Stack.OverlayCapturesKeys = _terminal.KeyboardFocus;
-            if (_terminal.Session.Runtime.ConsumeCloseOverlay()) {
+        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
+            _dev.Update(gameTime, _ui.DesignPointer(), _ui.DesignWorkArea());
+            _input.Stack.OverlayCapturesKeys = _dev.KeyboardFocus;
+            if (_dev.Runtime.ConsumeCloseOverlay()) {
                 if (_input.Stack.TerminalOpen) {
                     InputRouter.ToggleTerminal(_input.Stack);
                 }
@@ -255,7 +275,7 @@ public class Game1 : Game {
             _input.Stack.OverlayCapturesKeys = false;
         }
 
-        if (_terminal.Session.Runtime.ConsumeOpenCredits()) {
+        if (_dev.Runtime.ConsumeOpenCredits()) {
             if (!_shell.ShowsMenu) {
                 EnterMenu();
             }
@@ -263,7 +283,7 @@ public class Game1 : Game {
             _ui.OpenCredits();
         }
 
-        if (_terminal.Session.Runtime.ConsumeGotoScreen() is { } screen) {
+        if (_dev.Runtime.ConsumeGotoScreen() is { } screen) {
             if (!_shell.ShowsMenu) {
                 EnterMenu();
             }
@@ -271,30 +291,30 @@ public class Game1 : Game {
             _ui.Host?.Goto(screen);
         }
 
-        if (_terminal.Session.Runtime.ConsumeQuickySkirmish()) {
+        if (_dev.Runtime.ConsumeQuickySkirmish()) {
             StartQuickySkirmish();
         }
 
-        _match.ShowDebugInfo = _terminal.Session.Runtime.ShowDebugInfo;
+        _match.ShowDebugInfo = _dev.Runtime.ShowDebugInfo;
         if (_shell.InMatch) {
-            var runtime = _terminal.Session.Runtime;
+            var runtime = _dev.Runtime;
             _match.FreezeGame = runtime.FreezeGame;
             _match.GameSpeed = MatchGameSpeed();
-            _match.DayNightSpeed = DebugTimeScale.Multiplier(_terminal.Session.Runtime.DayNightCycleSpeed);
+            _match.DayNightSpeed = DebugTimeScale.Multiplier(_dev.Runtime.DayNightCycleSpeed);
             _match.SyncDayClock(runtime.FreezeDay, runtime.JumpTimeOfDay);
             runtime.JumpTimeOfDay = null;
             runtime.TimeOfDay = _match.TimeOfDay;
-            _match.ShowTileGrid = _terminal.Session.Runtime.ShowTileGrid;
-            _match.ShowCollisionBox = _terminal.Session.Runtime.ShowCollisionBox;
-            _match.PanUnbound = _terminal.Session.Runtime.PanUnbound;
-            _match.FogOfWar = _terminal.Session.Runtime.FogOfWar;
-            _match.HearEnemyBaseControl = _terminal.Session.Runtime.HearEnemyBaseControl;
-            _match.DisableCooldowns = _terminal.Session.Runtime.DisableCooldown;
-            _match.AutoSkirmish = _terminal.Session.Runtime.AutoSkirmish;
-            _match.AutoSkirmishDifficulty = _terminal.Session.Runtime.AutoSkirmishDifficulty;
+            _match.ShowTileGrid = _dev.Runtime.ShowTileGrid;
+            _match.ShowCollisionBox = _dev.Runtime.ShowCollisionBox;
+            _match.PanUnbound = _dev.Runtime.PanUnbound;
+            _match.FogOfWar = _dev.Runtime.FogOfWar;
+            _match.HearEnemyBaseControl = _dev.Runtime.HearEnemyBaseControl;
+            _match.DisableCooldowns = _dev.Runtime.DisableCooldown;
+            _match.AutoSkirmish = _dev.Runtime.AutoSkirmish;
+            _match.AutoSkirmishDifficulty = _dev.Runtime.AutoSkirmishDifficulty;
             _match.AutoSkirmishMapLabel = AutoSkirmishMaps.Status(
-                _terminal.Session.Runtime, AutoSkirmishMaps.ForRuntime(_terminal.Session.Runtime))
-                + "  " + AutoSkirmishColors.Status(_terminal.Session.Runtime);
+                _dev.Runtime, AutoSkirmishMaps.ForRuntime(_dev.Runtime))
+                + "  " + AutoSkirmishColors.Status(_dev.Runtime);
             _match.UiScale = DisplayResolutions.UiScale(_prefs.Prefs.Resolution);
         }
 
@@ -303,7 +323,7 @@ public class Game1 : Game {
         } else if (_shell.ShowsPauseChrome) {
             _ui.UpdatePause(gameTime);
         } else if (_shell.ShowsWorld) {
-            var playable = !_shell.ShowsPauseChrome && !_terminal.Session.Runtime.FreezeGame;
+            var playable = !_shell.ShowsPauseChrome && !_dev.Runtime.FreezeGame;
             var acceptInput = playable;
             var events = acceptInput && IsActive ? inputEvents : [];
             var mouse = DeviceInput.Mouse();
@@ -343,10 +363,12 @@ public class Game1 : Game {
 
         UiCursor.Apply();
         _debugHud.EndUpdate();
+#if T1_DEVTOOLS
         if (_hpDebugWasOn != RtsProfiler.IsTrackingActive) {
             _hpDebugWasOn = RtsProfiler.IsTrackingActive;
-            _terminal.Session.Runtime.PersistSession?.Invoke();
+            _dev.Runtime.PersistSession?.Invoke();
         }
+#endif
 
         base.Update(gameTime);
         PumpSdlText();
@@ -385,7 +407,7 @@ public class Game1 : Game {
         }
 
         _debugHud.EndDraw(GraphicsDevice);
-        if (_terminal.Session.Runtime.ShowDebugInfo && _codeFont is { } debugFont) {
+        if (_dev.Runtime.ShowDebugInfo && _codeFont is { } debugFont) {
             var vp = GraphicsDevice.Viewport;
             var area = new Rectangle(vp.X, vp.Y, vp.Width, vp.Height);
             if (_shell.ShowsWorld) {
@@ -398,15 +420,17 @@ public class Game1 : Game {
         }
 
         using (RtsProfiler.Scope("ImGui")) {
+#if T1_DEVTOOLS
             if (!_shell.ShowsEditor) {
                 _editor.DrawLiveOverlay(gameTime, _spriteBatch, IsActive);
             }
+#endif
         }
 
         RtsProfiler.EndFrame();
 
-        if (_input.Stack.TerminalOpen) {
-            _ui.DrawOverlay(_terminal.Draw);
+        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
+            _ui.DrawOverlay(_dev.Draw);
         }
 
         DrawShellCursor();
@@ -518,7 +542,7 @@ public class Game1 : Game {
     }
 
     private void ApplyVideoPrefs(UserPrefs prefs) {
-        var runtime = _terminal.Session.Runtime;
+        var runtime = _dev.Runtime;
         if (!prefs.IsFullscreen && runtime.GameWindow.HasSize) {
             _display.ApplyPreferred(runtime.GameWindow.Width, runtime.GameWindow.Height, false, prefs.VSync);
         } else {
@@ -539,7 +563,7 @@ public class Game1 : Game {
             return;
         }
 
-        var runtime = _terminal.Session.Runtime;
+        var runtime = _dev.Runtime;
         if (!runtime.GameWindow.HasSize) {
             return;
         }
@@ -548,7 +572,7 @@ public class Game1 : Game {
     }
 
     private void ApplyDefaultWindowSize(int width, int height) {
-        var runtime = _terminal.Session.Runtime;
+        var runtime = _dev.Runtime;
         var desktop = DisplayPolicy.NativeDesktopSize();
         var box = DebugWindowSize.Centered(width, height, desktop.Width, desktop.Height);
         runtime.GameWindow = box;
@@ -571,7 +595,7 @@ public class Game1 : Game {
             _input.Stack.Push(InputContext.Text);
         }
 
-        if (terminal) {
+        if (terminal && ClientDevTools.CompiledIn) {
             _input.Stack.Push(InputContext.Terminal);
         }
     }
@@ -646,7 +670,7 @@ public class Game1 : Game {
     ///     survives a new match and a client restart.
     /// </summary>
     private void ApplyMatchDayClock() {
-        var runtime = _terminal.Session.Runtime;
+        var runtime = _dev.Runtime;
         if (runtime.FreezeDay) {
             _match.SyncDayClock(true, runtime.TimeOfDay);
             runtime.JumpTimeOfDay = null;
@@ -657,7 +681,7 @@ public class Game1 : Game {
     }
 
     private float MatchGameSpeed() {
-        var debug = _terminal.Session.Runtime.GameSpeedSetting;
+        var debug = _dev.Runtime.GameSpeedSetting;
         if (debug != DebugTimeScale.Default) {
             return DebugTimeScale.Multiplier(debug);
         }
@@ -670,7 +694,7 @@ public class Game1 : Game {
     private void StartQuickySkirmish() {
         _ui.ExitPause();
         var setup = MatchSetup.DefaultSkirmish();
-        var runtime = _terminal.Session.Runtime;
+        var runtime = _dev.Runtime;
         var maps = AutoSkirmishMaps.ForRuntime(runtime);
         var chosen = AutoSkirmishMaps.TakeForLaunch(runtime, maps);
         var difficulty = AiDifficultyCatalog.FromLevel(runtime.AutoSkirmishDifficulty);
@@ -694,13 +718,21 @@ public class Game1 : Game {
         OnMatchRequested(new MatchLaunch { Setup = setup });
     }
 
-    private DebugTerminalOverlay CreateTerminal() {
+    private void LoadDataPack() {
         try {
             _pack = new DataLoader().Load();
         } catch (Exception ex) {
             Trace.WriteLine("T1InvRec data pack failed: " + ex.Message);
         }
 
+        if (_pack is not null) {
+            Trace.WriteLine($"T1InvRec data_hash={_pack.DataHash}");
+            Trace.WriteLine($"T1InvRec simulation_hash={_pack.SimulationHash}");
+        }
+    }
+
+#if T1_DEVTOOLS
+    private DebugTerminalOverlay CreateTerminal() {
         var runtime = new DebugRuntimeState {
             Version = ReadVersion(),
             UnlockCampaigns = _campaign.UnlockCampaigns,
@@ -803,11 +835,6 @@ public class Game1 : Game {
         };
         SimPerfCuts.Persist = () => runtime.PersistSession?.Invoke();
 
-        if (_pack is not null) {
-            Trace.WriteLine($"T1InvRec data_hash={_pack.DataHash}");
-            Trace.WriteLine($"T1InvRec simulation_hash={_pack.SimulationHash}");
-        }
-
         var session = new DebugTerminalSession(DebugCommandCatalog.CreateDefault(), runtime);
         session.PumpWorkExternally = true;
         session.History.Load(_debugHistory.State.Lines, _debugHistory.State.FamilyUses);
@@ -818,6 +845,7 @@ public class Game1 : Game {
         UiNavTrace.Sink = line => session.WriteLine(line, DebugLogKind.Group);
         return new DebugTerminalOverlay(session);
     }
+#endif
 
     private void LoadCursors() {
         foreach (var tex in _cursorTextures.Values) {
@@ -921,7 +949,7 @@ public class Game1 : Game {
             return;
         }
 
-        if (_input.Stack.TerminalOpen && _terminal.KeyboardFocus) {
+        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen && _dev.KeyboardFocus) {
             var keyboard = DeviceInput.Keyboard();
             var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
                             || keyboard.IsKeyDown(Keys.RightControl)
@@ -936,7 +964,7 @@ public class Game1 : Game {
                 return;
             }
 
-            _terminal.Session.InsertText(text);
+            _dev.InsertText(text);
             return;
         }
 
@@ -953,13 +981,13 @@ public class Game1 : Game {
             return;
         }
 
-        if (_input.Stack.TerminalOpen && _terminal.KeyboardFocus) {
+        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen && _dev.KeyboardFocus) {
             var keyboard = DeviceInput.Keyboard();
             var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
                             || keyboard.IsKeyDown(Keys.RightControl)
                             || keyboard.IsKeyDown(Keys.LeftAlt)
                             || keyboard.IsKeyDown(Keys.RightAlt);
-            _terminal.OnTextInput(character, ctrlOrAlt);
+            _dev.OnTextInput(character, ctrlOrAlt);
             return;
         }
 
@@ -1035,7 +1063,7 @@ public class Game1 : Game {
             return Rectangle.Empty;
         }
 
-        var panel = _terminal.PanelRect();
+        var panel = _dev.PanelRect();
         var vp = GraphicsDevice.Viewport;
         var fit = LetterboxMath.Fit(vp.Width, vp.Height);
         var (x0, y0) = fit.DesignToScreen(panel.X, panel.Y);

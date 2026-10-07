@@ -1,3 +1,4 @@
+#if T1_DEVTOOLS
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -512,3 +513,4 @@ public static class PerformancePanel {
         }
     }
 }
+#endif

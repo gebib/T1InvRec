@@ -1,3 +1,4 @@
+#if T1_DEVTOOLS
 using FontStashSharp;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -827,3 +828,4 @@ public sealed class DebugTerminalOverlay {
         return washes;
     }
 }
+#endif

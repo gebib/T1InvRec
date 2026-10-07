@@ -1,6 +1,6 @@
 # `UI.ImGui` — editor & debug overlays
 
-🛠️ **Developer tools only.** Map/scenario editors and in-match debug panels (ImGui.NET). Never ship this as the player menu path.
+🛠️ **Editor + debug.** Map/scenario editors **ship**. The in-match `t1_profiler` dashboard compiles out of Release (`T1DevTools` off). Never use ImGui as the player menu path.
 
 |                          |                                             |
 |--------------------------|---------------------------------------------|

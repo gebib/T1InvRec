@@ -15,14 +15,26 @@ public sealed class ImGuiHost : IDisposable {
     private bool _ready;
 
     public bool WantCaptureMouse =>
+#if T1_DEVTOOLS
         _ready && RtsProfiler.IsTrackingActive && ImGuiNET.ImGui.GetIO().WantCaptureMouse;
+#else
+        false;
+#endif
 
     public bool WantCaptureKeyboard =>
+#if T1_DEVTOOLS
         _ready && RtsProfiler.IsTrackingActive && ImGuiNET.ImGui.GetIO().WantCaptureKeyboard;
+#else
+        false;
+#endif
 
-    /// <summary>Profiler window in backbuffer pixels. Empty when tracking is off.</summary>
+    /// <summary>Profiler window in backbuffer pixels. Empty when tracking is off or compiled out.</summary>
     public Rectangle OverlayBounds =>
+#if T1_DEVTOOLS
         _ready && RtsProfiler.IsTrackingActive ? PerformancePanel.LastScreenRect : default;
+#else
+        default;
+#endif
 
     public void Dispose() {
         _renderer.Dispose();
@@ -43,9 +55,15 @@ public sealed class ImGuiHost : IDisposable {
 
     /// <returns>True when the user chose to exit back to the main menu.</returns>
     public bool Draw(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput = true) {
+        if (!_ready) {
+            return false;
+        }
+
         _renderer.BeginFrame(gameTime, updateInput);
         var exitRequested = DrawEditorWindow();
+#if T1_DEVTOOLS
         PerformancePanel.Draw();
+#endif
         _renderer.EndFrame(spriteBatch);
         return exitRequested;
     }
@@ -55,6 +73,9 @@ public sealed class ImGuiHost : IDisposable {
     ///     Does not switch to editor mode and does not freeze sim.
     /// </summary>
     public void DrawLiveOverlay(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput) {
+#if !T1_DEVTOOLS
+        return;
+#else
         if (!_ready || !RtsProfiler.IsTrackingActive) {
             return;
         }
@@ -64,6 +85,7 @@ public sealed class ImGuiHost : IDisposable {
         PerformancePanel.Draw();
         _renderer.EndFrame(spriteBatch);
         spriteBatch.End();
+#endif
     }
 
     private static bool DrawEditorWindow() {
