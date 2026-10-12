@@ -263,7 +263,7 @@ export function App() {
             const all = phaseTaskIds(p).length;
             const phaseActive = activeId === p.id || p.subphases.some((s) => s.id === activeId);
             return (
-              <div key={p.id} className="side-group">
+              <div key={p.id} className="side-group" style={{ ["--phase" as string]: p.accent }}>
                 <button
                   type="button"
                   id={`nav-${p.id}`}
@@ -347,7 +347,7 @@ export function App() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>Settings</h2>
             <div className="row">
-              Dark theme is Tokyo Night. Chrome accent only — importance stays coral / orange.
+              Graphite theme. Chrome accent only — phase tints and importance colors stay fixed.
               <div className="accents">
                 {ACCENTS.map((a) => (
                   <button

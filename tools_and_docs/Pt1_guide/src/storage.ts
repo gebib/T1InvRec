@@ -25,7 +25,7 @@ export interface GuideSnapshot {
   ui: UiState;
 }
 
-const DEFAULT_SETTINGS: GuideSettings = { accent: "tokyo", textScale: 1 };
+const DEFAULT_SETTINGS: GuideSettings = { accent: "copper", textScale: 1 };
 
 const DEFAULT_UI: UiState = {
   settingsOpen: false,
@@ -45,7 +45,7 @@ function asProgress(value: unknown): ProgressMap {
 function asSettings(value: unknown): GuideSettings {
   const parsed = (value ?? {}) as Partial<GuideSettings>;
   return {
-    accent: accentById(parsed.accent ?? "tokyo").id,
+    accent: accentById(parsed.accent ?? "copper").id,
     textScale: typeof parsed.textScale === "number" ? parsed.textScale : 1,
   };
 }

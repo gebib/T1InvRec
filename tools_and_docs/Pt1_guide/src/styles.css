@@ -1,24 +1,25 @@
 :root {
-  --bg: #1a1b26;
-  --bg-elev: #16161e;
-  --bg-panel: #24283b;
-  --line: #3b4261;
-  --text: #c0caf5;
-  --text-bright: #dce1fb;
-  --muted: #565f89;
-  --comment: #9aa5ce;
-  --accent: #7aa2f7;
-  --accent-dim: #3d59a1;
+  --bg: #14161a;
+  --bg-elev: #0e1014;
+  --bg-panel: #1c1f26;
+  --line: #2e3340;
+  --text: #d6d2c8;
+  --text-bright: #ebe6dc;
+  --muted: #6e6a62;
+  --comment: #a39e92;
+  --accent: #c4a574;
+  --accent-dim: #6e5530;
   --top-h: 56px;
   --side-w: 300px;
   --font: Consolas, "Cascadia Mono", "Courier New", monospace;
   --scale: 1;
-  --crit: #f7768e;
-  --high: #ff9e64;
-  --norm: #c0caf5;
-  --low: #565f89;
-  --cyan: #7dcfff;
-  --green: #9ece6a;
+  --crit: #c45c5c;
+  --high: #d4894a;
+  --norm: #d6d2c8;
+  --low: #6e6a62;
+  --cyan: #6a9e9a;
+  --green: #8aaa6a;
+  --phase: #7a7468;
 }
 
 * { box-sizing: border-box; }
@@ -169,16 +170,15 @@ button, input, select, textarea {
   width: 100%;
   background: transparent;
   border: 0;
-  border-left: 4px solid transparent;
+  border-left: 4px solid color-mix(in srgb, var(--phase, var(--accent)) 55%, transparent);
   color: var(--text);
   padding: 8px 12px 8px 10px;
   cursor: pointer;
 }
-.side-phase:hover { background: #1f2335; }
+.side-phase:hover { background: #1a1d24; }
 .side-phase.active {
-  background: color-mix(in srgb, var(--accent) 18%, var(--bg-elev));
-  border-left-color: var(--accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--phase, var(--accent)) 22%, var(--bg-elev));
+  border-left-color: var(--phase, var(--accent));
 }
 .side-num {
   color: var(--cyan);
@@ -219,10 +219,10 @@ button, input, select, textarea {
   cursor: pointer;
   font-size: calc(12px * var(--scale));
 }
-.side-sub:hover { background: #1f2335; color: var(--text); }
+.side-sub:hover { background: #1a1d24; color: var(--text); }
 .side-sub.active {
-  background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
-  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--phase, var(--accent)) 16%, var(--bg-elev));
+  border-left-color: var(--phase, var(--accent));
   color: var(--accent);
   font-weight: 700;
 }
@@ -246,7 +246,7 @@ button, input, select, textarea {
   font-weight: 700;
 }
 .hero p { margin: 0 0 8px; color: var(--comment); }
-.hero strong { color: var(--cyan); }
+.hero strong { color: var(--accent); }
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -478,7 +478,7 @@ table.data td { color: var(--text); }
 .modal-back {
   position: fixed;
   inset: 0;
-  background: rgba(10, 10, 20, 0.72);
+  background: rgba(8, 8, 12, 0.72);
   z-index: 50;
   display: flex;
   align-items: center;

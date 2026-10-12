@@ -7,23 +7,39 @@ export interface AccentTheme {
   bar: string;
 }
 
-/** Tokyo Night–family accents (popular dark IDE look). Sakura is the only reddish chrome option. */
+/** Graphite / copper chrome — same set as T1EengineImplGuide. */
 export const ACCENTS: AccentTheme[] = [
-  { id: "tokyo", label: "Tokyo Blue", accent: "#7aa2f7", bar: "#3d59a1" },
-  { id: "cyan", label: "Cyan", accent: "#7dcfff", bar: "#2a6a80" },
-  { id: "violet", label: "Violet", accent: "#bb9af7", bar: "#5a3d8a" },
-  { id: "green", label: "Green", accent: "#9ece6a", bar: "#3d6b2a" },
-  { id: "gold", label: "Gold", accent: "#e0af68", bar: "#7a5a28" },
-  { id: "sakura", label: "Sakura", accent: "#f7768e", bar: "#7a3040" },
+  { id: "copper", label: "Copper", accent: "#c4a574", bar: "#6e5530" },
+  { id: "steel", label: "Steel", accent: "#8aa0b8", bar: "#3d4d5e" },
+  { id: "ember", label: "Ember", accent: "#d4894a", bar: "#6e4320" },
+  { id: "moss", label: "Moss", accent: "#8aaa6a", bar: "#3d5428" },
+  { id: "violet", label: "Violet", accent: "#9a86b8", bar: "#4a3d5e" },
+  { id: "teal", label: "Teal", accent: "#5aaa9a", bar: "#2a544c" },
 ];
 
+/** Dull phase tints — same domain palette as T1EengineImplGuide. */
+export const PHASE_TINT = {
+  foundation: "#7a7468",
+  graphics: "#8a5555",
+  ecs: "#4d6d8a",
+  sim: "#8a7348",
+  ui: "#6d558a",
+  integrate: "#8a7a40",
+  net: "#3d7a68",
+  validate: "#4d7878",
+} as const;
+
 const LEGACY: Record<string, AccentId> = {
-  crimson: "sakura",
-  ember: "gold",
-  rose: "sakura",
-  wine: "sakura",
-  infrared: "sakura",
-  copper: "gold",
+  tokyo: "steel",
+  cyan: "teal",
+  green: "moss",
+  gold: "ember",
+  sakura: "ember",
+  crimson: "ember",
+  rose: "ember",
+  wine: "ember",
+  infrared: "ember",
+  copper: "copper",
 };
 
 export function accentById(id: string): AccentTheme {

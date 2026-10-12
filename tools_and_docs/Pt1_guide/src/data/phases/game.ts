@@ -1,3 +1,4 @@
+import { PHASE_TINT } from "../../themes";
 import type { Phase } from "../../types";
 import { C, H, L, N, confirm, read, sub, todo } from "../helpers";
 
@@ -6,7 +7,7 @@ export const PHASE_PT07: Phase = {
   num: "PT-07",
   title: "Simulation core",
   emoji: "⚙️",
-  accent: "#2ac3de",
+  accent: PHASE_TINT.sim,
   summary:
     "Headless deterministic RTS brain. Same inputs + same data hash ⇒ same checksum. Tests before pretty pictures. This is a library: tests/T1InvRec.Tests can tick it with no window.",
   exitCriteria: [
@@ -86,7 +87,7 @@ export const PHASE_PT08: Phase = {
   num: "PT-08",
   title: "Roster & tech trees in Sim",
   emoji: "🌳",
-  accent: "#7aa2f7",
+  accent: PHASE_TINT.sim,
   summary:
     "The freeze roster is playable in headless tests: T1 → tech building → T2 unit → start charging a superweapon for each faction.",
   exitCriteria: [
@@ -146,7 +147,7 @@ export const PHASE_PT09: Phase = {
   num: "PT-09",
   title: "Maps, camera, fog, render boxes",
   emoji: "🗺️",
-  accent: "#bb9af7",
+  accent: PHASE_TINT.graphics,
   summary:
     "Seven real maps (ugly OK). Camera, LOD facings (32/16/8), fog (no re-fog). Units can be boxes with a facing triangle until atlases land.",
   exitCriteria: [
@@ -191,7 +192,7 @@ export const PHASE_PT10: Phase = {
   num: "PT-10",
   title: "Offline skirmish loop",
   emoji: "🎮",
-  accent: "#9ece6a",
+  accent: PHASE_TINT.sim,
   summary:
     "First complete match: menu → setup → play vs AI → victory/defeat → back to menu. All three factions. Do not copy the frozen patch skirmish demo — rebuild through this path.",
   exitCriteria: [
@@ -233,7 +234,7 @@ export const PHASE_PT11: Phase = {
   num: "PT-11",
   title: "Campaign (2 missions × 3)",
   emoji: "📖",
-  accent: "#e0af68",
+  accent: PHASE_TINT.integrate,
   summary:
     "Six missions, real scripts. Completing M2 wins that faction's campaign. Completing all three plays credits. UFO includes a defector special beat.",
   exitCriteria: [
@@ -276,7 +277,7 @@ export const PHASE_PT12: Phase = {
   num: "PT-12",
   title: "Spatial audio",
   emoji: "🔊",
-  accent: "#7dcfff",
+  accent: PHASE_TINT.graphics,
   summary:
     "Few clips, correct world. Camera listener + zoom attenuation. Playlist polish is production.",
   exitCriteria: [
@@ -317,7 +318,7 @@ export const PHASE_PT13: Phase = {
   num: "PT-13",
   title: "Superweapons & placeholder VFX",
   emoji: "☢️",
-  accent: "#f7768e",
+  accent: PHASE_TINT.graphics,
   summary:
     "If it explodes in the GDD, you hear it and you see something — even a scaling sphere and a flash.",
   exitCriteria: [
@@ -348,7 +349,7 @@ export const PHASE_PT14: Phase = {
   num: "PT-14",
   title: "Speedrun, credits, persistence",
   emoji: "⏱️",
-  accent: "#ff9e64",
+  accent: PHASE_TINT.integrate,
   summary:
     "Speedrun uses only the two missions per faction. Credits and post-game always run the real routine. Mid-mission SP save is in scope (locked decision).",
   exitCriteria: [

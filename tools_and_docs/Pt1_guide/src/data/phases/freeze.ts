@@ -1,3 +1,4 @@
+import { PHASE_TINT } from "../../themes";
 import type { Phase } from "../../types";
 import { C, H, N, confirm, read, sub, todo } from "../helpers";
 import {
@@ -26,7 +27,7 @@ export const PHASE_PT00: Phase = {
   num: "PT-00",
   title: "Scope freeze",
   emoji: "🧊",
-  accent: "#7aa2f7",
+  accent: PHASE_TINT.foundation,
   summary:
     "Read and agree the contract before any prototype code. This web app is the only Prototype 1 roadmap. GDD a5 is full production — do not use it as the daily order. Tick Read/Confirm rows after you absorb them. Do-this rows are the few actions this freeze actually needs.",
   exitCriteria: [
@@ -278,7 +279,7 @@ export const PHASE_PT01: Phase = {
   num: "PT-01",
   title: "Foundation on a3_patch_and_feature",
   emoji: "🏗️",
-  accent: "#7dcfff",
+  accent: PHASE_TINT.foundation,
   summary:
     "Forked from major (clean boilerplate, not the patch skirmish demo). Verify the foundation. Do not rebuild it. Studio HTTP is tools_and_docs/T1_Infrastructure.",
   exitCriteria: [

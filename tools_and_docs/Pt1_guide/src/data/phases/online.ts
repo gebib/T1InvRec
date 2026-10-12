@@ -1,3 +1,4 @@
+import { PHASE_TINT } from "../../themes";
 import type { Phase } from "../../types";
 import { C, H, L, read, sub, todo } from "../helpers";
 
@@ -6,7 +7,7 @@ export const PHASE_PT15: Phase = {
   num: "PT-15",
   title: "Backend on another computer",
   emoji: "🖥️",
-  accent: "#7aa2f7",
+  accent: PHASE_TINT.net,
   summary:
     "Finished online shape: T1_Infrastructure (or production) on a second PC. The game must not care that it is 'only' your LAN — APIs are the real ones.",
   exitCriteria: [
@@ -62,7 +63,7 @@ export const PHASE_PT16: Phase = {
   num: "PT-16",
   title: "LAN lockstep",
   emoji: "🔗",
-  accent: "#73daca",
+  accent: PHASE_TINT.net,
   summary:
     "Two clients, one match, same checksum. This is the multiplayer, not a polish pass.",
   exitCriteria: [
@@ -94,7 +95,7 @@ export const PHASE_PT17: Phase = {
   num: "PT-17",
   title: "Online modes (finished shape)",
   emoji: "🌐",
-  accent: "#bb9af7",
+  accent: PHASE_TINT.net,
   summary:
     "Every online menu does what it will do at ship, against your second-PC backend. Steam can still be DevAccount as long as UI and Net session are the real ones.",
   exitCriteria: [
@@ -136,7 +137,7 @@ export const PHASE_PT18: Phase = {
   num: "PT-18",
   title: "Prototype acceptance",
   emoji: "✅",
-  accent: "#c0caf5",
+  accent: PHASE_TINT.validate,
   summary:
     "Systems-slice acceptance (menus, HUD, spine, 6 missions, speedrun, LAN/studio). Gameplay-fun / logistics / 8k-scale proofs continue in PT-19–PT-21 — do not uncheck this gate for those. After PT-21, leftover is atlas, remaining catalog/missions, remap, real platform SDK, 8k @ 60 FPS polish, CGI.",
   exitCriteria: [

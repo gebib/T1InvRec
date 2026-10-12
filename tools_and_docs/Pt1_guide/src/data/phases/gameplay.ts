@@ -1,3 +1,4 @@
+import { PHASE_TINT } from "../../themes";
 import type { Phase } from "../../types";
 import { C, H, confirm, read, sub, todo } from "../helpers";
 import {
@@ -20,7 +21,7 @@ export const PHASE_PT19: Phase = {
   num: "PT-19",
   title: "Logistics warfare slice",
   emoji: "🚛",
-  accent: "#e0af68",
+  accent: PHASE_TINT.sim,
   summary:
     "The missing fun hypothesis: physical supply (ISO containers) creates strategy, not chores. Ugly vertical slice: trucks, parachute, sea, engineers, capturable oil, depleting ore. Do not rebuild menus, campaigns, or lockstep — reuse PT-00–PT-18.",
   exitCriteria: [
@@ -204,7 +205,7 @@ export const PHASE_PT20: Phase = {
   num: "PT-20",
   title: "Fun experiments",
   emoji: "🧪",
-  accent: "#9ece6a",
+  accent: PHASE_TINT.integrate,
   summary:
     "Playtests, not extra roster. Pass/fail is whether logistics competes with attacking the army, and whether testers see the supply problem without a tutorial.",
   exitCriteria: [
@@ -272,7 +273,7 @@ export const PHASE_PT21: Phase = {
   num: "PT-21",
   title: "Proof: lockstep, scale, decision report",
   emoji: "📐",
-  accent: "#bb9af7",
+  accent: PHASE_TINT.validate,
   summary:
     "Gaps that belonged in PT-07/PT-16 plus the scale ladder. Do not replace existing checksum/replay/LAN — extend them. Playable target is 8k @ 60 FPS; hard cap is 10k (ADR 0004).",
   exitCriteria: [

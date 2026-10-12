@@ -3,7 +3,7 @@ export type Importance = "critical" | "high" | "normal" | "low";
 /** How the row is used in the guide. Tick after you did that kind of work. */
 export type TaskKind = "read" | "confirm" | "todo";
 
-export type AccentId = "tokyo" | "cyan" | "violet" | "green" | "sakura" | "gold";
+export type AccentId = "copper" | "steel" | "ember" | "moss" | "violet" | "teal";
 
 export interface Task {
   id: string;

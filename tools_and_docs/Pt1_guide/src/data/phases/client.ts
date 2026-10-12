@@ -1,3 +1,4 @@
+import { PHASE_TINT } from "../../themes";
 import type { Phase } from "../../types";
 import { C, H, L, N, confirm, read, sub, todo } from "../helpers";
 import { TABLE_DEBUG, TABLE_INPUT } from "../tables";
@@ -7,7 +8,7 @@ export const PHASE_PT02: Phase = {
   num: "PT-02",
   title: "Data definitions",
   emoji: "📋",
-  accent: "#bb9af7",
+  accent: PHASE_TINT.ecs,
   summary:
     "First real implementation. Stub C# types already exist (empty TODO classes in src/Data). Fill them and add JSON under content/T1InvRec/Data/. Adding a unit later should be JSON + sprites, not new C# types.",
   exitCriteria: [
@@ -82,7 +83,7 @@ export const PHASE_PT03: Phase = {
   num: "PT-03",
   title: "Input architecture",
   emoji: "⌨️",
-  accent: "#9ece6a",
+  accent: PHASE_TINT.ui,
   summary:
     "Full GDD default keyboard/mouse map behind an action map. Remap UI is production — action names must already exist so remap is data later, not a rewrite.",
   exitCriteria: [
@@ -163,7 +164,7 @@ export const PHASE_PT04: Phase = {
   num: "PT-04",
   title: "Client shell & debug terminal",
   emoji: "🖥️",
-  accent: "#e0af68",
+  accent: PHASE_TINT.ui,
   summary:
     "One exe, view modes, and a typed debug terminal that works even before the world exists. Expand commands as systems come online; register them from modules, do not hard-code a giant switch in Game1.",
   exitCriteria: [
@@ -225,7 +226,7 @@ export const PHASE_PT05: Phase = {
   num: "PT-05",
   title: "Menu system",
   emoji: "🎛️",
-  accent: "#ff9e64",
+  accent: PHASE_TINT.ui,
   summary:
     "Production technique, placeholder atlas. Every button either works or is visibly locked. Online screens are real flows against the backend (show connection state if the other PC is not up).",
   exitCriteria: [
@@ -358,7 +359,7 @@ export const PHASE_PT06: Phase = {
   num: "PT-06",
   title: "HUD",
   emoji: "📡",
-  accent: "#73daca",
+  accent: PHASE_TINT.ui,
   summary:
     "In-match chrome from Figma, driven by view-models. Fake data is allowed until Sim is wired — the widget set must not change later, only the data source.",
   exitCriteria: [
