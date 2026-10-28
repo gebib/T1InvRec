@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Layout;
@@ -151,7 +152,7 @@ public sealed class DisplayPolicy {
             return;
         }
 
-        var desktop = NativeDesktopSize();
+        var desktop = NativeDesktopSize(_game.Window.Handle);
         var box = placement.ClampToDesktop(desktop.Width, desktop.Height);
         var handle = _game.Window.Handle;
         _syncing = true;
@@ -178,15 +179,85 @@ public sealed class DisplayPolicy {
             _graphics.PreferredBackBufferHeight);
     }
 
-    public static (int Width, int Height) NativeDesktopSize() {
+    /// <summary>
+    ///     Largest mode the monitor can do. DesktopGL <c>CurrentDisplayMode</c> and the
+    ///     DPI-scaled desktop are often 1920×1080 on a 4K panel — those are fallbacks only.
+    /// </summary>
+    public static (int Width, int Height) NativeDesktopSize(IntPtr window = default) {
+        var bestW = 0;
+        var bestH = 0;
         try {
-            var mode = Microsoft.Xna.Framework.Graphics.GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
-            if (mode.Width > 0 && mode.Height > 0) {
-                return (mode.Width, mode.Height);
+            var display = 0;
+            if (window != IntPtr.Zero) {
+                var index = SdlWindow.GetWindowDisplayIndex(window);
+                if (index >= 0) {
+                    display = index;
+                }
+            }
+
+            if (SdlWindow.TryGetMaxDisplayMode(display, out var width, out var height)) {
+                Consider(width, height, ref bestW, ref bestH);
             }
         } catch (Exception) {
         }
 
-        return (LetterboxMath.DesignWidth, LetterboxMath.DesignHeight);
+        try {
+            var adapter = Microsoft.Xna.Framework.Graphics.GraphicsAdapter.DefaultAdapter;
+            foreach (var mode in adapter.SupportedDisplayModes) {
+                Consider(mode.Width, mode.Height, ref bestW, ref bestH);
+            }
+
+            Consider(adapter.CurrentDisplayMode.Width, adapter.CurrentDisplayMode.Height, ref bestW, ref bestH);
+        } catch (Exception) {
+        }
+
+        if (OperatingSystem.IsWindows()) {
+            ConsiderWin32PhysicalDesktop(ref bestW, ref bestH);
+        }
+
+        if (bestW <= 0 || bestH <= 0) {
+            return (LetterboxMath.DesignWidth, LetterboxMath.DesignHeight);
+        }
+
+        return (bestW, bestH);
+    }
+
+    private static void Consider(int width, int height, ref int bestW, ref int bestH) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        if ((long)width * height > (long)bestW * bestH) {
+            bestW = width;
+            bestH = height;
+        }
+    }
+
+    private const int DesktopHorzRes = 118;
+    private const int DesktopVertRes = 117;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDC(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern int GetDeviceCaps(IntPtr hdc, int index);
+
+    private static void ConsiderWin32PhysicalDesktop(ref int bestW, ref int bestH) {
+        try {
+            var dc = GetDC(IntPtr.Zero);
+            if (dc == IntPtr.Zero) {
+                return;
+            }
+
+            try {
+                Consider(GetDeviceCaps(dc, DesktopHorzRes), GetDeviceCaps(dc, DesktopVertRes), ref bestW, ref bestH);
+            } finally {
+                ReleaseDC(IntPtr.Zero, dc);
+            }
+        } catch (Exception) {
+        }
     }
 }

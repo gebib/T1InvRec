@@ -92,13 +92,15 @@ public sealed class OptionsScreen : UiScreen {
         LayoutControls();
         _confirmYes.Bounds = new Rectangle(700, 520, 220, 48);
         _confirmNo.Bounds = new Rectangle(960, 520, 220, 48);
-        _resolution.Options = DisplayResolutions.Ids;
+        _resolution.Options = _host.ResolutionOptions is { Length: > 0 }
+            ? _host.ResolutionOptions
+            : DisplayResolutions.Ids;
         _resolution.FormatOption = i => {
-            if (i < 0 || i >= DisplayResolutions.Ids.Length) {
+            if (i < 0 || i >= _resolution.Options.Count) {
                 return "";
             }
 
-            var id = DisplayResolutions.Ids[i];
+            var id = _resolution.Options[i];
             return string.Equals(id, _host.RecommendedResolution, StringComparison.OrdinalIgnoreCase)
                 ? _host.T("ui.options.resolution_recommended", id)
                 : id;

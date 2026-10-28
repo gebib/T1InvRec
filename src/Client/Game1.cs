@@ -101,7 +101,7 @@ public class Game1 : Game {
         // Temporary: start uncapped so t1_profiler can see true FPS. Options VSync / frame cap still apply this session.
         _prefs.Prefs.VSync = false;
         _prefs.Prefs.FrameCap = 0;
-        var native = DisplayPolicy.NativeDesktopSize();
+        var native = DisplayPolicy.NativeDesktopSize(Window.Handle);
         var recommended = DisplayResolutions.Recommend(native.Width, native.Height);
         if (_prefs.CreatedNew) {
             _prefs.Prefs.Resolution = recommended;
@@ -543,7 +543,7 @@ public class Game1 : Game {
 
     private void ApplyVideoPrefs(UserPrefs prefs) {
         var runtime = _dev.Runtime;
-        if (!prefs.IsFullscreen && runtime.GameWindow.HasSize) {
+        if (!prefs.IsFullscreen && runtime.GameWindow.IsCustomSize) {
             _display.ApplyPreferred(runtime.GameWindow.Width, runtime.GameWindow.Height, false, prefs.VSync);
         } else {
             var size = prefs.ParseResolution();
@@ -564,7 +564,7 @@ public class Game1 : Game {
         }
 
         var runtime = _dev.Runtime;
-        if (!runtime.GameWindow.HasSize) {
+        if (!runtime.GameWindow.IsCustomSize) {
             return;
         }
 
@@ -573,7 +573,7 @@ public class Game1 : Game {
 
     private void ApplyDefaultWindowSize(int width, int height) {
         var runtime = _dev.Runtime;
-        var desktop = DisplayPolicy.NativeDesktopSize();
+        var desktop = DisplayPolicy.NativeDesktopSize(Window.Handle);
         var box = DebugWindowSize.Centered(width, height, desktop.Width, desktop.Height);
         runtime.GameWindow = box;
         if (_prefs.Prefs.IsFullscreen) {
@@ -609,8 +609,10 @@ public class Game1 : Game {
         host.Pack = _pack;
         host.Flags = _campaign.Flags;
         host.Prefs = _prefs.Prefs;
-        var desktop = DisplayPolicy.NativeDesktopSize();
+        var desktop = DisplayPolicy.NativeDesktopSize(Window.Handle);
         host.RecommendedResolution = DisplayResolutions.Recommend(desktop.Width, desktop.Height);
+        host.ResolutionOptions = DisplayResolutions.OptionsFor(
+            desktop.Width, desktop.Height, _prefs.Prefs.Resolution);
         host.Studio = _studio;
         host.Steam = _steamSession;
         host.SteamAvatar = _steamAvatar;

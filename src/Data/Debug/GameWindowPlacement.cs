@@ -31,6 +31,16 @@ public readonly struct GameWindowPlacement {
     public bool HasSize =>
         Width >= LetterboxMath.DesignWidth && Height >= LetterboxMath.DesignHeight;
 
+    /// <summary>
+    ///     True when <c>set_default_window_size</c> (or a saved box) is not the implicit 1920×1080 default.
+    ///     The default must not override Settings resolution / recommended size.
+    /// </summary>
+    public bool IsCustomSize =>
+        HasSize
+        && (Width != LetterboxMath.DesignWidth
+            || Height != LetterboxMath.DesignHeight
+            || Maximized);
+
     public GameWindowPlacement ClampToDesktop(int desktopWidth, int desktopHeight) {
         var w = Math.Max(Width, LetterboxMath.DesignWidth);
         var h = Math.Max(Height, LetterboxMath.DesignHeight);

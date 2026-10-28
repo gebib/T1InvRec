@@ -4,6 +4,7 @@ using T1InvRec.Data.Campaign;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Layout;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Localization;
 using T1InvRec.Data.Menus;
@@ -77,6 +78,7 @@ public sealed class MenuHost {
     public CampaignFlags Flags { get; set; } = new();
     public UserPrefs Prefs { get; set; } = new();
     public string RecommendedResolution { get; set; } = "1920x1080";
+    public string[] ResolutionOptions { get; set; } = DisplayResolutions.Ids;
     public IStudioMenuClient? Studio { get; set; }
     public IOnlineSession? Steam { get; set; }
     public Texture2D? SteamAvatar { get; set; }

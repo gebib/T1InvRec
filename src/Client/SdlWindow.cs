@@ -35,6 +35,53 @@ internal static class SdlWindow {
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_MaximizeWindow")]
     public static extern void MaximizeWindow(IntPtr window);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetWindowDisplayIndex")]
+    public static extern int GetWindowDisplayIndex(IntPtr window);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetDesktopDisplayMode")]
+    public static extern int GetDesktopDisplayMode(int displayIndex, out SdlDisplayMode mode);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetNumDisplayModes")]
+    public static extern int GetNumDisplayModes(int displayIndex);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetDisplayMode")]
+    public static extern int GetDisplayMode(int displayIndex, int modeIndex, out SdlDisplayMode mode);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SdlDisplayMode {
+        public uint Format;
+        public int Width;
+        public int Height;
+        public int RefreshRate;
+        public IntPtr DriverData;
+    }
+
+    /// <summary>Largest hardware mode on that display (not the DPI-scaled desktop).</summary>
+    public static bool TryGetMaxDisplayMode(int displayIndex, out int width, out int height) {
+        width = 0;
+        height = 0;
+        Consider(GetDesktopDisplayMode(displayIndex, out var desktop) == 0 ? desktop : default, ref width, ref height);
+        var count = GetNumDisplayModes(displayIndex);
+        for (var i = 0; i < count; i++) {
+            if (GetDisplayMode(displayIndex, i, out var mode) == 0) {
+                Consider(mode, ref width, ref height);
+            }
+        }
+
+        return width > 0 && height > 0;
+    }
+
+    private static void Consider(SdlDisplayMode mode, ref int width, ref int height) {
+        if (mode.Width <= 0 || mode.Height <= 0) {
+            return;
+        }
+
+        if ((long)mode.Width * mode.Height > (long)width * height) {
+            width = mode.Width;
+            height = mode.Height;
+        }
+    }
+
     public static bool IsExclusiveOrDesktopFullscreen(uint flags) {
         return (flags & (WindowFullscreen | WindowFullscreenDesktop)) != 0;
     }
