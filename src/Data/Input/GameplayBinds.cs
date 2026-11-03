@@ -1,6 +1,6 @@
 namespace T1InvRec.Data.Input;
 
-/// <summary>In-match RTS binds are remappable. Menu chords, typing, Esc / mouse browse, and the terminal are frozen.</summary>
+/// <summary>In-match RTS binds are remappable. Menu chords, typing, Esc / mouse browse, and the studio profiler are frozen.</summary>
 public static class GameplayBinds {
     public static bool IsFrozenMeta(InputAction action) {
         return action is InputAction.PauseOrBack or InputAction.ToggleTerminal

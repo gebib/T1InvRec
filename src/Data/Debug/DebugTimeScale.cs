@@ -1,7 +1,7 @@
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
-///     Integer terminal speed: 1 is normal, above 1 is faster, below 1 is slower.
+    ///     Integer debug speed: 1 is normal, above 1 is faster, below 1 is slower.
 ///     Allowed range is -10 … +20.
 /// </summary>
 public static class DebugTimeScale {

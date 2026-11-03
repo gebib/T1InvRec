@@ -98,7 +98,7 @@ public class Game1 : Game {
         _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
         _debugHistory = DebugCommandHistoryStore.LoadOrCreate();
 #endif
-        // Temporary: start uncapped so t1_profiler can see true FPS. Options VSync / frame cap still apply this session.
+        // Temporary: start uncapped so the studio profiler can see true FPS. Options VSync / frame cap still apply this session.
         _prefs.Prefs.VSync = false;
         _prefs.Prefs.FrameCap = 0;
         var native = DisplayPolicy.NativeDesktopSize(Window.Handle);
@@ -116,7 +116,7 @@ public class Game1 : Game {
         UiLocalizationBridge.TrySetLocale(_prefs.Prefs.Locale);
         LoadDataPack();
 #if T1_DEVTOOLS
-        _dev.Attach(CreateTerminal());
+        _dev.Attach(CreateStudio());
         _hpDebugWasOn = RtsProfiler.IsTrackingActive;
 #else
         _dev.InitShip(
@@ -210,7 +210,7 @@ public class Game1 : Game {
             _input.InvertScrollHorizontal = host.Prefs.InvertScrollHorizontal;
         }
 
-        _input.Stack.OverlayCapturesKeys = _input.Stack.TerminalOpen && _dev.KeyboardFocus;
+        _input.Stack.OverlayCapturesKeys = _input.Stack.TerminalOpen;
         var inputEvents = _input.Update(gameTime);
         if (IsActive) {
             foreach (var evt in inputEvents) {
@@ -231,6 +231,8 @@ public class Game1 : Game {
                 InputRouter.ToggleTerminal(_input.Stack);
                 if (wantOpen && _input.Stack.TerminalOpen) {
                     _dev.Open();
+                } else {
+                    _dev.Close();
                 }
 
                 continue;
@@ -264,15 +266,19 @@ public class Game1 : Game {
         }
 
         if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
-            _dev.Update(gameTime, _ui.DesignPointer(), _ui.DesignWorkArea());
-            _input.Stack.OverlayCapturesKeys = _dev.KeyboardFocus;
+            _input.Stack.OverlayCapturesKeys = true;
             if (_dev.Runtime.ConsumeCloseOverlay()) {
                 if (_input.Stack.TerminalOpen) {
                     InputRouter.ToggleTerminal(_input.Stack);
                 }
+
+                _dev.Close();
             }
         } else {
             _input.Stack.OverlayCapturesKeys = false;
+            if (_dev.StudioVisible) {
+                _dev.Close();
+            }
         }
 
         if (_dev.Runtime.ConsumeOpenCredits()) {
@@ -421,17 +427,13 @@ public class Game1 : Game {
 
         using (RtsProfiler.Scope("ImGui")) {
 #if T1_DEVTOOLS
-            if (!_shell.ShowsEditor) {
+            if (!_shell.ShowsEditor && _dev.StudioVisible) {
                 _editor.DrawLiveOverlay(gameTime, _spriteBatch, IsActive);
             }
 #endif
         }
 
         RtsProfiler.EndFrame();
-
-        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
-            _ui.DrawOverlay(_dev.Draw);
-        }
 
         DrawShellCursor();
         base.Draw(gameTime);
@@ -734,7 +736,7 @@ public class Game1 : Game {
     }
 
 #if T1_DEVTOOLS
-    private DebugTerminalOverlay CreateTerminal() {
+    private DebugTerminalSession CreateStudio() {
         var runtime = new DebugRuntimeState {
             Version = ReadVersion(),
             UnlockCampaigns = _campaign.UnlockCampaigns,
@@ -821,7 +823,10 @@ public class Game1 : Game {
             _prefs.Prefs.ShowDebugInfo = runtime.ShowDebugInfo;
         }
 
+        runtime.ShowHpDebug = false;
+
         runtime.ApplyDefaultWindowSize = (width, height) => ApplyDefaultWindowSize(width, height);
+        runtime.ResetLocal = ResetLocalPrefs;
         runtime.PersistSession = () => {
             _debugPrefs.Prefs = DebugSessionPrefs.FromRuntime(runtime);
             _debugPrefs.Save();
@@ -845,7 +850,51 @@ public class Game1 : Game {
             _debugHistory.Save();
         };
         UiNavTrace.Sink = line => session.WriteLine(line, DebugLogKind.Group);
-        return new DebugTerminalOverlay(session);
+        return session;
+    }
+
+    private void ResetLocalPrefs(IReadOnlyList<DebugResetScope> scopes) {
+        foreach (var scope in scopes) {
+            switch (scope) {
+                case DebugResetScope.Game:
+                    _prefs.ResetToDefaults();
+                    if (_ui.Host is not null) {
+                        _ui.Host.Prefs = _prefs.Prefs;
+                    }
+
+                    ApplyVideoPrefs(_prefs.Prefs);
+                    ApplyAudioPrefs(_prefs.Prefs);
+                    ApplyStoredDefaultWindow();
+                    break;
+                case DebugResetScope.Debug:
+                    _debugPrefs.Reset();
+                    _debugHistory.Reset();
+                    _dev.Session?.History.Clear();
+                    _debugPrefs.Prefs.ApplyTo(_dev.Runtime);
+                    _dev.Runtime.FogOfWar = _prefs.Prefs.FogOfWar;
+                    _debugPrefs.Save();
+                    break;
+                case DebugResetScope.Profiler:
+                    DeleteImGuiIni();
+                    T1InvRec.UI.ImGui.DebugOverlays.PerformancePanel.ForgetPlacement();
+                    _dev.Runtime.HasStudioWindow = false;
+                    _dev.Runtime.ShowHpDebug = false;
+                    _debugPrefs.Prefs = DebugSessionPrefs.FromRuntime(_dev.Runtime);
+                    _debugPrefs.Save();
+                    break;
+            }
+        }
+    }
+
+    private static void DeleteImGuiIni() {
+        foreach (var path in new[] {
+            Path.Combine(AppContext.BaseDirectory, "imgui.ini"),
+            Path.Combine(Environment.CurrentDirectory, "imgui.ini")
+        }) {
+            if (File.Exists(path)) {
+                File.Delete(path);
+            }
+        }
     }
 #endif
 
@@ -951,22 +1000,7 @@ public class Game1 : Game {
             return;
         }
 
-        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen && _dev.KeyboardFocus) {
-            var keyboard = DeviceInput.Keyboard();
-            var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
-                            || keyboard.IsKeyDown(Keys.RightControl)
-                            || keyboard.IsKeyDown(Keys.LeftAlt)
-                            || keyboard.IsKeyDown(Keys.RightAlt);
-            if (ctrlOrAlt) {
-                return;
-            }
-
-            text = text.Replace("`", "", StringComparison.Ordinal).Replace("~", "", StringComparison.Ordinal);
-            if (text.Length == 0) {
-                return;
-            }
-
-            _dev.InsertText(text);
+        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
             return;
         }
 
@@ -983,13 +1017,7 @@ public class Game1 : Game {
             return;
         }
 
-        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen && _dev.KeyboardFocus) {
-            var keyboard = DeviceInput.Keyboard();
-            var ctrlOrAlt = keyboard.IsKeyDown(Keys.LeftControl)
-                            || keyboard.IsKeyDown(Keys.RightControl)
-                            || keyboard.IsKeyDown(Keys.LeftAlt)
-                            || keyboard.IsKeyDown(Keys.RightAlt);
-            _dev.OnTextInput(character, ctrlOrAlt);
+        if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
             return;
         }
 
@@ -1033,11 +1061,6 @@ public class Game1 : Game {
             return true;
         }
 
-        var terminal = TerminalScreenRect();
-        if (terminal.Width > 0 && terminal.Contains(screen)) {
-            return true;
-        }
-
         var profiler = _editor.OverlayBounds;
         return profiler.Width > 0 && profiler.Contains(screen);
     }
@@ -1047,34 +1070,12 @@ public class Game1 : Game {
             return _chat.HitBounds;
         }
 
-        var terminal = TerminalScreenRect();
-        if (terminal.Width > 0 && terminal.Contains(screen)) {
-            return terminal;
-        }
-
         var profiler = _editor.OverlayBounds;
         if (profiler.Width > 0 && profiler.Contains(screen)) {
             return profiler;
         }
 
         return Rectangle.Empty;
-    }
-
-    private Rectangle TerminalScreenRect() {
-        if (!_input.Stack.TerminalOpen) {
-            return Rectangle.Empty;
-        }
-
-        var panel = _dev.PanelRect();
-        var vp = GraphicsDevice.Viewport;
-        var fit = LetterboxMath.Fit(vp.Width, vp.Height);
-        var (x0, y0) = fit.DesignToScreen(panel.X, panel.Y);
-        var (x1, y1) = fit.DesignToScreen(panel.Right, panel.Bottom);
-        return new Rectangle(
-            vp.X + x0,
-            vp.Y + y0,
-            Math.Max(0, x1 - x0),
-            Math.Max(0, y1 - y0));
     }
 
     private static string ReadVersion() {

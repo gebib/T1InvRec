@@ -49,6 +49,11 @@ public sealed class DebugCommandHistory {
         Trim();
     }
 
+    public void Clear() {
+        _lines.Clear();
+        _familyUses.Clear();
+    }
+
     public void Load(IEnumerable<string>? lines, IReadOnlyDictionary<string, int>? familyUses = null) {
         _lines.Clear();
         _familyUses.Clear();

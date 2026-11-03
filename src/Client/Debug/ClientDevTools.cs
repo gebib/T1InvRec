@@ -1,11 +1,13 @@
-using Microsoft.Xna.Framework;
 using T1InvRec.Data.Debug;
 using T1InvRec.UI.Core;
+#if T1_DEVTOOLS
+using T1InvRec.UI.ImGui.DebugOverlays;
+#endif
 
 namespace T1InvRec.Client.Debug;
 
 /// <summary>
-///     Terminal overlay + profiler wiring. Methods are empty when
+///     Studio profiler wiring. Methods are empty when
 ///     <see cref="DevToolsBuild.Enabled"/> is false (Release without <c>-p:T1DevTools=true</c>).
 /// </summary>
 public sealed class ClientDevTools {
@@ -13,16 +15,19 @@ public sealed class ClientDevTools {
 
 #if T1_DEVTOOLS
     private readonly DebugRuntimeState _ship = new();
-    private DebugTerminalOverlay? _overlay;
+    private DebugTerminalSession? _session;
 
-    public DebugRuntimeState Runtime => _overlay?.Session.Runtime ?? _ship;
+    public DebugRuntimeState Runtime => _session?.Runtime ?? _ship;
+    public DebugTerminalSession? Session => _session;
+    public bool StudioVisible { get; private set; }
 #else
     public DebugRuntimeState Runtime { get; } = new();
+    public bool StudioVisible => false;
 #endif
 
     public bool KeyboardFocus =>
 #if T1_DEVTOOLS
-        _overlay is { KeyboardFocus: true };
+        StudioVisible;
 #else
         false;
 #endif
@@ -38,60 +43,35 @@ public sealed class ClientDevTools {
     }
 
 #if T1_DEVTOOLS
-    public void Attach(DebugTerminalOverlay overlay) {
-        _overlay = overlay;
+    public void Attach(DebugTerminalSession session) {
+        _session = session;
+        PerformancePanel.Bind(session);
     }
 #endif
 
     public void SetFont(CodeFont? font) {
-#if T1_DEVTOOLS
-        if (_overlay is not null) {
-            _overlay.Font = font;
-        }
-#endif
     }
 
     public void TickWork() {
 #if T1_DEVTOOLS
-        _overlay?.Session.TickWork();
+        _session?.TickWork();
 #endif
     }
 
     public void Open() {
 #if T1_DEVTOOLS
-        _overlay?.Open();
+        StudioVisible = true;
+        PerformancePanel.Open = true;
+        RtsProfiler.SetActive(true);
 #endif
     }
 
-    public void Update(GameTime gameTime, Point pointer, Rectangle workArea) {
+    public void Close() {
 #if T1_DEVTOOLS
-        _overlay?.Update(gameTime, pointer, workArea);
-#endif
-    }
-
-    public void Draw(UiContext ctx) {
-#if T1_DEVTOOLS
-        _overlay?.Draw(ctx);
-#endif
-    }
-
-    public void InsertText(string text) {
-#if T1_DEVTOOLS
-        _overlay?.Session.InsertText(text);
-#endif
-    }
-
-    public void OnTextInput(char character, bool ctrlOrAlt) {
-#if T1_DEVTOOLS
-        _overlay?.OnTextInput(character, ctrlOrAlt);
-#endif
-    }
-
-    public Rectangle PanelRect() {
-#if T1_DEVTOOLS
-        return _overlay?.PanelRect() ?? Rectangle.Empty;
-#else
-        return Rectangle.Empty;
+        StudioVisible = false;
+        PerformancePanel.Open = false;
+        PerformancePanel.ForgetPlacement();
+        RtsProfiler.SetActive(false);
 #endif
     }
 }

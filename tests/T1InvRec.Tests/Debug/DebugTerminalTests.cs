@@ -23,24 +23,20 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "t1_profiler", "pan_unbound", "set_default_window_size", "audio", "hear_enemy", "term_alpha", "term_bg", "term_frame", "term_input", "term_output", "term_error", "term_command", "term_reset", "term_size", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "max_unit_limit_10k", "give_fund", "disable_cooldown", "end_mission", "turn_off_ai", "turn_off_path_finding", "turn_off_collision", "turn_off_spatial_queries", "turn_off_combat", "turn_off_movement" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "t1_profiler", "show_outer_edge", "set_default_window_size", "audio", "hear_enemy", "reset", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "max_unit_limit_10k", "give_fund", "disable_cooldown", "end_mission", "turn_off_ai", "turn_off_path_finding", "turn_off_collision", "turn_off_spatial_queries", "turn_off_combat", "turn_off_movement" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
-        Assert.Contains("term_size", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(DebugTerminalWindow.DefaultSizeUsage, text, StringComparison.Ordinal);
-        Assert.Equal(1, session.Registry.Commands.Count(c =>
-            c.Name.Equals("term_alpha", StringComparison.OrdinalIgnoreCase)));
         Assert.DoesNotContain(session.Registry.Commands, c =>
-            c.Name.Equals("set_terminal_transparancy", StringComparison.OrdinalIgnoreCase));
+            c.Name.StartsWith("term_", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(session.Registry.Commands, c =>
-            c.Name.Equals("set_terminal_transparency", StringComparison.OrdinalIgnoreCase));
+            c.Name.Equals("pan_unbound", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(session.Scrollback, line => line is { Kind: DebugLogKind.Input, Text: "> help" });
         Assert.Contains(session.Scrollback, line => line.Text.Contains("Registered commands", StringComparison.Ordinal));
         var help = string.Join('\n', session.Scrollback.Select(line => line.Text));
         Assert.Contains("fog [isEnabled]", help, StringComparison.Ordinal);
         Assert.Contains("Turns fog of war on or off.", help, StringComparison.Ordinal);
-        Assert.Contains("Closes the terminal, not the game.", help, StringComparison.Ordinal);
+        Assert.Contains("Closes the profiler panel, not the game.", help, StringComparison.Ordinal);
         Assert.Contains("[PLAYER]", help, StringComparison.Ordinal);
         Assert.Contains("[DEVELOPER]", help, StringComparison.Ordinal);
         Assert.Contains(DebugCommandLanes.PlayerBlurb, help, StringComparison.Ordinal);
@@ -400,7 +396,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("fog true");
         session.Submit();
         Assert.True(snaps[^1].FogOfWar);
-        session.InsertText("pan_unbound true");
+        session.InsertText("show_outer_edge true");
         session.Submit();
         Assert.True(session.Runtime.PanUnbound);
         Assert.True(snaps[^1].PanUnbound);
@@ -457,124 +453,6 @@ public sealed class DebugTerminalTests {
         var session = CreateSession();
         session.WriteBanner();
         Assert.Empty(session.Scrollback);
-    }
-
-    [Fact]
-    public void Chrome_HasTitleAndControlHints() {
-        Assert.Equal("T1InvRec", DebugTerminalChrome.Title);
-        var rows = DebugTerminalChrome.Rows(InputLabels.English);
-        Assert.Contains(rows, item => item.Keys.Contains("quit / exit", StringComparison.Ordinal));
-        Assert.Contains(rows, item => item.Keys == "Tab");
-        Assert.True(DebugTerminalChrome.IsTypedCommand("help"));
-        Assert.True(DebugTerminalChrome.IsTypedCommand("clear"));
-        Assert.True(DebugTerminalChrome.IsTypedCommand("quit / exit"));
-        Assert.False(DebugTerminalChrome.IsTypedCommand("Tab"));
-        Assert.True(DebugTerminalChrome.ControlRowCount >= 1);
-    }
-
-    [Fact]
-    public void Transparency_100Percent_StaysSlightlyVisible() {
-        var style = new DebugTerminalStyle();
-        Assert.Equal(DebugTerminalStyle.OpaqueFillAlpha, style.FillAlpha);
-        Assert.True(DebugTerminalStyle.TryParsePercent("50%", out var half));
-        Assert.Equal(50, half);
-        Assert.True(DebugTerminalStyle.TryParsePercent("100%", out var full));
-        style.TransparencyPercent = full;
-        Assert.Equal(DebugTerminalStyle.GhostFillAlpha, style.FillAlpha);
-        Assert.True(style.FillAlpha > 0);
-        Assert.True(style.CaptionAlpha > style.FillAlpha);
-        Assert.True(DebugTerminalStyle.TryParsePercent("150", out var clamped));
-        Assert.Equal(100, clamped);
-        Assert.False(DebugTerminalStyle.TryParsePercent("nope", out _));
-    }
-
-    [Fact]
-    public void SetTerminalTransparancy_UpdatesStyle_IncludingMisspellingAlias() {
-        var session = CreateSession();
-        session.InsertText("set_terminal_transparancy 50%");
-        session.Submit();
-        Assert.Equal(50, session.Runtime.Style.TransparencyPercent);
-        session.InsertText("set_terminal_transparency 100%");
-        session.Submit();
-        Assert.Equal(100, session.Runtime.Style.TransparencyPercent);
-        Assert.Equal(DebugTerminalStyle.GhostFillAlpha, session.Runtime.Style.FillAlpha);
-    }
-
-    [Fact]
-    public void SetTerminalColors_ParseHexAndReset() {
-        var session = CreateSession();
-        session.InsertText("set_terminal_bg #102030");
-        session.Submit();
-        session.InsertText("set_terminal_frame 80 140 220");
-        session.Submit();
-        session.InsertText("set_terminal_input #fa0");
-        session.Submit();
-        Assert.Equal(new DebugRgb(0x10, 0x20, 0x30), session.Runtime.Style.Background);
-        Assert.Equal(new DebugRgb(80, 140, 220), session.Runtime.Style.Frame);
-        Assert.Equal(new DebugRgb(0xFF, 0xAA, 0x00), session.Runtime.Style.Input);
-        session.InsertText("set_terminal_reset");
-        session.Submit();
-        Assert.Equal(DebugTerminalStyle.DefaultBackground, session.Runtime.Style.Background);
-        Assert.Equal(0, session.Runtime.Style.TransparencyPercent);
-        Assert.Equal(DebugTerminalWindow.DefaultWidth, session.Runtime.Style.WindowWidth);
-        Assert.Equal(DebugTerminalWindow.DefaultHeight, session.Runtime.Style.WindowHeight);
-    }
-
-    [Fact]
-    public void UpgradeLegacy_ReplacesOldFactoryColors_KeepsCustom() {
-        Assert.Equal(
-            DebugTerminalStyle.DefaultInput,
-            DebugTerminalStyle.UpgradeLegacy(
-                DebugTerminalStyle.LegacyInput,
-                DebugTerminalStyle.LegacyInput,
-                DebugTerminalStyle.DefaultInput));
-        Assert.Equal(
-            new DebugRgb(1, 2, 3),
-            DebugTerminalStyle.UpgradeLegacy(
-                new DebugRgb(1, 2, 3),
-                DebugTerminalStyle.LegacyInput,
-                DebugTerminalStyle.DefaultInput));
-    }
-
-    [Fact]
-    public void SetTerminalWindowSizeXy_ParsesWxH() {
-        var session = CreateSession();
-        Assert.True(DebugTerminalWindow.TryParseSize("500x750", out var w, out var h));
-        Assert.Equal((500, 750), (w, h));
-        session.InsertText("set_terminal_window_sizexy 500x750");
-        session.Submit();
-        Assert.Equal(500, session.Runtime.Style.WindowWidth);
-        Assert.Equal(750, session.Runtime.Style.WindowHeight);
-        session.InsertText("set_terminal_window_sizexy 10x10");
-        session.Submit();
-        Assert.Equal(DebugTerminalWindow.MinWidth, session.Runtime.Style.WindowWidth);
-        Assert.Equal(DebugTerminalWindow.MinHeight, session.Runtime.Style.WindowHeight);
-        session.InsertText("set_terminal_reset");
-        session.Submit();
-        Assert.Equal(DebugTerminalWindow.DefaultWidth, session.Runtime.Style.WindowWidth);
-        Assert.Equal(DebugTerminalWindow.DefaultHeight, session.Runtime.Style.WindowHeight);
-    }
-
-    [Fact]
-    public void TerminalWindow_DefaultIsCentered_ClampAllowsLetterbox() {
-        var (x, y, width, height) = DebugTerminalWindow.DefaultBounds();
-        Assert.Equal((1920 - width) / 2, x);
-        Assert.Equal(DebugTerminalWindow.PlateMargin, y);
-        Assert.True(x > 0 && y > 0);
-        Assert.True(x + width < 1920);
-        Assert.True(y + height <= 1080);
-        var (left, _) = DebugTerminalWindow.ClampOrigin(-4000, y, width, height, -320, 0, 2560, 1080);
-        Assert.Equal(-320, left);
-        var close = DebugTerminalWindow.CloseBounds(x, y, width);
-        Assert.Equal(x + width - DebugTerminalWindow.CloseSize, close.X);
-        Assert.Equal(DebugTerminalWindow.CaptionHeight, close.Height);
-    }
-
-    [Fact]
-    public void InputWell_IsATightCenteredStrip() {
-        Assert.Equal(4, DebugTerminalWindow.InputWellPad);
-        Assert.Equal(26, DebugTerminalWindow.InputWellHeight(18, progress: false));
-        Assert.Equal(44, DebugTerminalWindow.InputWellHeight(18, progress: true));
     }
 
     [Fact]
@@ -764,24 +642,56 @@ public sealed class DebugTerminalTests {
     }
 
     [Fact]
-    public void PanUnbound_TogglesFlag() {
+    public void ShowOuterEdge_TogglesFlag() {
         var session = CreateSession();
         Assert.False(session.Runtime.PanUnbound);
-        session.InsertText("pan_unbound");
+        session.InsertText("show_outer_edge");
         session.Submit();
         Assert.Contains(session.Scrollback, line =>
-            line.Kind == DebugLogKind.Output && line.Text.Contains("pan_unbound: false", StringComparison.Ordinal));
-        session.InsertText("pan_unbound true");
+            line.Kind == DebugLogKind.Output && line.Text.Contains("show_outer_edge: false", StringComparison.Ordinal));
+        session.InsertText("show_outer_edge true");
         session.Submit();
         Assert.True(session.Runtime.PanUnbound);
-        session.InsertText("pan_unbound false");
+        session.InsertText("show_outer_edge false");
         session.Submit();
         Assert.False(session.Runtime.PanUnbound);
-        session.InsertText("pan_unbound maybe");
+        session.InsertText("show_outer_edge maybe");
         session.Submit();
         Assert.False(session.Runtime.PanUnbound);
         Assert.Contains(session.Scrollback, line =>
-            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: pan_unbound", StringComparison.OrdinalIgnoreCase));
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: show_outer_edge", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Reset_AcceptsOneOrManyScopes() {
+        var session = CreateSession();
+        IReadOnlyList<DebugResetScope>? seen = null;
+        session.Runtime.ResetLocal = scopes => seen = scopes;
+        session.Runtime.HasStudioWindow = true;
+        session.Runtime.ShowHpDebug = true;
+        session.InsertText("reset");
+        session.Submit();
+        Assert.Null(seen);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: reset", StringComparison.Ordinal));
+        session.InsertText("reset profiler");
+        session.Submit();
+        Assert.Equal([DebugResetScope.Profiler], seen);
+        Assert.False(session.Runtime.HasStudioWindow);
+        Assert.False(session.Runtime.ShowHpDebug);
+        Assert.True(session.Runtime.RequestStudioRecenter);
+        session.InsertText("reset game debug");
+        session.Submit();
+        Assert.Equal([DebugResetScope.Game, DebugResetScope.Debug], seen);
+        session.InsertText("reset all");
+        session.Submit();
+        Assert.Equal(
+            [DebugResetScope.Game, DebugResetScope.Debug, DebugResetScope.Profiler],
+            seen);
+        session.InsertText("reset nope");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("unknown reset scope", StringComparison.Ordinal));
     }
 
     [Fact]

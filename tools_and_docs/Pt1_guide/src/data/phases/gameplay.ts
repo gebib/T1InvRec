@@ -368,7 +368,7 @@ export const PHASE_PT21: Phase = {
           "pt21-e1",
           "Keep the scripted ladder. Rungs are 1k / 2k / 4k / 8k / 10k.",
           C,
-          "Pass: 8k select+move at 60 FPS; 10k refuses further spawn while max_unit_limit_10k is true. Write the cost curve (sim vs path vs collision vs combat vs render). InstancedSpriteRenderer is already the live unit path. Measure with t1_profiler true; debug_hud is FPS/GC only.",
+          "Pass: 8k select+move at 60 FPS; 10k refuses further spawn while max_unit_limit_10k is true. Write the cost curve (sim vs path vs collision vs combat vs render). InstancedSpriteRenderer is already the live unit path. Measure with the studio profiler (~); debug_hud is FPS/GC only.",
         ),
         todo(
           "pt21-e2",
@@ -383,7 +383,7 @@ export const PHASE_PT21: Phase = {
         ),
         todo(
           "pt21-e4",
-          "Write budgets: tick rate, max CPU ms/tick, memory per unit, GC, max path work/tick, whether off-screen units need a cheaper representation. Capture hierarchical ms from t1_profiler (60-frame avg + 120-frame peak) plus debug_hud GC.",
+          "Write budgets: tick rate, max CPU ms/tick, memory per unit, GC, max path work/tick, whether off-screen units need a cheaper representation. Capture hierarchical ms from the studio profiler (60-frame avg + 120-frame peak) plus debug_hud GC.",
           C,
         ),
       ],

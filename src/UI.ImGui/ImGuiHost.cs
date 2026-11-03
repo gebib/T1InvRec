@@ -1,7 +1,6 @@
 using ImGuiNET;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using T1InvRec.Data.Debug;
 using T1InvRec.UI.ImGui.DebugOverlays;
 using Vector2 = System.Numerics.Vector2;
 
@@ -16,22 +15,22 @@ public sealed class ImGuiHost : IDisposable {
 
     public bool WantCaptureMouse =>
 #if T1_DEVTOOLS
-        _ready && RtsProfiler.IsTrackingActive && ImGuiNET.ImGui.GetIO().WantCaptureMouse;
+        _ready && PerformancePanel.Open && ImGuiNET.ImGui.GetIO().WantCaptureMouse;
 #else
         false;
 #endif
 
     public bool WantCaptureKeyboard =>
 #if T1_DEVTOOLS
-        _ready && RtsProfiler.IsTrackingActive && ImGuiNET.ImGui.GetIO().WantCaptureKeyboard;
+        _ready && PerformancePanel.Open && ImGuiNET.ImGui.GetIO().WantCaptureKeyboard;
 #else
         false;
 #endif
 
-    /// <summary>Profiler window in backbuffer pixels. Empty when tracking is off or compiled out.</summary>
+    /// <summary>Profiler window in backbuffer pixels. Empty when the panel is closed or compiled out.</summary>
     public Rectangle OverlayBounds =>
 #if T1_DEVTOOLS
-        _ready && RtsProfiler.IsTrackingActive ? PerformancePanel.LastScreenRect : default;
+        _ready && PerformancePanel.Open ? PerformancePanel.LastScreenRect : default;
 #else
         default;
 #endif
@@ -69,14 +68,14 @@ public sealed class ImGuiHost : IDisposable {
     }
 
     /// <summary>
-    ///     Hierarchical profiler on top of the live game. No-op when <c>t1_profiler</c> is off.
+    ///     Studio profiler on top of the live game. No-op when the panel is closed.
     ///     Does not switch to editor mode and does not freeze sim.
     /// </summary>
     public void DrawLiveOverlay(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput) {
 #if !T1_DEVTOOLS
         return;
 #else
-        if (!_ready || !RtsProfiler.IsTrackingActive) {
+        if (!_ready || !PerformancePanel.Open) {
             return;
         }
 

@@ -160,7 +160,7 @@ export const PHASE_PT18: Phase = {
         todo("pt18-a8", "Superweapons: see + hear placeholder VFX/SFX. Spatial distance works.", C),
         todo(
           "pt18-a9",
-          "Debug terminal anytime. Esc closes terminal or goes Back; never quits the app. Quit is a button.",
+          "Studio profiler anytime. Esc closes the profiler or goes Back; never quits the app. Quit is a button.",
           C,
         ),
         todo(

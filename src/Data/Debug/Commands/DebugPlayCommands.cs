@@ -3,7 +3,7 @@ using T1InvRec.Data.Menus;
 namespace T1InvRec.Data.Debug.Commands;
 
 /// <summary>
-///     Testing shortcuts. Listed under <c>[DEBUG]</c> in the terminal help.
+    ///     Testing shortcuts. Listed under <c>[DEBUG]</c> in help.
 /// </summary>
 public static class DebugPlayCommands {
     public const string AutoUsage = "auto_skirmish [isEnabled] [aiDifficultyLevel] [map] [numberOfTeams]";

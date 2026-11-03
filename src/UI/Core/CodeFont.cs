@@ -6,7 +6,7 @@ using T1InvRec.Data.Loading;
 namespace T1InvRec.UI.Core;
 
 /// <summary>
-///     Adobe Source Code Pro (SIL OFL) at 18px with line height 1. Debug terminal only.
+///     Adobe Source Code Pro (SIL OFL) at 18px with line height 1. Debug HUD overlay.
 ///     The overlay title uses 24px from the same face. Glyphs rasterize at native size
 ///     (FontResolutionFactor 1) so Point/Linear sampling does not fringe.
 /// </summary>
@@ -48,7 +48,7 @@ public sealed class CodeFont : IDisposable {
         var root = string.IsNullOrWhiteSpace(contentRoot) ? ContentPaths.ResolveContentRoot() : contentRoot;
         var path = Path.Combine(root, RelativePath.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(path)) {
-            throw new FileNotFoundException("Missing Source Code Pro (debug terminal font).", path);
+            throw new FileNotFoundException("Missing Source Code Pro (debug HUD font).", path);
         }
 
         var fontSystem = new FontSystem(new FontSystemSettings {

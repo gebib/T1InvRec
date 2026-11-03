@@ -5,7 +5,7 @@
 | Folder | Proves |
 |--------|--------|
 | `Sim/` | Determinism, replay checksum, combat/production/fog stubs |
-| `Data/` | Def validation, content hash, localization, font policy, debug terminal registry, letterbox math |
+| `Data/` | Def validation, content hash, localization, font policy, studio command registry, letterbox math |
 | `Debug/` | `help` / unknown / `quit` overlay-close |
 | `Layout/` | 1080p and 1440p letterbox + click mapping |
 | `Net/` | Serializer round-trip, two-session lockstep (in memory) |

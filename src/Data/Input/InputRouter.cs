@@ -9,7 +9,7 @@ public enum PauseOrBackResult {
 }
 
 /// <summary>
-///     Esc and console-key rules from PT-03. Quit is never produced here.
+///     Esc and studio-profiler-key rules from PT-03. Quit is never produced here.
 /// </summary>
 public static class InputRouter {
     public static PauseOrBackResult ResolvePauseOrBack(InputContextStack stack) {

@@ -53,20 +53,6 @@ public sealed class InputLabelsTests {
         Assert.Equal("Stopp", GameplayBinds.DisplayName(InputAction.Stop, labels));
     }
 
-    [Fact]
-    public void TerminalRows_TranslateKeysButKeepTypedCommands() {
-        var labels = From(InputLabels.EnglishFallback, new Dictionary<string, string> {
-            ["ui.key.tab"] = "Tab（タブ）",
-            ["ui.terminal.ctrl.tab"] = "コマンドを補完",
-            ["ui.terminal.ctrl.quit"] = "ターミナルを閉じる"
-        });
-        var rows = DebugTerminalChrome.Rows(labels);
-        Assert.Contains(rows, r => r.Keys == "Tab（タブ）" && r.Hint == "コマンドを補完");
-        Assert.Contains(rows, r => r.Keys == "quit / exit" && r.Hint == "ターミナルを閉じる");
-        Assert.Contains(rows, r => r.Keys == "help");
-        Assert.Contains(rows, r => r.Keys == "clear");
-    }
-
     private static InputLabels From(Dictionary<string, string> fallback, Dictionary<string, string> overlay) {
         return new InputLabels(key => overlay.TryGetValue(key, out var value) ? value
             : fallback.TryGetValue(key, out var english) ? english : key);

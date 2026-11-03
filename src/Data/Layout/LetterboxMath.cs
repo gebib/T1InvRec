@@ -45,7 +45,7 @@ public readonly record struct LetterboxFit(
 }
 
 /// <summary>
-///     Shared letterbox math for menus, pause, loading, and the debug terminal.
+///     Shared letterbox math for menus, pause, and loading.
 ///     The 1920×1080 frame never upscales: extra window space is empty margin around a centered canvas.
 ///     Scale-down is only a fallback if the window is somehow below the 1920×1080 minimum.
 /// </summary>

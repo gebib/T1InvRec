@@ -31,7 +31,7 @@ public static class UiDraw {
     }
 
     public const int ScrollWidth = 12;
-    /// <summary>Inset from the panel’s right edge. Shared by the debug terminal and in-match chat.</summary>
+    /// <summary>Inset from the panel’s right edge. Shared by in-match chat.</summary>
     public const int CodeScrollInset = 4;
     /// <summary>Lines moved per wheel notch on the code/terminal bar.</summary>
     public const int CodeScrollWheelLines = 3;

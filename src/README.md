@@ -13,7 +13,7 @@ src/
 ├── Render         🖼️  draw the world
 ├── Audio          🔊  music / SFX / voice
 ├── UI             🧭  player menus + HUD chrome
-├── UI.ImGui       🛠️  editor / debug (live `t1_profiler` overlay)
+├── UI.ImGui       🛠️  editor / debug (live studio profiler)
 ├── Net            📡  lockstep commands
 ├── Platform       🔌  online / LAN interfaces
 ├── Backend        🌐  HTTP client for studio services

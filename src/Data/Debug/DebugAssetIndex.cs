@@ -4,7 +4,7 @@ using T1InvRec.Data.Menus;
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
-///     In-memory ids the terminal can suggest. Built from the loaded pack; lookup is cheap.
+///     In-memory ids the studio commands can suggest. Built from the loaded pack; lookup is cheap.
 /// </summary>
 public sealed class DebugAssetIndex {
     public IReadOnlyList<(string Id, string Name)> Maps { get; init; } = [];

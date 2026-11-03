@@ -22,7 +22,7 @@ Every typeface **the game ships and draws** is SIL Open Font License 1.1 — fre
 | Noto Sans Symbols 2 | `NotoSansSymbols2/NotoSansSymbols2-Regular.ttf` | Extra symbols for chat | SIL OFL 1.1 |
 | Noto Color Emoji | `NotoColorEmoji/Noto-COLRv1.ttf` | Color emoji for chat / nicknames (Skia) | SIL OFL 1.1 |
 | Noto Emoji Regular | `NotoEmoji/NotoEmoji-Regular.ttf` | Outline emoji fallback | SIL OFL 1.1 |
-| Source Code Pro Regular | `SourceCodePro/SourceCodePro-Regular.ttf` | Debug terminal only | SIL OFL 1.1 |
+| Source Code Pro Regular | `SourceCodePro/SourceCodePro-Regular.ttf` | Debug HUD overlay | SIL OFL 1.1 |
 
 Live drawing is FontStashSharp (`UiTypeface`). Metrics: `src/UI/Core/UiType.cs` — **Face** groups, then optional **Locale** overrides.
 

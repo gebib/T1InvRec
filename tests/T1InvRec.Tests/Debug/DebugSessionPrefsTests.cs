@@ -40,10 +40,11 @@ public sealed class DebugSessionPrefsTests {
         source.AutoSkirmishMapId = "Sk_1v1_hilo";
         source.AutoSkirmishCycleIndex = 3;
         source.AutoSkirmishCycleColorIndex = 5;
-        source.Style.TransparencyPercent = 40;
-        source.Style.Background = new DebugRgb(1, 2, 3);
-        source.Style.WindowWidth = 800;
-        source.Style.WindowHeight = 600;
+        source.HasStudioWindow = true;
+        source.StudioX = 80;
+        source.StudioY = 40;
+        source.StudioW = 1000;
+        source.StudioH = 700;
 
         var dest = new DebugRuntimeState();
         DebugSessionPrefs.FromRuntime(source).ApplyTo(dest);
@@ -78,10 +79,11 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal("Sk_1v1_hilo", dest.AutoSkirmishMapId);
         Assert.Equal(3, dest.AutoSkirmishCycleIndex);
         Assert.Equal(5, dest.AutoSkirmishCycleColorIndex);
-        Assert.Equal(40, dest.Style.TransparencyPercent);
-        Assert.Equal(new DebugRgb(1, 2, 3), dest.Style.Background);
-        Assert.Equal(800, dest.Style.WindowWidth);
-        Assert.Equal(600, dest.Style.WindowHeight);
+        Assert.True(dest.HasStudioWindow);
+        Assert.Equal(80, dest.StudioX);
+        Assert.Equal(40, dest.StudioY);
+        Assert.Equal(1000, dest.StudioW);
+        Assert.Equal(700, dest.StudioH);
         } finally {
             RtsProfiler.Reset();
             SimPerfCuts.Reset();
@@ -105,7 +107,10 @@ public sealed class DebugSessionPrefsTests {
             store.Prefs.FogOfWar = false;
             store.Prefs.FreezeDay = true;
             store.Prefs.TimeOfDay = DebugDayClock.AtHourMinute(22, 15);
-            store.Prefs.Background = "#112233";
+            store.Prefs.HasStudioWindow = true;
+            store.Prefs.StudioX = 12;
+            store.Prefs.StudioW = 900;
+            store.Prefs.StudioH = 600;
             store.Save();
 
             var loaded = DebugSessionPrefsStore.LoadOrCreate(temp);
@@ -121,47 +126,16 @@ public sealed class DebugSessionPrefsTests {
             Assert.False(loaded.Prefs.FogOfWar);
             Assert.True(loaded.Prefs.FreezeDay);
             Assert.Equal(DebugDayClock.AtHourMinute(22, 15), loaded.Prefs.TimeOfDay);
-            Assert.Equal("#112233", loaded.Prefs.Background);
+            Assert.True(loaded.Prefs.HasStudioWindow);
+            Assert.Equal(12, loaded.Prefs.StudioX);
+            Assert.Equal(900, loaded.Prefs.StudioW);
+            Assert.Equal(600, loaded.Prefs.StudioH);
             Assert.True(File.Exists(Path.Combine(temp, "config", "platform", "debug_prefs.json")));
         } finally {
             if (Directory.Exists(temp)) {
                 Directory.Delete(temp, true);
             }
         }
-    }
-
-    [Fact]
-    public void ApplyTo_UpgradesLegacyTerminalPalette() {
-        var runtime = new DebugRuntimeState();
-        var prefs = new DebugSessionPrefs {
-            Background = DebugTerminalStyle.LegacyBackground.ToHex(),
-            Input = DebugTerminalStyle.LegacyInput.ToHex(),
-            Output = DebugTerminalStyle.LegacyOutput.ToHex(),
-            Error = DebugTerminalStyle.LegacyError.ToHex(),
-            Command = DebugTerminalStyle.LegacyCommand.ToHex()
-        };
-        prefs.ApplyTo(runtime);
-        Assert.Equal(DebugTerminalStyle.DefaultBackground, runtime.Style.Background);
-        Assert.Equal(DebugTerminalStyle.DefaultInput, runtime.Style.Input);
-        Assert.Equal(DebugTerminalStyle.DefaultOutput, runtime.Style.Output);
-        Assert.Equal(DebugTerminalStyle.DefaultError, runtime.Style.Error);
-        Assert.Equal(DebugTerminalStyle.DefaultCommand, runtime.Style.Command);
-    }
-
-    [Fact]
-    public void ApplyTo_UpgradesDullTerminalPalette() {
-        var runtime = new DebugRuntimeState();
-        var prefs = new DebugSessionPrefs {
-            Input = DebugTerminalStyle.DullInput.ToHex(),
-            Output = DebugTerminalStyle.DullOutput.ToHex(),
-            Error = DebugTerminalStyle.DullError.ToHex(),
-            Command = DebugTerminalStyle.DullCommand.ToHex()
-        };
-        prefs.ApplyTo(runtime);
-        Assert.Equal(DebugTerminalStyle.DefaultInput, runtime.Style.Input);
-        Assert.Equal(DebugTerminalStyle.DefaultOutput, runtime.Style.Output);
-        Assert.Equal(DebugTerminalStyle.DefaultError, runtime.Style.Error);
-        Assert.Equal(DebugTerminalStyle.DefaultCommand, runtime.Style.Command);
     }
 
     [Fact]

@@ -258,6 +258,15 @@ public sealed class DebugTerminalSession {
         ApplyHistory();
     }
 
+    public void ExecuteLine(string line) {
+        if (string.IsNullOrWhiteSpace(line)) {
+            return;
+        }
+
+        _edit.SetText(line.Trim());
+        Submit();
+    }
+
     public void Submit() {
         var line = InputLine.Trim();
         _edit.Clear();

@@ -6,11 +6,12 @@ namespace T1InvRec.Data.Debug.Commands;
 public static class CoreDebugCommands {
     public static void Register(DebugCommandRegistry registry) {
         registry.RegisterPlayer("help", "help", "Lists every command with usage and what it does.", "Core", Help);
-        registry.RegisterPlayer("clear", "clear", "Clears the terminal scrollback.", "Core", ctx => ctx.Session.Clear());
-        registry.RegisterPlayer("quit", "quit | exit", "Closes the terminal, not the game.", "Core", ctx => {
+        registry.RegisterPlayer("clear", "clear", "Clears the output log.", "Core", ctx => ctx.Session.Clear());
+        registry.RegisterPlayer("quit", "quit | exit", "Closes the profiler panel, not the game.", "Core", ctx => {
             ctx.Runtime.CloseOverlayRequested = true;
-            ctx.Print("closing terminal");
+            ctx.Print("closing profiler");
         }, "exit");
+        ResetDebugCommands.Register(registry);
         registry.RegisterPlayer("version", "version", "Prints the client version.", "Core", ctx => ctx.Print(ctx.Runtime.Version));
         registry.Register("data_hash", "data_hash", "Prints data-pack and simulation content hashes.", "Core", ctx => {
             ctx.Print("data_hash=" + (string.IsNullOrEmpty(ctx.Runtime.DataHash) ? "(unavailable)" : ctx.Runtime.DataHash));
@@ -19,7 +20,6 @@ public static class CoreDebugCommands {
         registry.Register("unlock_campaigns", "unlock_campaigns [isEnabled]", "Unlocks all campaigns, ignoring emblem locks.", "Core", UnlockCampaigns, "unlock_cam", "unlock-campaigns");
         registry.RegisterPlayer("credits", "credits", "Opens the credits screen.", "Core", Credits);
         MenuDebugCommands.Register(registry);
-        TerminalDebugCommands.Register(registry);
         DebugPlayCommands.Register(registry);
         DebugSpawnCommands.Register(registry);
     }

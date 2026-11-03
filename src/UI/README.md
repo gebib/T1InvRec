@@ -37,9 +37,9 @@ UI/
 | Blit `atl_ui_buttons` idle frame + **state tint**, overlay **string-table** labels | Hard-code English or blit the full mockup PNG as the live background |
 
 World overlays (minimap, selection, health bars) → `src/Render/`.  
-Editor / debug → `src/UI.ImGui/`. The always-on **debug terminal** is Client overlay + `T1InvRec.Data.Debug` registry.
+Editor / debug → `src/UI.ImGui/`. The always-on **studio profiler** is ImGui + `T1InvRec.Data.Debug` registry.
 
-**Menus (PT-05):** production-shaped widgets. Swap `content/T1InvRec/UI/Menus/atl_ui_*.png` later; labels stay from `strings.json`. Language is a flag button in the header (dropdown of native names). Quit is the confirmation button only. `credits` in the debug terminal opens the credits screen.
+**Menus (PT-05):** production-shaped widgets. Swap `content/T1InvRec/UI/Menus/atl_ui_*.png` later; labels stay from `strings.json`. Language is a flag button in the header (dropdown of native names). Quit is the confirmation button only. `credits` in the studio profiler opens the credits screen.
 
 **How interaction works.** Keyboard, mouse, and wheel share one focus (last-input-wins). Keyboard and wheel freeze hover so an idle cursor cannot steal highlight; mouse hover returns on click or after ~8px of movement. Enter and **middle mouse** confirm the **focused** control (Enter does not key-repeat). Left click confirms under the pointer. Esc and mouse back (XButton1) are always Back — they never quit. Mouse forward (XButton2) restores the previous menu. If the game window is not the OS foreground window, all input is ignored. Hold-repeat for arrows / Tab / Page Up-Down / Ctrl+Tab: **0.22s** delay, then **0.04s**. Wheel notches are the same as arrows (horizontal default is inverted vs Windows; Options can invert either wheel).
 
@@ -62,10 +62,10 @@ Full product tables: GDD [`a0` §9.3–9.5](../../tools_and_docs/docs/gdd/GddMD/
 | Page Up / Page Down | Page the list (hold-repeats) |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous page tab (Settings, Speedrun wall, custom-match chat). Ignores hover, focus, and open lists |
 | Ctrl+W | Close current custom-match chat tab |
-| Ctrl+Shift+T | Reopen last closed custom-match chat tab (**not** the terminal) |
+| Ctrl+Shift+T | Reopen last closed custom-match chat tab (**not** the studio profiler) |
 | F5 | Refresh custom-match lobby list |
 | Ctrl+N | Create a custom match |
-| Grave / `~` / Ctrl+grave / Ctrl+Alt+T | Toggle debug terminal |
+| Grave / `~` / Ctrl+grave / Ctrl+Alt+T | Toggle studio profiler |
 
 Bound but not yet driving widgets: F2, Alt+Down, Shift+Space, Ctrl+Home / Ctrl+End, menu Delete.
 

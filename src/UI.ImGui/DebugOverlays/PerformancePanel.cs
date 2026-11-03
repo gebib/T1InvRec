@@ -11,13 +11,18 @@ using Vector4 = System.Numerics.Vector4;
 namespace T1InvRec.UI.ImGui.DebugOverlays;
 
 /// <summary>
-///     Live hierarchical profiler window. Drawn on the running game loop; never pauses sim.
+///     Live studio profiler: left command rail + right metrics / log. Never pauses sim.
 /// </summary>
 public static class PerformancePanel {
-    private const string Title = "Performance Analytics Dashboard";
+    private const string Title = "Studio Profiler";
+    private const float LeftWidth = 392f;
     private const float PlotHeight = 64f;
-    private const float TableHeight = 220f;
-    private const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+    private const float TableHeight = 180f;
+    private const float LogHeight = 140f;
+    private const ImGuiWindowFlags Flags =
+        ImGuiWindowFlags.NoScrollbar
+        | ImGuiWindowFlags.NoScrollWithMouse
+        | ImGuiWindowFlags.NoSavedSettings;
     private const ImGuiTableFlags TableFlags =
         ImGuiTableFlags.Borders
         | ImGuiTableFlags.RowBg
@@ -48,27 +53,40 @@ public static class PerformancePanel {
     /// <summary>Last drawn window in backbuffer pixels. Empty when the profiler is off.</summary>
     public static Rectangle LastScreenRect { get; private set; }
 
+    /// <summary>True while <c>~</c> has the studio panel open.</summary>
+    public static bool Open { get; set; }
+
+    private static DebugTerminalSession? _session;
+    private static bool _placed;
+
+    public static void Bind(DebugTerminalSession session) {
+        _session = session;
+    }
+
+    public static void ForgetPlacement() {
+        _placed = false;
+    }
+
     public static void Draw() {
-        if (!RtsProfiler.IsTrackingActive) {
+        if (!Open) {
             LastScreenRect = Rectangle.Empty;
+            _placed = false;
             return;
         }
 
-        var io = ImGuiNET.ImGui.GetIO();
-        ImGuiNET.ImGui.SetNextWindowPos(
-            new Vector2(io.DisplaySize.X * 0.5f, io.DisplaySize.Y * 0.5f),
-            ImGuiCond.FirstUseEver,
-            new Vector2(0.5f, 0.5f));
-        ImGuiNET.ImGui.SetNextWindowSize(new Vector2(980f, 760f), ImGuiCond.FirstUseEver);
-        ImGuiNET.ImGui.SetNextWindowSizeConstraints(new Vector2(760f, 560f), new Vector2(float.MaxValue, float.MaxValue));
+        if (!RtsProfiler.IsTrackingActive) {
+            RtsProfiler.SetActive(true);
+        }
 
+        PlaceWindow();
         var open = true;
         if (!ImGuiNET.ImGui.Begin(Title, ref open, Flags)) {
+            ClampToDisplay();
             CaptureBounds();
+            PersistBounds();
             ImGuiNET.ImGui.End();
             if (!open) {
-                LastScreenRect = Rectangle.Empty;
-                RtsProfiler.HandleDebugCommand(RtsProfiler.DisableArgs);
+                RequestClose();
             }
 
             return;
@@ -76,24 +94,162 @@ public static class PerformancePanel {
 
         if (!open) {
             ImGuiNET.ImGui.End();
-            LastScreenRect = Rectangle.Empty;
-            RtsProfiler.HandleDebugCommand(RtsProfiler.DisableArgs);
+            RequestClose();
             return;
         }
 
+        ClampToDisplay();
         CaptureBounds();
+        PersistBounds();
 
-        DrawHeader();
-        ImGuiNET.ImGui.Separator();
-        DrawKpis();
-        DrawPlot();
-        ImGuiNET.ImGui.Separator();
-        DrawCuts();
-        ImGuiNET.ImGui.Separator();
-        DrawTable();
-        ImGuiNET.ImGui.Separator();
-        DrawSpikes();
+        if (_session is not null
+            && ImGuiNET.ImGui.BeginChild(
+                "##studio_left",
+                new Vector2(LeftWidth, 0f),
+                ImGuiChildFlags.Borders,
+                ImGuiWindowFlags.None)) {
+            StudioControlPanel.Draw(_session);
+            ImGuiNET.ImGui.EndChild();
+            ImGuiNET.ImGui.SameLine();
+        }
+
+        if (ImGuiNET.ImGui.BeginChild("##studio_right", Vector2.Zero, ImGuiChildFlags.None, ImGuiWindowFlags.None)) {
+            DrawHeader();
+            ImGuiNET.ImGui.Separator();
+            DrawKpis();
+            DrawPlot();
+            ImGuiNET.ImGui.Separator();
+            DrawOutputLog();
+            ImGuiNET.ImGui.Separator();
+            DrawCuts();
+            ImGuiNET.ImGui.Separator();
+            DrawTable();
+            ImGuiNET.ImGui.Separator();
+            DrawSpikes();
+            ImGuiNET.ImGui.EndChild();
+        }
+
         ImGuiNET.ImGui.End();
+    }
+
+    private static void PlaceWindow() {
+        var io = ImGuiNET.ImGui.GetIO();
+        var display = io.DisplaySize;
+        var min = new Vector2(Math.Min(860f, display.X), Math.Min(520f, display.Y));
+        ImGuiNET.ImGui.SetNextWindowSizeConstraints(min, display);
+
+        var runtime = _session?.Runtime;
+        var recenter = runtime is { RequestStudioRecenter: true };
+        if (recenter && runtime is not null) {
+            runtime.RequestStudioRecenter = false;
+            runtime.HasStudioWindow = false;
+            _placed = false;
+        }
+
+        if (_placed) {
+            return;
+        }
+
+        var width = Math.Min(1180f, display.X * 0.92f);
+        var height = Math.Min(760f, display.Y * 0.92f);
+        if (runtime is { HasStudioWindow: true } && runtime.StudioW > 0 && runtime.StudioH > 0) {
+            ImGuiNET.ImGui.SetNextWindowPos(new Vector2(runtime.StudioX, runtime.StudioY), ImGuiCond.Always);
+            ImGuiNET.ImGui.SetNextWindowSize(new Vector2(runtime.StudioW, runtime.StudioH), ImGuiCond.Always);
+        } else {
+            ImGuiNET.ImGui.SetNextWindowPos(
+                new Vector2(display.X * 0.5f, display.Y * 0.5f),
+                ImGuiCond.Always,
+                new Vector2(0.5f, 0.5f));
+            ImGuiNET.ImGui.SetNextWindowSize(new Vector2(width, height), ImGuiCond.Always);
+        }
+
+        _placed = true;
+    }
+
+    private static void ClampToDisplay() {
+        var display = ImGuiNET.ImGui.GetIO().DisplaySize;
+        var pos = ImGuiNET.ImGui.GetWindowPos();
+        var size = ImGuiNET.ImGui.GetWindowSize();
+        var maxW = Math.Max(160f, display.X);
+        var maxH = Math.Max(160f, display.Y);
+        size.X = Math.Clamp(size.X, 160f, maxW);
+        size.Y = Math.Clamp(size.Y, 160f, maxH);
+        pos.X = Math.Clamp(pos.X, 0f, Math.Max(0f, display.X - size.X));
+        pos.Y = Math.Clamp(pos.Y, 0f, Math.Max(0f, display.Y - size.Y));
+        ImGuiNET.ImGui.SetWindowSize(size);
+        ImGuiNET.ImGui.SetWindowPos(pos);
+    }
+
+    private static void PersistBounds() {
+        var runtime = _session?.Runtime;
+        if (runtime is null) {
+            return;
+        }
+
+        var pos = ImGuiNET.ImGui.GetWindowPos();
+        var size = ImGuiNET.ImGui.GetWindowSize();
+        var x = (int)MathF.Round(pos.X);
+        var y = (int)MathF.Round(pos.Y);
+        var w = Math.Max(0, (int)MathF.Round(size.X));
+        var h = Math.Max(0, (int)MathF.Round(size.Y));
+        if (runtime.HasStudioWindow
+            && runtime.StudioX == x
+            && runtime.StudioY == y
+            && runtime.StudioW == w
+            && runtime.StudioH == h) {
+            return;
+        }
+
+        runtime.HasStudioWindow = true;
+        runtime.StudioX = x;
+        runtime.StudioY = y;
+        runtime.StudioW = w;
+        runtime.StudioH = h;
+        runtime.PersistSession?.Invoke();
+    }
+
+    private static void RequestClose() {
+        LastScreenRect = Rectangle.Empty;
+        Open = false;
+        _placed = false;
+        RtsProfiler.HandleDebugCommand(RtsProfiler.DisableArgs);
+        if (_session is not null) {
+            _session.Runtime.CloseOverlayRequested = true;
+        }
+    }
+
+    private static void DrawOutputLog() {
+        ImGuiNET.ImGui.SetWindowFontScale(1.1f);
+        ImGuiNET.ImGui.TextUnformatted("Output Log");
+        ImGuiNET.ImGui.SetWindowFontScale(1f);
+        if (!ImGuiNET.ImGui.BeginChild(
+                "##studio_log",
+                new Vector2(0f, LogHeight),
+                ImGuiChildFlags.Borders,
+                ImGuiWindowFlags.HorizontalScrollbar)) {
+            ImGuiNET.ImGui.EndChild();
+            return;
+        }
+
+        if (_session is null || _session.Scrollback.Count == 0) {
+            ImGuiNET.ImGui.TextColored(Muted, "Command output appears here.");
+        } else {
+            foreach (var line in _session.Scrollback) {
+                var color = line.Kind switch {
+                    DebugLogKind.Error => Red,
+                    DebugLogKind.Input => Amber,
+                    DebugLogKind.Group => TitleCol,
+                    _ => Muted
+                };
+                ImGuiNET.ImGui.TextColored(color, line.Text);
+            }
+
+            if (ImGuiNET.ImGui.GetScrollY() >= ImGuiNET.ImGui.GetScrollMaxY() - 8f) {
+                ImGuiNET.ImGui.SetScrollHereY(1f);
+            }
+        }
+
+        ImGuiNET.ImGui.EndChild();
     }
 
     private static void CaptureBounds() {
@@ -112,7 +268,7 @@ public static class PerformancePanel {
         ImGuiNET.ImGui.TextUnformatted("Live match  ·  sim keeps ticking");
         ImGuiNET.ImGui.SetWindowFontScale(1f);
         ImGuiNET.ImGui.PopStyleColor();
-        ImGuiNET.ImGui.TextColored(Muted, "Cut a system (red) to isolate CPU. Green = that system is running. Safe bypass — no crash.");
+        ImGuiNET.ImGui.TextColored(Muted, "Cut a system (red) to isolate CPU. Green = that system is running. Safe bypass — no crash. Left rail stays visible.");
     }
 
     private static void DrawKpis() {
@@ -290,7 +446,7 @@ public static class PerformancePanel {
         ImGuiNET.ImGui.TextColored(Red, "  RED bypassed");
         ImGuiNET.ImGui.SameLine();
         ImGuiNET.ImGui.TextColored(Amber, "  N/A unavailable");
-        ImGuiNET.ImGui.TextColored(Muted, "Click a flag or checkbox. Same flags persist in debug prefs and the terminal (turn_off_*).");
+        ImGuiNET.ImGui.TextColored(Muted, "Click a flag or checkbox. Same flags persist in debug prefs and the left Sim Cuts group.");
 
         if (!ImGuiNET.ImGui.BeginTable("hp_cuts", 4, CutsTableFlags)) {
             return;

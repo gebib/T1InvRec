@@ -1,7 +1,7 @@
 namespace T1InvRec.Data.Debug.Commands;
 
 /// <summary>
-///     Terminal aliases for the Performance Analytics Dashboard system cuts.
+    ///     Command aliases for the Performance Analytics Dashboard system cuts.
 ///     <c>true</c> means that system is bypassed (same as a red flag in the profiler).
 /// </summary>
 public static class SimPerfCutCommands {

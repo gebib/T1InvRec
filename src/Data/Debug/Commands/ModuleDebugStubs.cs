@@ -239,7 +239,12 @@ public static class RenderDebugCommands {
             "Render",
             T1Profiler,
             "hp_debug");
-        registry.Register("pan_unbound", "pan_unbound [isEnabled]", "Debug: pan to the outer red map edge and show red/blue bounds. Off = minimap and scroll stay inside the blue limit.", "Render", PanUnbound);
+        registry.Register(
+            "show_outer_edge",
+            "show_outer_edge [isEnabled]",
+            "When true, pan to the outer red map edge and show red/blue bounds. Off = minimap and scroll stay inside the blue limit.",
+            "Render",
+            ShowOuterEdge);
         registry.Register(
             DebugWindowSize.Command,
             DebugWindowSize.Usage,
@@ -313,20 +318,20 @@ public static class RenderDebugCommands {
         ctx.Print("t1_profiler: " + CoreDebugCommands.Flag(RtsProfiler.IsTrackingActive));
     }
 
-    private static void PanUnbound(DebugCommandContext ctx) {
+    private static void ShowOuterEdge(DebugCommandContext ctx) {
         if (ctx.Args.Count == 0) {
-            ctx.Print("pan_unbound: " + CoreDebugCommands.Flag(ctx.Runtime.PanUnbound));
+            ctx.Print("show_outer_edge: " + CoreDebugCommands.Flag(ctx.Runtime.PanUnbound));
             return;
         }
 
         var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
         if (parsed is null) {
-            ctx.PrintError("usage: pan_unbound [isEnabled]");
+            ctx.PrintError("usage: show_outer_edge [isEnabled]");
             return;
         }
 
         ctx.Runtime.PanUnbound = parsed.Value;
-        ctx.Print("pan_unbound: " + CoreDebugCommands.Flag(parsed.Value));
+        ctx.Print("show_outer_edge: " + CoreDebugCommands.Flag(parsed.Value));
     }
 
     private static void SetDefaultWindowSize(DebugCommandContext ctx) {

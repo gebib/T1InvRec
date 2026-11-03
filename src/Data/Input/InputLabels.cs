@@ -323,17 +323,8 @@ public sealed class InputLabels {
         ["ui.bind.chat"] = "Chat",
         ["ui.bind.team_chat"] = "Team chat",
         ["ui.bind.pause_or_back"] = "Pause / back",
-        ["ui.bind.toggle_terminal"] = "Toggle terminal",
+        ["ui.bind.toggle_terminal"] = "Toggle profiler",
         ["ui.bind.menu_scroll"] = "Menu scroll",
-        ["ui.bind.menu_forward"] = "Menu forward",
-        ["ui.terminal.ctrl.tab"] = "complete the command",
-        ["ui.terminal.ctrl.shift_tab"] = "previous completion",
-        ["ui.terminal.ctrl.enter"] = "run the line",
-        ["ui.terminal.ctrl.history"] = "command history",
-        ["ui.terminal.ctrl.scroll"] = "scroll the log",
-        ["ui.terminal.ctrl.esc"] = "close the terminal",
-        ["ui.terminal.ctrl.quit"] = "close the terminal",
-        ["ui.terminal.ctrl.help"] = "list commands",
-        ["ui.terminal.ctrl.clear"] = "clear the log"
+        ["ui.bind.menu_forward"] = "Menu forward"
     };
 }

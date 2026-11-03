@@ -180,7 +180,7 @@ public static class RtsProfiler {
 
     /// <summary>
     ///     Parses <c>t1_profiler [true/false]</c> (with or without the command token; <c>hp_debug</c> still accepted).
-    ///     Invalid tokens are ignored so the terminal can print usage.
+    ///     Invalid tokens are ignored so the command can print usage.
     /// </summary>
     public static void HandleDebugCommand(string[] args) {
         if (args is null || args.Length == 0) {

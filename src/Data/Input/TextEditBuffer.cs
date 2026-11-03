@@ -4,7 +4,7 @@ using T1InvRec.Data.Text;
 namespace T1InvRec.Data.Input;
 
 /// <summary>
-///     Single-line caret, selection, and word-aware edits. Headless so menus, chat, and the terminal share it.
+///     Single-line caret, selection, and word-aware edits. Headless so menus and chat share it.
 /// </summary>
 public sealed class TextEditBuffer {
     private const int MaxHistory = 128;

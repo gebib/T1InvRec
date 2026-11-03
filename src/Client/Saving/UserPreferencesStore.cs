@@ -52,6 +52,20 @@ public sealed class UserPreferencesStore {
         File.WriteAllText(_path, JsonSerializer.Serialize(Prefs, JsonOptions));
     }
 
+    public void ResetToDefaults() {
+        if (string.IsNullOrEmpty(_path)) {
+            _path = ResolvePath(null);
+        }
+
+        if (File.Exists(_path)) {
+            File.Delete(_path);
+        }
+
+        Prefs = new UserPrefs();
+        CreatedNew = true;
+        Save();
+    }
+
     private static string ResolvePath(string? hintRoot) {
         if (!string.IsNullOrWhiteSpace(hintRoot)) {
             return Path.Combine(hintRoot, RelativePath.Replace('/', Path.DirectorySeparatorChar));

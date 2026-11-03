@@ -1,7 +1,7 @@
 namespace T1InvRec.Data.Input;
 
 /// <summary>
-///     GDD §9 defaults plus PT-03 PauseOrBack (Esc), frozen mouse back/forward, and ToggleTerminal (` / ~).
+///     GDD §9 defaults plus PT-03 PauseOrBack (Esc), frozen mouse back/forward, and ToggleTerminal (` / ~ studio profiler).
 /// </summary>
 public static class DefaultInputLayout {
     public static InputLayout Create() {

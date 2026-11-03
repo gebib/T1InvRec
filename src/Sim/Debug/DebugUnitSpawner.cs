@@ -265,7 +265,7 @@ public static class DebugUnitSpawner {
     private static long Pack(int x, int y) => ((long)x << 32) ^ (uint)y;
 }
 
-/// <summary>Chunked sidebar spawn so the debug terminal can pump a progress bar.</summary>
+/// <summary>Chunked sidebar spawn so the studio profiler can pump a progress bar.</summary>
 public sealed class DebugSidebarSpawnWork {
     public const int Batch = 256;
     private readonly Simulation _sim;

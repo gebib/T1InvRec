@@ -1,8 +1,8 @@
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
-///     Whether this compile included the studio terminal and profiler <em>surfaces</em>
-///     (overlay, <c>~</c>, <c>t1_profiler</c> window). Timing <see cref="RtsProfiler.Scope"/>
+///     Whether this compile included the studio profiler <em>surface</em>
+///     (<c>~</c> panel). Timing <see cref="RtsProfiler.Scope"/>
 ///     stays in every build; when tracking is off it is a bool check.
 /// </summary>
 /// <remarks>

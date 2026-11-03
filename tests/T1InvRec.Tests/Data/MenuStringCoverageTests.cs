@@ -31,7 +31,7 @@ public sealed class MenuStringCoverageTests {
         "ui.hud.pause",
         "ui.pause.exit_menu",
         "ui.loading.default",
-        "ui.terminal.title",
+        "ui.bind.toggle_terminal",
         "mission.naaf.m01.title",
         "ui.options.tab.menu",
         "ui.skirmish.difficulty.extinction_event",

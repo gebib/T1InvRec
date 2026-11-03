@@ -6,7 +6,7 @@ namespace T1InvRec.UI.Core;
 
 /// <summary>
 ///     Temporary menu-focus log. Writes to the OS console, Trace, and an optional sink
-///     (the in-game <c>`</c> debug terminal).
+///     (the in-game <c>`</c> studio profiler).
 /// </summary>
 public static class UiNavTrace {
     private static string _lastFocus = "";

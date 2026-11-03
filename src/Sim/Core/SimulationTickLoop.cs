@@ -5,7 +5,7 @@ namespace T1InvRec.Sim.Core;
  *
  * Fixed-step accumulator helper. Client feeds real-time dt; this says how many Step() calls to run.
  *
- * Uncapped render (400+ Hz) vs TickRateHz (10) is why t1_profiler shows a flat valley
+ * Uncapped render (400+ Hz) vs TickRateHz (10) is why the studio profiler shows a flat valley
  * (Simulation/Collision 0.000 ms) with a spike every ~10 render frames: Consume returns
  * 0 most Pump calls. That is not a background worker blocking the main thread.
  *

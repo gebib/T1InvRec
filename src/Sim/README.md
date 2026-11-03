@@ -28,7 +28,7 @@ Sim/
 
 **🚫 Forbidden references:** MonoGame, `UI`, ImGui, Steam, sockets, file pickers.
 
-**Perf scopes:** `Simulation.Step` wraps `RtsProfiler.Scope("AI"|"Pathfinding"|"Collision"|"Combat")` from `Data.Debug` only. That is allowed. Do not take an ImGui dependency to “see” timings — `t1_profiler` draws in the client. Live isolate switches are `SimPerfCuts` (same assembly): a cut skips that work and never throws.
+**Perf scopes:** `Simulation.Step` wraps `RtsProfiler.Scope("AI"|"Pathfinding"|"Collision"|"Combat")` from `Data.Debug` only. That is allowed. Do not take an ImGui dependency to “see” timings — the studio profiler draws in the client. Live isolate switches are `SimPerfCuts` (same assembly): a cut skips that work and never throws.
 
 **Unit store:** `UnitStore` refuses spawn past 10,000 while `UnitCaps.EnforceHard` is true (debug `max_unit_limit_10k`, default on). Production and debug spawn use `TryCreate`.
 

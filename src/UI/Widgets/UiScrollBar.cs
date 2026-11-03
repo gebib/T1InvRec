@@ -5,7 +5,7 @@ namespace T1InvRec.UI.Widgets;
 
 /// <summary>
 ///     Drop-in vertical overflow bar. Hidden when content fits.
-///     Menu lists use the default chrome; chat / debug terminal set <see cref="Chrome"/> to Code.
+///     Menu lists use the default chrome; chat sets <see cref="Chrome"/> to Code.
 /// </summary>
 public sealed class UiScrollBar {
     private bool _dragging;

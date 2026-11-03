@@ -4,7 +4,7 @@ using T1InvRec.Data.Menus;
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
-///     Mutable flags the debug terminal reads and writes. Host (Game1) fills hashes / match state.
+///     Mutable flags the studio profiler reads and writes. Host (Game1) fills hashes / match state.
 /// </summary>
 public sealed class DebugRuntimeState {
     public string Version { get; set; } = "0.0.0";
@@ -89,8 +89,16 @@ public sealed class DebugRuntimeState {
         get => SimPerfCuts.TurnOffMovement;
         set => SimPerfCuts.TurnOffMovement = value;
     }
-    /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect.</summary>
+    /// <summary>When true, pan is limited by the outer red map edge instead of the blue playable rect (<c>show_outer_edge</c>).</summary>
     public bool PanUnbound { get; set; }
+    /// <summary>True when the profiler window has a saved client position.</summary>
+    public bool HasStudioWindow { get; set; }
+    public int StudioX { get; set; }
+    public int StudioY { get; set; }
+    public int StudioW { get; set; }
+    public int StudioH { get; set; }
+    /// <summary>Host recenters the profiler on the next open after a profiler reset.</summary>
+    public bool RequestStudioRecenter { get; set; }
     /// <summary>When true, draw fog of war. Restored from debug prefs; otherwise seeded from player fog.</summary>
     public bool FogOfWar { get; set; }
     /// <summary>When true, skip weapon and superweapon cooldown waits.</summary>
@@ -113,9 +121,9 @@ public sealed class DebugRuntimeState {
     public int AutoSkirmishCycleColorIndex { get; set; }
     /// <summary>Optional live map list (pack + catalog). Falls back to the skirmish catalog.</summary>
     public Func<IReadOnlyList<ListedMapInfo>>? ListMaps { get; set; }
-    /// <summary>Optional live pack index for terminal asset autofill (maps, units, missions).</summary>
+    /// <summary>Optional live pack index for command asset autofill (maps, units, missions).</summary>
     public Func<DebugAssetIndex>? Assets { get; set; }
-    /// <summary>Starts a chunked spawn so the terminal can show progress. Null = use <see cref="SpawnSidebarUnits"/> synchronously.</summary>
+    /// <summary>Starts a chunked spawn so the profiler can show progress. Null = use <see cref="SpawnSidebarUnits"/> synchronously.</summary>
     public Func<string, int, IDebugTerminalWork?>? BeginSpawnWork { get; set; }
     public Action<bool>? PersistUnlockCampaigns { get; set; }
     public Action<bool>? PersistUnlockSpeedrun { get; set; }
@@ -127,14 +135,15 @@ public sealed class DebugRuntimeState {
     public bool ShowMenuKeys { get; set; }
     public Action<bool>? PersistShowMenuKeys { get; set; }
     public Action<bool>? PersistShowDebugInfo { get; set; }
-    /// <summary>Writes the current session flags (grid, fog, speeds, terminal chrome, auto-skirmish, default window size).</summary>
+    /// <summary>Writes the current session flags (grid, fog, speeds, auto-skirmish, default window size, profiler box).</summary>
     public Action? PersistSession { get; set; }
+    /// <summary>Host deletes locally saved game / debug / profiler files for the given scopes.</summary>
+    public Action<IReadOnlyList<DebugResetScope>>? ResetLocal { get; set; }
     public bool QuickySkirmishRequested { get; set; }
-    /// <summary>Debug spawn: tab is <c>infantry</c> or <c>vehicles</c>, count is how many. Returns a terminal line.</summary>
+    /// <summary>Debug spawn: tab is <c>infantry</c> or <c>vehicles</c>, count is how many. Returns a status line.</summary>
     public Func<string, int, string>? SpawnSidebarUnits { get; set; }
-    /// <summary>Debug resources: toAi true fills every match AI; false fills the local player. Returns a terminal line.</summary>
+    /// <summary>Debug resources: toAi true fills every match AI; false fills the local player. Returns a status line.</summary>
     public Func<bool, string>? GiveFund { get; set; }
-    public DebugTerminalStyle Style { get; } = new();
 
     public bool ConsumeCloseOverlay() {
         if (!CloseOverlayRequested) {

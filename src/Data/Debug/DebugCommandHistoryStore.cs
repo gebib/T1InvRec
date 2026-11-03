@@ -3,10 +3,11 @@ using System.Text.Json;
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
-///     Persists debug-terminal command history to <c>config/platform/debug_terminal_history.json</c>.
+///     Persists studio command history to <c>config/platform/debug_history.json</c>.
 /// </summary>
 public sealed class DebugCommandHistoryStore {
-    public const string RelativePath = "config/platform/debug_terminal_history.json";
+    public const string RelativePath = "config/platform/debug_history.json";
+    public const string LegacyRelativePath = "config/platform/debug_terminal_history.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new() {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -23,7 +24,12 @@ public sealed class DebugCommandHistoryStore {
         var path = ResolvePath(hintRoot);
         store._path = path;
         if (!File.Exists(path)) {
-            return store;
+            var legacy = ResolveLegacyPath(hintRoot);
+            if (File.Exists(legacy)) {
+                path = legacy;
+            } else {
+                return store;
+            }
         }
 
         try {
@@ -56,12 +62,36 @@ public sealed class DebugCommandHistoryStore {
         File.WriteAllText(_path, JsonSerializer.Serialize(State, JsonOptions));
     }
 
-    internal static string ResolvePath(string? hintRoot) {
-        if (!string.IsNullOrWhiteSpace(hintRoot)) {
-            return Path.Combine(hintRoot, RelativePath.Replace('/', Path.DirectorySeparatorChar));
+    public void Reset() {
+        if (string.IsNullOrEmpty(_path)) {
+            _path = ResolvePath(null);
         }
 
-        return Path.Combine(AppContext.BaseDirectory, "config", "platform", "debug_terminal_history.json");
+        DeleteIfExists(_path);
+        DeleteIfExists(ResolveLegacyPath(null));
+        State = new DebugCommandHistoryState();
+    }
+
+    internal static string ResolvePath(string? hintRoot) {
+        return Combine(hintRoot, RelativePath);
+    }
+
+    internal static string ResolveLegacyPath(string? hintRoot) {
+        return Combine(hintRoot, LegacyRelativePath);
+    }
+
+    private static void DeleteIfExists(string path) {
+        if (File.Exists(path)) {
+            File.Delete(path);
+        }
+    }
+
+    private static string Combine(string? hintRoot, string relative) {
+        if (!string.IsNullOrWhiteSpace(hintRoot)) {
+            return Path.Combine(hintRoot, relative.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        return Path.Combine(AppContext.BaseDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
     }
 }
 

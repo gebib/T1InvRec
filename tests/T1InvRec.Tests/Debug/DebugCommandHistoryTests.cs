@@ -77,7 +77,7 @@ public sealed class DebugCommandHistoryTests {
             restored.Load(loaded.State.Lines, loaded.State.FamilyUses);
             Assert.Equal(history.Lines, restored.Lines);
             Assert.Equal(2, restored.FamilyUses["spawn_infantry"]);
-            Assert.True(File.Exists(Path.Combine(temp, "config", "platform", "debug_terminal_history.json")));
+            Assert.True(File.Exists(Path.Combine(temp, "config", "platform", "debug_history.json")));
         } finally {
             if (Directory.Exists(temp)) {
                 Directory.Delete(temp, true);

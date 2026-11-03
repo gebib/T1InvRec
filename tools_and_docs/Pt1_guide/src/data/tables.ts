@@ -198,19 +198,19 @@ export const TABLE_AUDIO: InfoTable = tbl("H. Audio — content/T1InvRec/Audio/"
   ["VO/S_VO_NAAF|ACF|UFO_Attack.ogg", "3D at unit"],
 ]);
 
-export const TABLE_DEBUG: InfoTable = tbl("Debug terminal — minimum command set", ["Lane", "Group", "Commands"], [
-  ["Player", "Core", "help, clear, quit (closes terminal not app), version, credits"],
-  ["Player", "Terminal", "term_alpha, term_bg, term_frame, term_input, term_output, term_error, term_command, term_reset, term_size"],
+export const TABLE_DEBUG: InfoTable = tbl("Studio profiler — minimum command set", ["Lane", "Group", "Commands"], [
+  ["Player", "Core", "help, clear, quit (closes panel not app), version, credits"],
+  ["Player", "Studio", "reset [game] [debug] [profiler] [all]"],
   ["Player", "Menu", "show_keys [isEnabled]"],
   ["Developer", "Core", "data_hash, unlock_campaigns [on|off]"],
   ["Developer", "God", "god [isEnabled], give <resource> <intNumber>, give_fund [toAi=false], disable_cooldown [isEnabled], spawn <defId> [intNumber]"],
   ["Developer", "Fog", "fog [isEnabled]"],
   ["Developer", "Outcome", "win, lose, end_mission"],
-  ["Developer", "Time", "game_speed <intSpeed>, day_night_speed <intSpeed>, freeze_hour <intHour>, pause [isEnabled]"],
+  ["Developer", "Time", "game_speed <intSpeed>, day_night_speed <intSpeed>, time_of_day, freeze_the_game [isEnabled]"],
   ["Developer", "AI", "ai [isEnabled]"],
   ["Developer", "Net", "net <mode>"],
   ["Developer", "Save", "save [slot], load [slot]"],
-  ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], t1_profiler [isEnabled], pan_unbound [isEnabled], set_default_window_size [hd | 2k | widthxheight]"],
+  ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], t1_profiler [isEnabled], show_outer_edge [isEnabled], set_default_window_size [hd | 2k | widthxheight]"],
   ["Developer", "Audio", "audio <mode> [bus]"],
   ["Developer", "DEBUG", "start_skirmish, auto_skirmish, list_maps, spawn_infantry, spawn_vehicle, max_unit_limit_10k [isEnabled]"],
 ]);
@@ -222,7 +222,7 @@ export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as 
   ["Orders", "S stop, G guard, Z waypoints, X scatter, D deploy, attack-move / force / crush"],
   ["Build / economy", "Q W E R tabs, K repair, L sell"],
   ["Meta", "Tab diplomacy, Enter chat, Backspace team chat, Cheer/C (no-op is OK)"],
-  ["Frozen shell", "Esc / mouse back = Back (never quit); mouse forward = history; Enter / middle-click confirm; ` terminal (not Ctrl+Shift+T)"],
+  ["Frozen shell", "Esc / mouse back = Back (never quit); mouse forward = history; Enter / middle-click confirm; ` studio profiler (not Ctrl+Shift+T)"],
 ]);
 
 export const TABLE_CONTAINER_ARRIVAL: InfoTable = tbl("How shipping containers arrive (all three in Prototype 1)", [
@@ -304,5 +304,5 @@ export const TABLE_PERF_BUDGETS: InfoTable = tbl("Measure sim separately from re
   ["Spatial queries", "Query count, candidates, time"],
   ["Networking", "Command bandwidth, checksum cost, snapshot size"],
   ["Rendering", "Visible sprites, draw calls, batching, overdraw, animation"],
-  ["How to watch live", "`t1_profiler true` — ImGui hierarchical dashboard on the running match (does not pause). `debug_hud true` — SpriteBatch FPS/GC overlay. See GDD a3 §7.1."],
+  ["How to watch live", "`~` — ImGui studio profiler on the running match (does not pause). `debug_hud true` — SpriteBatch FPS/GC overlay. See GDD a3 §7.1."],
 ]);

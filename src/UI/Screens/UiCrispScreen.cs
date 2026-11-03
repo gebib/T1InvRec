@@ -8,7 +8,7 @@ using T1InvRec.UI.Widgets;
 namespace T1InvRec.UI.Screens;
 
 /// <summary>
-///     Rasterization probe. Open with debug terminal <c>goto crisp</c>. Not in the player menu graph.
+///     Rasterization probe. Open with studio <c>goto crisp</c>. Not in the player menu graph.
 /// </summary>
 public sealed class UiCrispScreen : UiScreen {
     private readonly UiButton _back = new();

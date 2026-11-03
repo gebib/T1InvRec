@@ -13,7 +13,7 @@ export const PHASE_PT07: Phase = {
   exitCriteria: [
     "Fixed tick loop, command queue, checksum, replay log.",
     "xUnit determinism + replay tests green.",
-    "Debug commands: give / win exist once wired (terminal from PT-04).",
+    "Debug commands: give / win exist once wired (studio profiler from PT-04).",
   ],
   subphases: [
     sub("pt07-core", "⏱️", "Tick, commands, checksum", [

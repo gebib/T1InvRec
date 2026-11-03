@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
-///     Persists debug-terminal session flags to <c>config/platform/debug_prefs.json</c>.
+///     Persists studio profiler session flags to <c>config/platform/debug_prefs.json</c>.
 /// </summary>
 public sealed class DebugSessionPrefsStore {
     public const string RelativePath = "config/platform/debug_prefs.json";
@@ -47,6 +47,19 @@ public sealed class DebugSessionPrefsStore {
 
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         File.WriteAllText(_path, JsonSerializer.Serialize(Prefs, JsonOptions));
+    }
+
+    public void Reset() {
+        if (string.IsNullOrEmpty(_path)) {
+            _path = ResolvePath(null);
+        }
+
+        if (File.Exists(_path)) {
+            File.Delete(_path);
+        }
+
+        Prefs = new DebugSessionPrefs();
+        CreatedNew = true;
     }
 
     internal static string ResolvePath(string? hintRoot) {

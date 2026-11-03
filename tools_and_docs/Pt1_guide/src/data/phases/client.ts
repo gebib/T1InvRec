@@ -113,17 +113,17 @@ export const PHASE_PT03: Phase = {
           "pt03-a2",
           "Context stack: Menu / Gameplay / Pause / Terminal. Top context wins.",
           C,
-          "When the terminal is open it eats keys except those the terminal defines. Gameplay does not also pause when you type in the terminal.",
+          "When the studio profiler is open it eats keys except those the panel defines. Gameplay does not also pause while the panel is open.",
         ),
         todo(
           "pt03-a3",
-          "Esc / mouse back: close terminal if open; else pause in gameplay; else Back on menus. Mouse forward restores the menu screen you just left. Never quit the app.",
+          "Esc / mouse back: close the studio profiler if open; else pause in gameplay; else Back on menus. Mouse forward restores the menu screen you just left. Never quit the app.",
           C,
           "Quit is a button on the main menu. Today's shell may exit on Esc — replace that. Credits skip with Esc is Back (leave credits), not process exit.",
         ),
         todo(
           "pt03-a4",
-          "Grave / ~, Ctrl+grave, or Ctrl+Alt+T toggles the debug terminal in every context, including menus and mid-match. Ctrl+Shift+T is the frozen reopen-tab chord, not the terminal.",
+          "Grave / ~, Ctrl+grave, or Ctrl+Alt+T toggles the studio profiler in every context, including menus and mid-match. Ctrl+Shift+T is the frozen reopen-tab chord, not the profiler.",
           C,
         ),
         todo(
@@ -146,9 +146,9 @@ export const PHASE_PT03: Phase = {
       ],
       {
         ascii: [
-          "  [` / ~ / Ctrl+` / Ctrl+Alt+T] ── always ──► Terminal overlay",
+          "  [` / ~ / Ctrl+` / Ctrl+Alt+T] ── always ──► Studio profiler",
           "  [Esc]",
-          "     if Terminal open ──► close Terminal",
+          "     if Profiler open ──► close Profiler",
           "     else if Gameplay ──► Pause menu",
           "     else if Pause    ──► resume",
           "     else             ──► Menu Back (never quit the app)",
@@ -162,15 +162,15 @@ export const PHASE_PT03: Phase = {
 export const PHASE_PT04: Phase = {
   id: "pt04",
   num: "PT-04",
-  title: "Client shell & debug terminal",
+  title: "Client shell & studio profiler",
   emoji: "🖥️",
   accent: PHASE_TINT.ui,
   summary:
-    "One exe, view modes, and a typed debug terminal that works even before the world exists. Expand commands as systems come online; register them from modules, do not hard-code a giant switch in Game1.",
+    "One exe, view modes, and a studio profiler that works even before the world exists. Expand commands as systems come online; register them from modules, do not hard-code a giant switch in Game1.",
   exitCriteria: [
     "App boots to main menu (placeholder art OK).",
-    "Grave / ~ / Ctrl+grave / Ctrl+Alt+T opens a terminal; help lists commands; Esc closes it.",
-    "Terminal still works after entering a match.",
+    "Grave / ~ / Ctrl+grave / Ctrl+Alt+T opens the studio profiler; help lists commands; Esc closes it.",
+    "Profiler still works after entering a match.",
   ],
   subphases: [
     sub("pt04-shell", "🚀", "Client view modes", [
@@ -193,12 +193,12 @@ export const PHASE_PT04: Phase = {
         "Design space is 1920×1080. On other resolutions, letterbox or scale uniformly. Click hit-testing must match what you see.",
       ),
     ]),
-    sub("pt04-term", "💻", "Debug terminal (always available)", [
+    sub("pt04-term", "💻", "Studio profiler (always available)", [
       todo(
         "pt04-t1",
-        "Overlay console: input line, scrollback; does not pause Sim unless a command says so.",
+        "Studio panel: left command rail, live metrics, output log; does not pause Sim unless a command says so.",
         C,
-        "Think of it as a developer REPL drawn over the game. quit closes the overlay, not the process.",
+        "Developer controls drawn over the game. quit closes the panel, not the process.",
       ),
       todo(
         "pt04-t2",
@@ -210,7 +210,7 @@ export const PHASE_PT04: Phase = {
         "pt04-t3",
         "Register module commands as those systems exist (table).",
         H,
-        "When fog exists, fog [isEnabled] turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu. Render: debug_hud [isEnabled] is the SpriteBatch telemetry overlay from boot; t1_profiler [isEnabled] is the live ImGui Performance Analytics Dashboard (does not pause the match). Window X = t1_profiler false. set_default_window_size [hd | 2k | widthxheight] sets the OS game window size (applied now, persisted as the next-launch default; drag-resize is not remembered). Scale: max_unit_limit_10k [isEnabled] (default true) enforces the 10,000 living-unit hard cap.",
+        "When fog exists, Fog Of War turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu. Render: Debug Hud is the SpriteBatch telemetry overlay from boot; ~ opens the live ImGui Studio Profiler (does not pause the match). Window X hides it. set_default_window_size [hd | 2k | widthxheight] sets the OS game window size (applied now, persisted as the next-launch default; drag-resize is not remembered). Scale: max_unit_limit_10k [isEnabled] (default true) enforces the 10,000 living-unit hard cap. reset [game] [debug] [profiler] [all] deletes those local saves.",
       ),
       todo(
         "pt04-t4",

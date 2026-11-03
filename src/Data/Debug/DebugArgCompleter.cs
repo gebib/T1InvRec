@@ -3,7 +3,7 @@ using T1InvRec.Data.Menus;
 namespace T1InvRec.Data.Debug;
 
 /// <summary>
-///     Argument autofill for the debug terminal. Candidates come from in-memory catalogs
+    ///     Argument autofill for studio commands. Candidates come from in-memory catalogs
 ///     (commands, maps, units, missions, screens) so typing never waits on disk.
 /// </summary>
 public static class DebugArgCompleter {
@@ -67,6 +67,7 @@ public static class DebugArgCompleter {
             "render" => Named(["lod", "bounds", "facings"]),
             "audio" => Named(["listener", "viz", "mute"]),
             "set_default_window_size" => Named(["hd", "2k", "4k", "1920x1080", "2560x1440", "3840x2160"]),
+            "reset" => Named(["game", "debug", "profiler", "all"]),
             _ => ToggleCommand(name) ? Named(Toggles) : []
         };
     }
@@ -75,7 +76,7 @@ public static class DebugArgCompleter {
         return name is "fog" or "unlock_campaigns" or "unlock_speedrun"
             or "mp_intro" or "hide_status" or "show_keys"
             or "tile_grid" or "collision_box" or "debug_hud" or "t1_profiler" or "hp_debug"
-            or "pan_unbound" or "hear_enemy"
+            or "show_outer_edge" or "hear_enemy"
             or "god" or "ai" or "give_fund"
             or "freeze_the_game"
             or "turn_off_ai" or "turn_off_path_finding"
