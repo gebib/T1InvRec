@@ -668,6 +668,12 @@ public sealed class DebugTerminalTests {
         IReadOnlyList<DebugResetScope>? seen = null;
         session.Runtime.ResetLocal = scopes => seen = scopes;
         session.Runtime.HasStudioWindow = true;
+        session.Runtime.StudioLogSplit = 0.3f;
+        session.Runtime.StudioTab = 1;
+        session.Runtime.StudioLeftWidth = 500f;
+        session.Runtime.StudioPlotHeight = 120f;
+        session.Runtime.StudioCutsShare = 0.2f;
+        session.Runtime.StudioTableShare = 0.2f;
         session.Runtime.ShowHpDebug = true;
         session.InsertText("reset");
         session.Submit();
@@ -678,6 +684,12 @@ public sealed class DebugTerminalTests {
         session.Submit();
         Assert.Equal([DebugResetScope.Profiler], seen);
         Assert.False(session.Runtime.HasStudioWindow);
+        Assert.Equal(0.5f, session.Runtime.StudioLogSplit);
+        Assert.Equal(0, session.Runtime.StudioTab);
+        Assert.Equal(392f, session.Runtime.StudioLeftWidth);
+        Assert.Equal(64f, session.Runtime.StudioPlotHeight);
+        Assert.Equal(0.38f, session.Runtime.StudioCutsShare);
+        Assert.Equal(0.34f, session.Runtime.StudioTableShare);
         Assert.False(session.Runtime.ShowHpDebug);
         Assert.True(session.Runtime.RequestStudioRecenter);
         session.InsertText("reset game debug");

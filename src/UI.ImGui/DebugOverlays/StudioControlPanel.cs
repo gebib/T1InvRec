@@ -1,5 +1,7 @@
 #if T1_DEVTOOLS
+using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using ImGuiNET;
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Gameplay;
@@ -31,23 +33,57 @@ internal static class StudioControlPanel {
     private static string _rank = "";
     private static string _gotoScreen = "options";
     private static int _windowPreset;
+    private static bool _applySavedTab;
+
+    public static void ApplySavedTab() {
+        _applySavedTab = true;
+    }
 
     public static void Draw(DebugTerminalSession session) {
         if (!ImGuiNET.ImGui.BeginTabBar("##studio_tabs", ImGuiTabBarFlags.None)) {
             return;
         }
 
-        if (ImGuiNET.ImGui.BeginTabItem("InGame")) {
+        var saved = session.Runtime.StudioTab == 1 ? 1 : 0;
+        var apply = _applySavedTab;
+        if (apply) {
+            _applySavedTab = false;
+        }
+
+        var inGameFlags = apply && saved == 0 ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+        var profilerFlags = apply && saved == 1 ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+        if (BeginTab("InGame", inGameFlags)) {
+            RememberTab(session, 0);
             ScrollBody("##studio_ingame", () => DrawInGame(session));
             ImGuiNET.ImGui.EndTabItem();
         }
 
-        if (ImGuiNET.ImGui.BeginTabItem("Profiler")) {
+        if (BeginTab("Profiler", profilerFlags)) {
+            RememberTab(session, 1);
             ScrollBody("##studio_profiler", () => DrawProfiler(session));
             ImGuiNET.ImGui.EndTabItem();
         }
 
         ImGuiNET.ImGui.EndTabBar();
+    }
+
+    private static unsafe bool BeginTab(string label, ImGuiTabItemFlags flags) {
+        var n = Encoding.UTF8.GetByteCount(label);
+        Span<byte> buf = stackalloc byte[n + 1];
+        Encoding.UTF8.GetBytes(label, buf);
+        buf[n] = 0;
+        fixed (byte* p = buf) {
+            return ImGuiNative.igBeginTabItem(p, null, flags) != 0;
+        }
+    }
+
+    private static void RememberTab(DebugTerminalSession session, int index) {
+        if (session.Runtime.StudioTab == index) {
+            return;
+        }
+
+        session.Runtime.StudioTab = index;
+        session.Runtime.PersistSession?.Invoke();
     }
 
     private static void DrawInGame(DebugTerminalSession session) {
@@ -212,12 +248,6 @@ internal static class StudioControlPanel {
         Toggle(session, "Track Performance", "t1_profiler", RtsProfiler.IsTrackingActive);
 
         Header("Reset Saved", Studio);
-        ImGuiNET.ImGui.Checkbox("Game##rst", ref _resetGame);
-        ImGuiNET.ImGui.SameLine();
-        ImGuiNET.ImGui.Checkbox("Debug##rst", ref _resetDebug);
-        ImGuiNET.ImGui.SameLine();
-        ImGuiNET.ImGui.Checkbox("Profiler##rst", ref _resetProfiler);
-        ImGuiNET.ImGui.SameLine();
         if (ImGuiNET.ImGui.Button("Reset Selected")) {
             var parts = new List<string>();
             if (_resetGame) {
@@ -236,6 +266,13 @@ internal static class StudioControlPanel {
                 session.ExecuteLine("reset " + string.Join(' ', parts));
             }
         }
+
+        ImGuiNET.ImGui.SameLine();
+        ImGuiNET.ImGui.Checkbox("Game##rst", ref _resetGame);
+        ImGuiNET.ImGui.SameLine();
+        ImGuiNET.ImGui.Checkbox("Debug##rst", ref _resetDebug);
+        ImGuiNET.ImGui.SameLine();
+        ImGuiNET.ImGui.Checkbox("Profiler##rst", ref _resetProfiler);
 
         if (ImGuiNET.ImGui.Button("Reset All")) {
             session.ExecuteLine("reset all");
@@ -275,37 +312,34 @@ internal static class StudioControlPanel {
     }
 
     private static bool IntRow(string button, string id, ref int value) {
-        PushFieldWidth(button);
-        ImGuiNET.ImGui.InputInt(id, ref value);
+        var clicked = ImGuiNET.ImGui.Button(button);
         ImGuiNET.ImGui.SameLine();
-        return ImGuiNET.ImGui.Button(button);
+        ImGuiNET.ImGui.SetNextItemWidth(-1f);
+        ImGuiNET.ImGui.InputInt(id, ref value);
+        return clicked;
     }
 
     private static bool TextRow(string button, string id, ref string value, uint max) {
-        PushFieldWidth(button);
-        ImGuiNET.ImGui.InputText(id, ref value, max);
+        var clicked = ImGuiNET.ImGui.Button(button);
         ImGuiNET.ImGui.SameLine();
-        return ImGuiNET.ImGui.Button(button);
+        ImGuiNET.ImGui.SetNextItemWidth(-1f);
+        ImGuiNET.ImGui.InputText(id, ref value, max);
+        return clicked;
     }
 
     private static bool ComboRow(string button, string id, ref int index, string[] items) {
-        PushFieldWidth(button);
-        ImGuiNET.ImGui.Combo(id, ref index, items, items.Length);
+        var clicked = ImGuiNET.ImGui.Button(button);
         ImGuiNET.ImGui.SameLine();
-        return ImGuiNET.ImGui.Button(button);
+        ImGuiNET.ImGui.SetNextItemWidth(-1f);
+        ImGuiNET.ImGui.Combo(id, ref index, items, items.Length);
+        return clicked;
     }
 
     private static bool CheckRow(string button, string checkLabel, ref bool value) {
-        ImGuiNET.ImGui.Checkbox(checkLabel, ref value);
+        var clicked = ImGuiNET.ImGui.Button(button);
         ImGuiNET.ImGui.SameLine();
-        return ImGuiNET.ImGui.Button(button);
-    }
-
-    private static void PushFieldWidth(string button) {
-        var style = ImGuiNET.ImGui.GetStyle();
-        var buttonW = ImGuiNET.ImGui.CalcTextSize(button).X + style.FramePadding.X * 2f;
-        var avail = ImGuiNET.ImGui.GetContentRegionAvail().X;
-        ImGuiNET.ImGui.SetNextItemWidth(Math.Max(72f, avail - buttonW - style.ItemSpacing.X));
+        ImGuiNET.ImGui.Checkbox(checkLabel, ref value);
+        return clicked;
     }
 }
 #endif

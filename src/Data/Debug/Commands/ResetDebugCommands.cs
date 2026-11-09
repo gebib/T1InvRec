@@ -34,13 +34,8 @@ public static class ResetDebugCommands {
                 ctx.Session.History.Clear();
                 break;
             case DebugResetScope.Profiler:
-                ctx.Runtime.HasStudioWindow = false;
-                ctx.Runtime.StudioX = 0;
-                ctx.Runtime.StudioY = 0;
-                ctx.Runtime.StudioW = 0;
-                ctx.Runtime.StudioH = 0;
+                ctx.Runtime.ResetStudioLayout();
                 ctx.Runtime.ShowHpDebug = false;
-                ctx.Runtime.RequestStudioRecenter = true;
                 break;
         }
     }

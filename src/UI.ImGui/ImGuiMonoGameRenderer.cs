@@ -20,6 +20,7 @@ public sealed class ImGuiMonoGameRenderer : IDisposable {
     private IndexBuffer _indexBuffer = null!;
     private int _indexBufferSize;
     private byte[] _indexData = [];
+    private readonly List<uint> _pendingChars = [];
     private int _previousScrollWheel;
     private int _previousHorizontalWheel;
     private RasterizerState _rasterizerState = null!;
@@ -45,7 +46,6 @@ public sealed class ImGuiMonoGameRenderer : IDisposable {
 
         ImGuiNET.ImGui.CreateContext();
         var io = ImGuiNET.ImGui.GetIO();
-        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
         io.Fonts.AddFontDefault();
         CreateFontTexture();
@@ -68,6 +68,20 @@ public sealed class ImGuiMonoGameRenderer : IDisposable {
     public void EndFrame(SpriteBatch spriteBatch) {
         ImGuiNET.ImGui.Render();
         RenderDrawData(ImGuiNET.ImGui.GetDrawData(), spriteBatch);
+    }
+
+    public void AddInputText(string text) {
+        foreach (var c in text) {
+            AddInputChar(c);
+        }
+    }
+
+    public void AddInputChar(char c) {
+        if (char.IsControl(c) && c is not '\t') {
+            return;
+        }
+
+        _pendingChars.Add(c);
     }
 
     public void OnResolutionChanged(int width, int height) {
@@ -109,6 +123,46 @@ public sealed class ImGuiMonoGameRenderer : IDisposable {
         io.KeyCtrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
         io.KeyShift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
         io.KeyAlt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
+        FeedPendingChars(io);
+        FeedKeys(io, keyboard);
+    }
+
+    private void FeedPendingChars(ImGuiIOPtr io) {
+        for (var i = 0; i < _pendingChars.Count; i++) {
+            io.AddInputCharacter(_pendingChars[i]);
+        }
+
+        _pendingChars.Clear();
+    }
+
+    private static void FeedKeys(ImGuiIOPtr io, KeyboardState keyboard) {
+        io.AddKeyEvent(ImGuiKey.ModCtrl, io.KeyCtrl);
+        io.AddKeyEvent(ImGuiKey.ModShift, io.KeyShift);
+        io.AddKeyEvent(ImGuiKey.ModAlt, io.KeyAlt);
+        for (var i = 0; i < 26; i++) {
+            io.AddKeyEvent(ImGuiKey.A + i, keyboard.IsKeyDown(Keys.A + i));
+        }
+
+        for (var i = 0; i < 10; i++) {
+            io.AddKeyEvent(ImGuiKey._0 + i, keyboard.IsKeyDown(Keys.D0 + i));
+            io.AddKeyEvent(ImGuiKey.Keypad0 + i, keyboard.IsKeyDown(Keys.NumPad0 + i));
+        }
+
+        io.AddKeyEvent(ImGuiKey.Tab, keyboard.IsKeyDown(Keys.Tab));
+        io.AddKeyEvent(ImGuiKey.LeftArrow, keyboard.IsKeyDown(Keys.Left));
+        io.AddKeyEvent(ImGuiKey.RightArrow, keyboard.IsKeyDown(Keys.Right));
+        io.AddKeyEvent(ImGuiKey.UpArrow, keyboard.IsKeyDown(Keys.Up));
+        io.AddKeyEvent(ImGuiKey.DownArrow, keyboard.IsKeyDown(Keys.Down));
+        io.AddKeyEvent(ImGuiKey.Home, keyboard.IsKeyDown(Keys.Home));
+        io.AddKeyEvent(ImGuiKey.End, keyboard.IsKeyDown(Keys.End));
+        io.AddKeyEvent(ImGuiKey.PageUp, keyboard.IsKeyDown(Keys.PageUp));
+        io.AddKeyEvent(ImGuiKey.PageDown, keyboard.IsKeyDown(Keys.PageDown));
+        io.AddKeyEvent(ImGuiKey.Backspace, keyboard.IsKeyDown(Keys.Back));
+        io.AddKeyEvent(ImGuiKey.Delete, keyboard.IsKeyDown(Keys.Delete));
+        io.AddKeyEvent(ImGuiKey.Enter, keyboard.IsKeyDown(Keys.Enter));
+        io.AddKeyEvent(ImGuiKey.Space, keyboard.IsKeyDown(Keys.Space));
+        io.AddKeyEvent(ImGuiKey.Escape, keyboard.IsKeyDown(Keys.Escape));
+        io.AddKeyEvent(ImGuiKey.Insert, keyboard.IsKeyDown(Keys.Insert));
     }
 
     private void CreateFontTexture() {

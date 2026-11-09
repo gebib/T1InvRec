@@ -49,6 +49,9 @@ public sealed class PlayDebugOverlay {
     private int _gc0;
     private long _mem;
 
+    /// <summary>Last drawn DEBUG panel in backbuffer pixels. Empty when it did not draw.</summary>
+    public Rectangle LastPanelRect { get; private set; }
+
     public void BeginUpdate() {
         _update.Restart();
     }
@@ -117,8 +120,11 @@ public sealed class PlayDebugOverlay {
         var device = batch.GraphicsDevice;
         var clip = Rectangle.Intersect(viewport, device.Viewport.Bounds);
         if (clip.Width < 1 || clip.Height < 1) {
+            LastPanelRect = Rectangle.Empty;
             return;
         }
+
+        LastPanelRect = panel;
 
         var prevScissor = device.ScissorRectangle;
         device.ScissorRectangle = clip;

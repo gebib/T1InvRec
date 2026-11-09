@@ -99,6 +99,31 @@ public sealed class DebugRuntimeState {
     public int StudioH { get; set; }
     /// <summary>Host recenters the profiler on the next open after a profiler reset.</summary>
     public bool RequestStudioRecenter { get; set; }
+    /// <summary>Output-log share of the log/spike split, 0–1. Default 0.5 is centered.</summary>
+    public float StudioLogSplit { get; set; } = 0.5f;
+    /// <summary>0 = InGame tab, 1 = Profiler tab.</summary>
+    public int StudioTab { get; set; }
+    public float StudioLeftWidth { get; set; } = 392f;
+    public float StudioPlotHeight { get; set; } = 64f;
+    /// <summary>Share of leftover right-column height for System Cuts (with timing + logs).</summary>
+    public float StudioCutsShare { get; set; } = 0.38f;
+    /// <summary>Share of leftover right-column height for Subsystem Timing.</summary>
+    public float StudioTableShare { get; set; } = 0.34f;
+
+    public void ResetStudioLayout() {
+        HasStudioWindow = false;
+        StudioX = 0;
+        StudioY = 0;
+        StudioW = 0;
+        StudioH = 0;
+        StudioLogSplit = 0.5f;
+        StudioTab = 0;
+        StudioLeftWidth = 392f;
+        StudioPlotHeight = 64f;
+        StudioCutsShare = 0.38f;
+        StudioTableShare = 0.34f;
+        RequestStudioRecenter = true;
+    }
     /// <summary>When true, draw fog of war. Restored from debug prefs; otherwise seeded from player fog.</summary>
     public bool FogOfWar { get; set; }
     /// <summary>When true, skip weapon and superweapon cooldown waits.</summary>

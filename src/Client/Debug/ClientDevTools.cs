@@ -25,13 +25,6 @@ public sealed class ClientDevTools {
     public bool StudioVisible => false;
 #endif
 
-    public bool KeyboardFocus =>
-#if T1_DEVTOOLS
-        StudioVisible;
-#else
-        false;
-#endif
-
     public void InitShip(string version, string dataHash, string simulationHash, bool fogOfWar, bool unlockCampaigns) {
         Runtime.Version = version;
         Runtime.DataHash = dataHash;

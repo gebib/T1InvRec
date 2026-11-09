@@ -27,6 +27,30 @@ public sealed class ImGuiHost : IDisposable {
         false;
 #endif
 
+    /// <summary>True while a profiler text field is active. Gameplay binds stay off only then.</summary>
+    public bool WantTextInput =>
+#if T1_DEVTOOLS
+        _ready && PerformancePanel.Open && ImGuiNET.ImGui.GetIO().WantTextInput;
+#else
+        false;
+#endif
+
+    public void AddInputText(string text) {
+        if (!_ready || string.IsNullOrEmpty(text)) {
+            return;
+        }
+
+        _renderer.AddInputText(text);
+    }
+
+    public void AddInputChar(char character) {
+        if (!_ready) {
+            return;
+        }
+
+        _renderer.AddInputChar(character);
+    }
+
     /// <summary>Profiler window in backbuffer pixels. Empty when the panel is closed or compiled out.</summary>
     public Rectangle OverlayBounds =>
 #if T1_DEVTOOLS
@@ -71,7 +95,12 @@ public sealed class ImGuiHost : IDisposable {
     ///     Studio profiler on top of the live game. No-op when the panel is closed.
     ///     Does not switch to editor mode and does not freeze sim.
     /// </summary>
-    public void DrawLiveOverlay(GameTime gameTime, SpriteBatch spriteBatch, bool updateInput) {
+    public void DrawLiveOverlay(
+        GameTime gameTime,
+        SpriteBatch spriteBatch,
+        bool updateInput,
+        Rectangle debugHudBounds = default,
+        bool debugHudVisible = false) {
 #if !T1_DEVTOOLS
         return;
 #else
@@ -81,7 +110,7 @@ public sealed class ImGuiHost : IDisposable {
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         _renderer.BeginFrame(gameTime, updateInput);
-        PerformancePanel.Draw();
+        PerformancePanel.Draw(debugHudBounds, debugHudVisible);
         _renderer.EndFrame(spriteBatch);
         spriteBatch.End();
 #endif

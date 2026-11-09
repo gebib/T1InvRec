@@ -46,6 +46,12 @@ public sealed class DebugSessionPrefs {
     public int StudioY { get; set; }
     public int StudioW { get; set; }
     public int StudioH { get; set; }
+    public float StudioLogSplit { get; set; } = 0.5f;
+    public int StudioTab { get; set; }
+    public float StudioLeftWidth { get; set; } = 392f;
+    public float StudioPlotHeight { get; set; } = 64f;
+    public float StudioCutsShare { get; set; } = 0.38f;
+    public float StudioTableShare { get; set; } = 0.34f;
 
     public static DebugSessionPrefs FromRuntime(DebugRuntimeState runtime) {
         return new DebugSessionPrefs {
@@ -84,7 +90,13 @@ public sealed class DebugSessionPrefs {
             StudioX = runtime.StudioX,
             StudioY = runtime.StudioY,
             StudioW = runtime.StudioW,
-            StudioH = runtime.StudioH
+            StudioH = runtime.StudioH,
+            StudioLogSplit = runtime.StudioLogSplit,
+            StudioTab = runtime.StudioTab,
+            StudioLeftWidth = runtime.StudioLeftWidth,
+            StudioPlotHeight = runtime.StudioPlotHeight,
+            StudioCutsShare = runtime.StudioCutsShare,
+            StudioTableShare = runtime.StudioTableShare
         };
     }
 
@@ -128,5 +140,29 @@ public sealed class DebugSessionPrefs {
         runtime.StudioY = StudioY;
         runtime.StudioW = StudioW;
         runtime.StudioH = StudioH;
+        runtime.StudioLogSplit = StudioLogSplit > 0.01f
+            ? Math.Clamp(StudioLogSplit, 0.18f, 0.82f)
+            : 0.5f;
+        runtime.StudioTab = StudioTab is 0 or 1 ? StudioTab : 0;
+        runtime.StudioLeftWidth = StudioLeftWidth > 1f
+            ? Math.Clamp(StudioLeftWidth, 220f, 720f)
+            : 392f;
+        runtime.StudioPlotHeight = StudioPlotHeight > 1f
+            ? Math.Clamp(StudioPlotHeight, 40f, 240f)
+            : 64f;
+        runtime.StudioCutsShare = StudioCutsShare > 0.01f
+            ? Math.Clamp(StudioCutsShare, 0.16f, 0.68f)
+            : 0.38f;
+        runtime.StudioTableShare = StudioTableShare > 0.01f
+            ? Math.Clamp(StudioTableShare, 0.16f, 0.68f)
+            : 0.34f;
+        var logs = 1f - runtime.StudioCutsShare - runtime.StudioTableShare;
+        if (logs >= 0.16f) {
+            return;
+        }
+
+        var shrink = (0.16f - logs) * 0.5f;
+        runtime.StudioCutsShare = Math.Max(0.16f, runtime.StudioCutsShare - shrink);
+        runtime.StudioTableShare = Math.Max(0.16f, runtime.StudioTableShare - shrink);
     }
 }

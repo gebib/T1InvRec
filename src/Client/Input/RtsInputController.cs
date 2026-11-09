@@ -149,7 +149,8 @@ public sealed class RtsInputController {
         var overChat = pointerBlock.Width > 0 && pointerBlock.Contains(mouse.X, mouse.Y);
         var overHud = overDiplomacy || overChat || (sidebar.Contains(mouse.X, mouse.Y) && !overMinimap);
         const int band = 8;
-        var pan = 1500f * Math.Clamp(dt, 0.001f, 0.05f);
+        var frame = 60f * Math.Clamp(dt, 0.001f, 0.05f);
+        var pan = 16f * frame;
         var onRim = InputListen.WindowActive
                     && mouse.X >= 0 && mouse.Y >= 0
                     && mouse.X < viewportWidth && mouse.Y < viewportHeight;
@@ -313,7 +314,7 @@ public sealed class RtsInputController {
         if (panning) {
             _panOrigin ??= new Point(mouse.X, mouse.Y);
             var offset = new Vector2(mouse.X - _panOrigin.Value.X, mouse.Y - _panOrigin.Value.Y);
-            camera.PanBy(offset * 0.2f);
+            camera.PanBy(offset * (0.08f * frame));
             Cursor = RtsCursorKind.Pan;
         } else {
             _panOrigin = null;

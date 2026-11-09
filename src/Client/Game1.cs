@@ -210,7 +210,7 @@ public class Game1 : Game {
             _input.InvertScrollHorizontal = host.Prefs.InvertScrollHorizontal;
         }
 
-        _input.Stack.OverlayCapturesKeys = _input.Stack.TerminalOpen;
+        _input.Stack.OverlayCapturesKeys = _input.Stack.TerminalOpen && _editor.WantTextInput;
         var inputEvents = _input.Update(gameTime);
         if (IsActive) {
             foreach (var evt in inputEvents) {
@@ -266,7 +266,7 @@ public class Game1 : Game {
         }
 
         if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
-            _input.Stack.OverlayCapturesKeys = true;
+            _input.Stack.OverlayCapturesKeys = _editor.WantTextInput;
             if (_dev.Runtime.ConsumeCloseOverlay()) {
                 if (_input.Stack.TerminalOpen) {
                     InputRouter.ToggleTerminal(_input.Stack);
@@ -428,7 +428,12 @@ public class Game1 : Game {
         using (RtsProfiler.Scope("ImGui")) {
 #if T1_DEVTOOLS
             if (!_shell.ShowsEditor && _dev.StudioVisible) {
-                _editor.DrawLiveOverlay(gameTime, _spriteBatch, IsActive);
+                _editor.DrawLiveOverlay(
+                    gameTime,
+                    _spriteBatch,
+                    IsActive,
+                    _debugHud.LastPanelRect,
+                    _dev.Runtime.ShowDebugInfo);
             }
 #endif
         }
@@ -877,7 +882,7 @@ public class Game1 : Game {
                 case DebugResetScope.Profiler:
                     DeleteImGuiIni();
                     T1InvRec.UI.ImGui.DebugOverlays.PerformancePanel.ForgetPlacement();
-                    _dev.Runtime.HasStudioWindow = false;
+                    _dev.Runtime.ResetStudioLayout();
                     _dev.Runtime.ShowHpDebug = false;
                     _debugPrefs.Prefs = DebugSessionPrefs.FromRuntime(_dev.Runtime);
                     _debugPrefs.Save();
@@ -1001,6 +1006,7 @@ public class Game1 : Game {
         }
 
         if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
+            _editor.AddInputText(text);
             return;
         }
 
@@ -1018,6 +1024,7 @@ public class Game1 : Game {
         }
 
         if (ClientDevTools.CompiledIn && _input.Stack.TerminalOpen) {
+            _editor.AddInputChar(character);
             return;
         }
 

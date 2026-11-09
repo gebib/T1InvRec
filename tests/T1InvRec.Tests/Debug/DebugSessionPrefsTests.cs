@@ -45,6 +45,12 @@ public sealed class DebugSessionPrefsTests {
         source.StudioY = 40;
         source.StudioW = 1000;
         source.StudioH = 700;
+        source.StudioLogSplit = 0.35f;
+        source.StudioTab = 1;
+        source.StudioLeftWidth = 410f;
+        source.StudioPlotHeight = 90f;
+        source.StudioCutsShare = 0.4f;
+        source.StudioTableShare = 0.3f;
 
         var dest = new DebugRuntimeState();
         DebugSessionPrefs.FromRuntime(source).ApplyTo(dest);
@@ -84,6 +90,12 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(40, dest.StudioY);
         Assert.Equal(1000, dest.StudioW);
         Assert.Equal(700, dest.StudioH);
+        Assert.Equal(0.35f, dest.StudioLogSplit);
+        Assert.Equal(1, dest.StudioTab);
+        Assert.Equal(410f, dest.StudioLeftWidth);
+        Assert.Equal(90f, dest.StudioPlotHeight);
+        Assert.Equal(0.4f, dest.StudioCutsShare);
+        Assert.Equal(0.3f, dest.StudioTableShare);
         } finally {
             RtsProfiler.Reset();
             SimPerfCuts.Reset();
@@ -111,6 +123,12 @@ public sealed class DebugSessionPrefsTests {
             store.Prefs.StudioX = 12;
             store.Prefs.StudioW = 900;
             store.Prefs.StudioH = 600;
+            store.Prefs.StudioLogSplit = 0.4f;
+            store.Prefs.StudioTab = 1;
+            store.Prefs.StudioLeftWidth = 360f;
+            store.Prefs.StudioPlotHeight = 80f;
+            store.Prefs.StudioCutsShare = 0.42f;
+            store.Prefs.StudioTableShare = 0.28f;
             store.Save();
 
             var loaded = DebugSessionPrefsStore.LoadOrCreate(temp);
@@ -130,6 +148,12 @@ public sealed class DebugSessionPrefsTests {
             Assert.Equal(12, loaded.Prefs.StudioX);
             Assert.Equal(900, loaded.Prefs.StudioW);
             Assert.Equal(600, loaded.Prefs.StudioH);
+            Assert.Equal(0.4f, loaded.Prefs.StudioLogSplit);
+            Assert.Equal(1, loaded.Prefs.StudioTab);
+            Assert.Equal(360f, loaded.Prefs.StudioLeftWidth);
+            Assert.Equal(80f, loaded.Prefs.StudioPlotHeight);
+            Assert.Equal(0.42f, loaded.Prefs.StudioCutsShare);
+            Assert.Equal(0.28f, loaded.Prefs.StudioTableShare);
             Assert.True(File.Exists(Path.Combine(temp, "config", "platform", "debug_prefs.json")));
         } finally {
             if (Directory.Exists(temp)) {
@@ -147,6 +171,28 @@ public sealed class DebugSessionPrefsTests {
         session.InsertText("not-a-real-command");
         session.Submit();
         Assert.Equal(0, persisted);
+    }
+
+    [Fact]
+    public void ApplyTo_MissingLogSplit_DefaultsToCenter() {
+        var dest = new DebugRuntimeState {
+            StudioLogSplit = 0.2f,
+            StudioTab = 1
+        };
+        new DebugSessionPrefs {
+            StudioLogSplit = 0f,
+            StudioTab = 99,
+            StudioLeftWidth = 0f,
+            StudioPlotHeight = 0f,
+            StudioCutsShare = 0f,
+            StudioTableShare = 0f
+        }.ApplyTo(dest);
+        Assert.Equal(0.5f, dest.StudioLogSplit);
+        Assert.Equal(0, dest.StudioTab);
+        Assert.Equal(392f, dest.StudioLeftWidth);
+        Assert.Equal(64f, dest.StudioPlotHeight);
+        Assert.Equal(0.38f, dest.StudioCutsShare);
+        Assert.Equal(0.34f, dest.StudioTableShare);
     }
 
     [Fact]

@@ -25,8 +25,8 @@ public sealed class InputContextStack {
     public bool PauseOpen => _stack.Contains(InputContext.Pause);
 
     /// <summary>
-    ///     When the studio profiler is top, gameplay key binds stay off unless this is false
-    ///     (player clicked the world). Mouse gameplay still passes through either way.
+    ///     When the studio profiler is top, gameplay key binds stay off only while a
+    ///     profiler text field is active. Mouse gameplay still passes through either way.
     /// </summary>
     public bool OverlayCapturesKeys { get; set; } = true;
 

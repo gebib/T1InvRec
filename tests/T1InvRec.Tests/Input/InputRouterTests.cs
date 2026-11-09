@@ -79,6 +79,28 @@ public sealed class InputRouterTests {
     }
 
     [Fact]
+    public void GameplayT_BlockedWhenProfilerCapturesKeys() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        InputRouter.ToggleTerminal(stack);
+        stack.OverlayCapturesKeys = true;
+        var pressed = matcher.Poll(stack, ["T"], false, false, false, [], TimeSpan.FromSeconds(1));
+        Assert.DoesNotContain(pressed, e => e.Action == InputAction.SelectType);
+    }
+
+    [Fact]
+    public void GameplayT_FiresWhenProfilerDoesNotCaptureKeys() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        InputRouter.ToggleTerminal(stack);
+        stack.OverlayCapturesKeys = false;
+        var pressed = matcher.Poll(stack, ["T"], false, false, false, [], TimeSpan.FromSeconds(1));
+        Assert.Contains(pressed, e => e.Action == InputAction.SelectType && e.Kind == InputEventKind.Pressed);
+    }
+
+    [Fact]
     public void GameplayKeys_FireWhenTerminalDoesNotCaptureKeys() {
         var matcher = new InputMatcher(DefaultInputLayout.Create());
         var stack = new InputContextStack();
