@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "初始资金",
         "ui.options.start_vehicles": "开局载具数量",
         "ui.options.start_infantry": "开局步兵数量",
-        "ui.options.day_night": "时间 / 昼夜循环",
+        "ui.options.day_night": "昼夜循环",
         "ui.options.graphics_quality": "总体画质",
         "ui.options.audio_quality": "总体音质",
         "ui.options.quality.low": "低",

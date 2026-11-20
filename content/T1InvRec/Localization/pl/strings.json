@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "Kapitał początkowy",
         "ui.options.start_vehicles": "Pojazdy na start",
         "ui.options.start_infantry": "Piechota na start",
-        "ui.options.day_night": "Pora dnia / cykl dnia i nocy",
+        "ui.options.day_night": "Cykl dnia i nocy",
         "ui.options.graphics_quality": "Ogólna jakość grafiki",
         "ui.options.audio_quality": "Ogólna jakość dźwięku",
         "ui.options.quality.low": "Niska",

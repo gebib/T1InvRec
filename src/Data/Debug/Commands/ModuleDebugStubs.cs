@@ -251,6 +251,12 @@ public static class RenderDebugCommands {
             "Sets the OS game window size: hd (1920x1080), 2k (2560x1440), or WIDTHxHEIGHT. Applies now and is the next-launch default. Does not remember drag-resize.",
             "Render",
             SetDefaultWindowSize);
+        registry.Register(
+            DebugFrameCap.Command,
+            DebugFrameCap.Usage,
+            "Studio-only FPS cap: 30, 60, 120, 144, or 0/unlimited. Players only get V-Sync in Options.",
+            "Render",
+            SetFrameCap);
     }
 
     private static void ActivateTileGrid(DebugCommandContext ctx) {
@@ -353,6 +359,22 @@ public static class RenderDebugCommands {
         }
 
         ctx.Print(WindowSizeStatus(ctx.Runtime));
+    }
+
+    private static void SetFrameCap(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print(DebugFrameCap.Command + ": " + DebugFrameCap.Format(ctx.Runtime.FrameCap));
+            return;
+        }
+
+        if (!DebugFrameCap.TryParse(ctx.Args[0], out var fps)) {
+            ctx.PrintError("usage: " + DebugFrameCap.Usage + "   (0 | 30 | 60 | 120 | 144 | unlimited)");
+            return;
+        }
+
+        ctx.Runtime.FrameCap = fps;
+        ctx.Runtime.ApplyStudioVideo?.Invoke();
+        ctx.Print(DebugFrameCap.Command + ": " + DebugFrameCap.Format(fps));
     }
 
     private static string WindowSizeStatus(DebugRuntimeState runtime) {

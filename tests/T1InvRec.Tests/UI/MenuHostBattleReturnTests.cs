@@ -37,4 +37,22 @@ public sealed class MenuHostBattleReturnTests {
         host.RestoreAfterBattle();
         Assert.IsType<MainMenuScreen>(host.Screens.ActiveScreen);
     }
+
+    [Fact]
+    public void SavePrefs_PushesDisplayAudioAndGameplay() {
+        var host = Host();
+        var display = 0;
+        var audio = 0;
+        var game = 0;
+        host.ApplyDisplay += _ => display++;
+        host.ApplyAudio += _ => audio++;
+        host.ApplyGameplay += _ => game++;
+        host.SavePrefs();
+        Assert.Equal(1, display);
+        Assert.Equal(1, audio);
+        Assert.Equal(1, game);
+        host.PushGameplay();
+        Assert.Equal(2, game);
+        Assert.Equal(1, display);
+    }
 }

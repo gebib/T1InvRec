@@ -67,6 +67,7 @@ public static class DebugArgCompleter {
             "render" => Named(["lod", "bounds", "facings"]),
             "audio" => Named(["listener", "viz", "mute"]),
             "set_default_window_size" => Named(["hd", "2k", "4k", "1920x1080", "2560x1440", "3840x2160"]),
+            "frame_cap" => Named(["unlimited", "30", "60", "120", "144", "0"]),
             "reset" => Named(["game", "debug", "profiler", "all"]),
             _ => ToggleCommand(name) ? Named(Toggles) : []
         };

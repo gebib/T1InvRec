@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "Capitale iniziale",
         "ui.options.start_vehicles": "Veicoli all'inizio",
         "ui.options.start_infantry": "Fanteria all'inizio",
-        "ui.options.day_night": "Ora del giorno / ciclo giorno-notte",
+        "ui.options.day_night": "Ciclo giorno-notte",
         "ui.options.graphics_quality": "Qualità grafica complessiva",
         "ui.options.audio_quality": "Qualità audio complessiva",
         "ui.options.quality.low": "Bassa",

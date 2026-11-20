@@ -1,3 +1,4 @@
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 
@@ -24,6 +25,22 @@ public static class AutoSkirmishLayout {
     public static string Status(int count) {
         var (a, b) = Split(count);
         return "teams " + ClampPlayers(count) + " (" + a + "v" + b + ")";
+    }
+
+    public static string PlayerOptionLabel(int count) {
+        var n = ClampPlayers(count);
+        var (a, b) = Split(n);
+        return n + " (" + a + "v" + b + ")";
+    }
+
+    /// <summary>Uses the stored player count for this launch; when cycling, advances 2–8 then wraps.</summary>
+    public static int TakePlayers(DebugRuntimeState runtime) {
+        var count = ClampPlayers(runtime.AutoSkirmishPlayerCount);
+        if (runtime.AutoSkirmishCyclePlayers) {
+            runtime.AutoSkirmishPlayerCount = count >= MaxPlayers ? MinPlayers : count + 1;
+        }
+
+        return count;
     }
 
     public static void Apply(

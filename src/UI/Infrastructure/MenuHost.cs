@@ -103,6 +103,7 @@ public sealed class MenuHost {
     public event Action? PersistPrefs;
     public event Action<UserPrefs>? ApplyDisplay;
     public event Action<UserPrefs>? ApplyAudio;
+    public event Action<UserPrefs>? ApplyGameplay;
     public event Action? ExitToMenuFromPause;
     public event Action? ResumeFromPause;
     public event Action? PersistInputLayout;
@@ -601,9 +602,12 @@ public sealed class MenuHost {
         PersistPrefs?.Invoke();
         ApplyDisplay?.Invoke(Prefs);
         ApplyAudio?.Invoke(Prefs);
+        ApplyGameplay?.Invoke(Prefs);
     }
 
     public void PushAudio() => ApplyAudio?.Invoke(Prefs);
+
+    public void PushGameplay() => ApplyGameplay?.Invoke(Prefs);
 
     public IEnumerable<MissionDef> MissionsFor(FactionId faction) {
         if (Pack is null) {

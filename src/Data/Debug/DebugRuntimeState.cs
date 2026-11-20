@@ -45,6 +45,10 @@ public sealed class DebugRuntimeState {
     public bool GameWindowMaximized { get; set; }
     /// <summary>Host applies <c>set_default_window_size</c> to the live OS window (centered).</summary>
     public Action<int, int>? ApplyDefaultWindowSize { get; set; }
+    /// <summary>Host reapplies V-Sync and the studio frame cap.</summary>
+    public Action? ApplyStudioVideo { get; set; }
+    /// <summary>Studio-only FPS cap. 0 = unlimited. Players use V-Sync in Options.</summary>
+    public int FrameCap { get; set; }
 
     public GameWindowPlacement GameWindow {
         get => new(GameWindowX, GameWindowY, GameWindowW, GameWindowH, GameWindowMaximized);
@@ -138,6 +142,12 @@ public sealed class DebugRuntimeState {
     public int AutoSkirmishPlayerCount { get; set; } = AutoSkirmishLayout.MinPlayers;
     /// <summary>When true (default), each launch uses the next map in alphabetical order.</summary>
     public bool AutoSkirmishCycleMaps { get; set; } = true;
+    /// <summary>When true (default), each launch uses the next AI difficulty.</summary>
+    public bool AutoSkirmishCycleDifficulty { get; set; } = true;
+    /// <summary>When true (default), each launch uses the next player count (2–8).</summary>
+    public bool AutoSkirmishCyclePlayers { get; set; } = true;
+    /// <summary>When true (default), each launch walks the slot-color palette.</summary>
+    public bool AutoSkirmishCycleColors { get; set; } = true;
     /// <summary>Pinned map id when not cycling.</summary>
     public string AutoSkirmishMapId { get; set; } = "";
     /// <summary>Index into the alphabetical map list for the next cycle launch.</summary>

@@ -44,4 +44,22 @@ public static class GameplayOptions {
 
         return signed > 0 ? signed : 1f / -signed;
     }
+
+    public static VictoryCondition ParseVictory(string? token) {
+        if (Enum.TryParse<VictoryCondition>(token, true, out var victory)
+            && Array.IndexOf(Victories, victory) >= 0) {
+            return victory;
+        }
+
+        return VictoryCondition.Annihilation;
+    }
+
+    /// <summary>
+    ///     Launch knobs owned by Settings → GAME. Used for auto-skirmish and any
+    ///     match that does not set its own victory/speed on the setup screen.
+    /// </summary>
+    public static void ApplyLaunchPrefs(MatchSetup setup, UserPrefs prefs) {
+        setup.GameSpeed = SpeedMultiplier(prefs.DefaultGameSpeed);
+        setup.Victory = ParseVictory(prefs.WinCondition);
+    }
 }

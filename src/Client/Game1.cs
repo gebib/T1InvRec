@@ -98,9 +98,6 @@ public class Game1 : Game {
         _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
         _debugHistory = DebugCommandHistoryStore.LoadOrCreate();
 #endif
-        // Temporary: start uncapped so the studio profiler can see true FPS. Options VSync / frame cap still apply this session.
-        _prefs.Prefs.VSync = false;
-        _prefs.Prefs.FrameCap = 0;
         var native = DisplayPolicy.NativeDesktopSize(Window.Handle);
         var recommended = DisplayResolutions.Recommend(native.Width, native.Height);
         if (_prefs.CreatedNew) {
@@ -307,7 +304,8 @@ public class Game1 : Game {
             _match.FreezeGame = runtime.FreezeGame;
             _match.GameSpeed = MatchGameSpeed();
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_dev.Runtime.DayNightCycleSpeed);
-            _match.SyncDayClock(runtime.FreezeDay, runtime.JumpTimeOfDay);
+            var freezeDay = runtime.FreezeDay || !_prefs.Prefs.DayNightCycle;
+            _match.SyncDayClock(freezeDay, runtime.JumpTimeOfDay);
             runtime.JumpTimeOfDay = null;
             runtime.TimeOfDay = _match.TimeOfDay;
             _match.ShowTileGrid = _dev.Runtime.ShowTileGrid;
@@ -474,6 +472,7 @@ public class Game1 : Game {
 
                 _ui.ExitPause();
                 _shell.ResumeGameplay();
+                ApplyInputBase();
                 break;
             case PauseOrBackResult.MenuBack:
                 if (_shell.ShowsEditor) {
@@ -549,20 +548,29 @@ public class Game1 : Game {
     }
 
     private void ApplyVideoPrefs(UserPrefs prefs) {
-        var runtime = _dev.Runtime;
-        if (!prefs.IsFullscreen && runtime.GameWindow.IsCustomSize) {
-            _display.ApplyPreferred(runtime.GameWindow.Width, runtime.GameWindow.Height, false, prefs.VSync);
-        } else {
-            var size = prefs.ParseResolution();
-            _display.ApplyPreferred(size.Width, size.Height, prefs.IsFullscreen, prefs.VSync);
+        var size = prefs.ParseResolution();
+        _display.ApplyPreferred(size.Width, size.Height, prefs.IsFullscreen, prefs.VSync);
+        if (!prefs.IsFullscreen) {
+            var runtime = _dev.Runtime;
+            runtime.GameWindow = new GameWindowPlacement(
+                runtime.GameWindow.X,
+                runtime.GameWindow.Y,
+                size.Width,
+                size.Height,
+                false);
         }
-        if (prefs.FrameCap <= 0) {
+
+        var cap = 0;
+#if T1_DEVTOOLS
+        cap = DebugFrameCap.Clamp(_dev.Runtime.FrameCap);
+#endif
+        if (cap <= 0) {
             IsFixedTimeStep = false;
             return;
         }
 
         IsFixedTimeStep = true;
-        TargetElapsedTime = TimeSpan.FromTicks(Math.Max(1, TimeSpan.TicksPerSecond / prefs.FrameCap));
+        TargetElapsedTime = TimeSpan.FromTicks(Math.Max(1, TimeSpan.TicksPerSecond / cap));
     }
 
     private void ApplyStoredDefaultWindow() {
@@ -571,11 +579,20 @@ public class Game1 : Game {
         }
 
         var runtime = _dev.Runtime;
-        if (!runtime.GameWindow.IsCustomSize) {
+        var size = _prefs.Prefs.ParseResolution();
+        if (runtime.GameWindow.X == 0 && runtime.GameWindow.Y == 0 && !runtime.GameWindow.IsCustomSize) {
             return;
         }
 
-        ApplyDefaultWindowSize(runtime.GameWindow.Width, runtime.GameWindow.Height);
+        var desktop = DisplayPolicy.NativeDesktopSize(Window.Handle);
+        var box = new GameWindowPlacement(
+            runtime.GameWindow.X,
+            runtime.GameWindow.Y,
+            size.Width,
+            size.Height,
+            false).ClampToDesktop(desktop.Width, desktop.Height);
+        runtime.GameWindow = box;
+        _display.ApplyPlacement(box);
     }
 
     private void ApplyDefaultWindowSize(int width, int height) {
@@ -640,6 +657,7 @@ public class Game1 : Game {
         host.PersistMenuLayout += () => MenuLayoutStore.Save(host.MenuKeys);
         host.ApplyDisplay += ApplyVideoPrefs;
         host.ApplyAudio += ApplyAudioPrefs;
+        host.ApplyGameplay += ApplyGameplayPrefs;
         host.ResumeFromPause += () => {
             _ui.ExitPause();
             _shell.ResumeGameplay();
@@ -659,6 +677,7 @@ public class Game1 : Game {
         host.MatchRequested -= OnMatchRequested;
         host.ApplyDisplay -= ApplyVideoPrefs;
         host.ApplyAudio -= ApplyAudioPrefs;
+        host.ApplyGameplay -= ApplyGameplayPrefs;
     }
 
     private void OnMatchRequested(MatchLaunch launch) {
@@ -675,8 +694,7 @@ public class Game1 : Game {
     }
 
     /// <summary>
-    ///     A pinned <c>time_of_day</c> wins over Options GAME hours so the debug clock
-    ///     survives a new match and a client restart.
+    ///     Debug <c>time_of_day</c> freeze pins the clock. Otherwise Options day/night cycle on/off.
     /// </summary>
     private void ApplyMatchDayClock() {
         var runtime = _dev.Runtime;
@@ -686,34 +704,39 @@ public class Game1 : Game {
             return;
         }
 
-        _match.SetTimeOfDay(DebugDayClock.AtHour(GameplayOptions.ClampDayHour(_prefs.Prefs.DayNightHour)));
+        _match.SyncDayClock(!_prefs.Prefs.DayNightCycle);
     }
 
     private float MatchGameSpeed() {
-        var debug = _dev.Runtime.GameSpeedSetting;
-        if (debug != DebugTimeScale.Default) {
-            return DebugTimeScale.Multiplier(debug);
-        }
-
         return GameplayOptions.SpeedMultiplier(_prefs.Prefs.DefaultGameSpeed);
     }
 
     private void ApplyAudioPrefs(UserPrefs prefs) => _match.ApplyAudioPrefs(prefs);
 
+    private void ApplyGameplayPrefs(UserPrefs prefs) {
+        if (!_shell.InMatch) {
+            return;
+        }
+
+        _match.GameSpeed = GameplayOptions.SpeedMultiplier(prefs.DefaultGameSpeed);
+    }
+
     private void StartQuickySkirmish() {
         _ui.ExitPause();
         var setup = MatchSetup.DefaultSkirmish();
+        GameplayOptions.ApplyLaunchPrefs(setup, _prefs.Prefs);
         var runtime = _dev.Runtime;
         var maps = AutoSkirmishMaps.ForRuntime(runtime);
         var chosen = AutoSkirmishMaps.TakeForLaunch(runtime, maps);
-        var difficulty = AiDifficultyCatalog.FromLevel(runtime.AutoSkirmishDifficulty);
+        var difficulty = AiDifficultyCatalog.TakeForLaunch(runtime);
+        var players = AutoSkirmishLayout.TakePlayers(runtime);
         setup.MapId = chosen.Id;
         setup.ResizeSlots(Math.Max(2, chosen.PlayerSlots));
         MapDef? map = null;
         _pack?.Registry.TryGetMap(chosen.Id, out map);
         AutoSkirmishLayout.Apply(
             setup,
-            runtime.AutoSkirmishPlayerCount,
+            players,
             map,
             difficulty);
         AutoSkirmishColors.ApplyForLaunch(setup, runtime);
@@ -831,6 +854,7 @@ public class Game1 : Game {
         runtime.ShowHpDebug = false;
 
         runtime.ApplyDefaultWindowSize = (width, height) => ApplyDefaultWindowSize(width, height);
+        runtime.ApplyStudioVideo = () => ApplyVideoPrefs(_prefs.Prefs);
         runtime.ResetLocal = ResetLocalPrefs;
         runtime.PersistSession = () => {
             _debugPrefs.Prefs = DebugSessionPrefs.FromRuntime(runtime);

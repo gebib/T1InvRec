@@ -1,3 +1,4 @@
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Menus;
 using T1InvRec.Tests;
@@ -50,6 +51,55 @@ public sealed class AutoSkirmishLayoutTests {
         var dx = a.X - b.X;
         var dy = a.Y - b.Y;
         Assert.True(dx * dx + dy * dy >= 100 * 100);
+    }
+
+    [Fact]
+    public void TakePlayers_CyclesThenWraps() {
+        var runtime = new DebugRuntimeState {
+            AutoSkirmishCyclePlayers = true,
+            AutoSkirmishPlayerCount = 7
+        };
+        Assert.Equal(7, AutoSkirmishLayout.TakePlayers(runtime));
+        Assert.Equal(8, runtime.AutoSkirmishPlayerCount);
+        Assert.Equal(8, AutoSkirmishLayout.TakePlayers(runtime));
+        Assert.Equal(2, runtime.AutoSkirmishPlayerCount);
+        Assert.Equal(2, AutoSkirmishLayout.TakePlayers(runtime));
+        Assert.Equal(3, runtime.AutoSkirmishPlayerCount);
+    }
+
+    [Fact]
+    public void TakePlayers_PinsWhenNotCycling() {
+        var runtime = new DebugRuntimeState {
+            AutoSkirmishCyclePlayers = false,
+            AutoSkirmishPlayerCount = 4
+        };
+        Assert.Equal(4, AutoSkirmishLayout.TakePlayers(runtime));
+        Assert.Equal(4, runtime.AutoSkirmishPlayerCount);
+        Assert.Equal(4, AutoSkirmishLayout.TakePlayers(runtime));
+        Assert.Equal(4, runtime.AutoSkirmishPlayerCount);
+    }
+
+    [Fact]
+    public void TakeForLaunch_CyclesDifficultyThenWraps() {
+        var runtime = new DebugRuntimeState {
+            AutoSkirmishCycleDifficulty = true,
+            AutoSkirmishDifficulty = (int)AiDifficulty.ExtinctionEvent
+        };
+        Assert.Equal(AiDifficulty.ExtinctionEvent, AiDifficultyCatalog.TakeForLaunch(runtime));
+        Assert.Equal(0, runtime.AutoSkirmishDifficulty);
+        Assert.Equal(AiDifficulty.CannonFodder, AiDifficultyCatalog.TakeForLaunch(runtime));
+        Assert.Equal(1, runtime.AutoSkirmishDifficulty);
+    }
+
+    [Fact]
+    public void TakeForLaunch_PinsDifficultyWhenNotCycling() {
+        var runtime = new DebugRuntimeState {
+            AutoSkirmishCycleDifficulty = false,
+            AutoSkirmishDifficulty = (int)AiDifficulty.Ruthless
+        };
+        Assert.Equal(AiDifficulty.Ruthless, AiDifficultyCatalog.TakeForLaunch(runtime));
+        Assert.Equal((int)AiDifficulty.Ruthless, runtime.AutoSkirmishDifficulty);
+        Assert.Equal(AiDifficulty.Ruthless, AiDifficultyCatalog.TakeForLaunch(runtime));
     }
 
     private static (float X, float Y) Centroid(IEnumerable<T1InvRec.Data.Definitions.MapSpawnDef> pads) {

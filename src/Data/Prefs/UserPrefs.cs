@@ -19,6 +19,7 @@ public sealed class UserPrefs {
     public string Resolution { get; set; } = "1920x1080";
     public string DisplayMode { get; set; } = "Windowed";
     public bool VSync { get; set; }
+    /// <summary>Unused by player Options (V-Sync only). Kept so old JSON still loads.</summary>
     public int FrameCap { get; set; }
     public bool IntegerScaling { get; set; } = true;
     public string GraphicsQuality { get; set; } = QualityPresets.UltraHighest;
@@ -36,6 +37,9 @@ public sealed class UserPrefs {
     public int StartingCredits { get; set; } = 10000;
     public int StartingVehicles { get; set; } = 5;
     public int StartingInfantry { get; set; } = 10;
+    /// <summary>When true, the in-match clock and lighting run. Off freezes them at the current moment.</summary>
+    public bool DayNightCycle { get; set; } = true;
+    /// <summary>Unused by player Options (cycle on/off only). Kept so old JSON still loads.</summary>
     public int DayNightHour { get; set; } = 10;
     public bool SeenMultiplayerIntro { get; set; }
     public int RankLevel { get; set; }
@@ -127,6 +131,7 @@ public sealed class UserPrefs {
             StartingCredits = StartingCredits,
             StartingVehicles = StartingVehicles,
             StartingInfantry = StartingInfantry,
+            DayNightCycle = DayNightCycle,
             DayNightHour = DayNightHour,
             SeenMultiplayerIntro = SeenMultiplayerIntro,
             RankLevel = RankLevel,
@@ -172,6 +177,7 @@ public sealed class UserPrefs {
         StartingCredits = other.StartingCredits;
         StartingVehicles = other.StartingVehicles;
         StartingInfantry = other.StartingInfantry;
+        DayNightCycle = other.DayNightCycle;
         DayNightHour = other.DayNightHour;
         SeenMultiplayerIntro = other.SeenMultiplayerIntro;
         RankLevel = other.RankLevel;

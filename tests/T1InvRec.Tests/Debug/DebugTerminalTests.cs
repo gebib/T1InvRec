@@ -23,7 +23,7 @@ public sealed class DebugTerminalTests {
         session.InsertText("help");
         session.Submit();
         var text = string.Join('\n', session.Scrollback.Select(line => line.Text));
-        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "t1_profiler", "show_outer_edge", "set_default_window_size", "audio", "hear_enemy", "reset", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "max_unit_limit_10k", "give_fund", "disable_cooldown", "end_mission", "turn_off_ai", "turn_off_path_finding", "turn_off_collision", "turn_off_spatial_queries", "turn_off_combat", "turn_off_movement" }) {
+        foreach (var name in new[] { "help", "clear", "quit", "exit", "version", "data_hash", "unlock_campaigns", "credits", "unlock_speedrun", "complete_mission", "reset_progress", "mp_intro", "set_rank", "hide_status", "show_keys", "goto", "god", "fog", "win", "speed", "game_speed", "day_night_speed", "time_of_day", "freeze_the_game", "ai", "net", "save", "render", "tile_grid", "collision_box", "debug_hud", "t1_profiler", "show_outer_edge", "set_default_window_size", "frame_cap", "audio", "hear_enemy", "reset", "start_skirmish", "auto_skirmish", "list_maps", "spawn_infantry", "spawn_vehicle", "max_unit_limit_10k", "give_fund", "disable_cooldown", "end_mission", "turn_off_ai", "turn_off_path_finding", "turn_off_collision", "turn_off_spatial_queries", "turn_off_combat", "turn_off_movement" }) {
             Assert.Contains(name, text, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -311,6 +311,7 @@ public sealed class DebugTerminalTests {
         session.Submit();
         Assert.True(session.Runtime.AutoSkirmish);
         Assert.Equal(8, session.Runtime.AutoSkirmishPlayerCount);
+        Assert.False(session.Runtime.AutoSkirmishCyclePlayers);
         Assert.Equal(2, session.Runtime.AutoSkirmishDifficulty);
         session.InsertText("auto_skirmish 3 6");
         session.Submit();
@@ -348,6 +349,7 @@ public sealed class DebugTerminalTests {
         session.Submit();
         Assert.False(session.Runtime.AutoSkirmish);
         Assert.Equal(3, session.Runtime.AutoSkirmishDifficulty);
+        Assert.False(session.Runtime.AutoSkirmishCycleDifficulty);
         Assert.False(session.Runtime.QuickySkirmishRequested);
     }
 
@@ -730,6 +732,26 @@ public sealed class DebugTerminalTests {
         Assert.Equal(2560, session.Runtime.GameWindowW);
         Assert.Contains(session.Scrollback, line =>
             line.Kind == DebugLogKind.Error && line.Text.Contains("usage: set_default_window_size", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void FrameCap_ParsesAllowedRates() {
+        var session = CreateSession();
+        session.InsertText("frame_cap");
+        session.Submit();
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Output && line.Text.Contains("frame_cap: unlimited", StringComparison.Ordinal));
+        session.InsertText("frame_cap 60");
+        session.Submit();
+        Assert.Equal(60, session.Runtime.FrameCap);
+        session.InsertText("frame_cap unlimited");
+        session.Submit();
+        Assert.Equal(0, session.Runtime.FrameCap);
+        session.InsertText("frame_cap 75");
+        session.Submit();
+        Assert.Equal(0, session.Runtime.FrameCap);
+        Assert.Contains(session.Scrollback, line =>
+            line.Kind == DebugLogKind.Error && line.Text.Contains("usage: frame_cap", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

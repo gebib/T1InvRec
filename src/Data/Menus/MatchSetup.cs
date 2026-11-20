@@ -1,3 +1,4 @@
+using T1InvRec.Data.Debug;
 using T1InvRec.Data.Enums;
 
 namespace T1InvRec.Data.Menus;
@@ -110,6 +111,17 @@ public static class AiDifficultyCatalog {
     public static string DebugLabel(int level) {
         var clamped = ClampLevel(level);
         return clamped + " " + DisplayName(FromLevel(clamped));
+    }
+
+    /// <summary>Uses the stored level for this launch; when cycling, advances to the next difficulty.</summary>
+    public static AiDifficulty TakeForLaunch(DebugRuntimeState runtime) {
+        var ordinal = Math.Clamp(runtime.AutoSkirmishDifficulty, 0, All.Count - 1);
+        var difficulty = (AiDifficulty)ordinal;
+        if (runtime.AutoSkirmishCycleDifficulty) {
+            runtime.AutoSkirmishDifficulty = (ordinal + 1) % All.Count;
+        }
+
+        return difficulty;
     }
 }
 

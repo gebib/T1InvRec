@@ -213,7 +213,7 @@
         "ui.options.lump_sum": "Base Economy Lump Sum",
         "ui.options.start_vehicles": "Number of Vehicles supplied on Start",
         "ui.options.start_infantry": "Number of Infantry supplied on Start",
-        "ui.options.day_night": "Time of the day / Day Night Cycle",
+        "ui.options.day_night": "Day Night Cycle",
         "ui.options.graphics_quality": "Overall Graphics quality",
         "ui.options.audio_quality": "Overall Audio quality",
         "ui.options.quality.low": "Low",

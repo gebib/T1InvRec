@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "初期資金",
         "ui.options.start_vehicles": "開始時の車両数",
         "ui.options.start_infantry": "開始時の歩兵数",
-        "ui.options.day_night": "時刻 / 昼夜サイクル",
+        "ui.options.day_night": "昼夜サイクル",
         "ui.options.graphics_quality": "総合グラフィック品質",
         "ui.options.audio_quality": "総合オーディオ品質",
         "ui.options.quality.low": "低",

@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "Başlangıç sermayesi",
         "ui.options.start_vehicles": "Başlangıçtaki araçlar",
         "ui.options.start_infantry": "Başlangıçtaki piyade",
-        "ui.options.day_night": "Saat / gece-gündüz döngüsü",
+        "ui.options.day_night": "Gece-gündüz döngüsü",
         "ui.options.graphics_quality": "Genel grafik kalitesi",
         "ui.options.audio_quality": "Genel ses kalitesi",
         "ui.options.quality.low": "Düşük",

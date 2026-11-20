@@ -22,7 +22,6 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiCycleField _graphicsPreset = new();
     private readonly UiCycleField _resolution = new();
     private readonly UiCycleField _vsync = new();
-    private readonly UiCycleField _frameCap = new();
     private readonly UiCycleField _integerScale = new();
     private readonly UiCycleField _spriteQuality = new();
     private readonly UiCycleField _lightLimit = new();
@@ -185,7 +184,6 @@ public sealed class OptionsScreen : UiScreen {
         _resolution.Label = _host.T("ui.options.resolution");
         _display.Label = _host.T("ui.options.display_mode");
         _vsync.Label = _host.T("ui.options.vsync");
-        _frameCap.Label = _host.T("ui.options.framerate_cap");
         _integerScale.Label = _host.T("ui.options.integer_scaling");
         _spriteQuality.Label = _host.T("ui.options.sprite_quality");
         _lightLimit.Label = _host.T("ui.options.light_limit");
@@ -482,7 +480,7 @@ public sealed class OptionsScreen : UiScreen {
         _graphicsPreset.Bounds = new Rectangle(LeftX + LeftW - PresetW, HeadY, PresetW, RowH);
         _audioPreset.Bounds = new Rectangle(RightX + RightW - PresetW, HeadY, PresetW, RowH);
         PlaceColumn([
-            _resolution, _display, _vsync, _frameCap, _integerScale, _spriteQuality, _lightLimit, _shadowQuality, _gi
+            _resolution, _display, _vsync, _integerScale, _spriteQuality, _lightLimit, _shadowQuality, _gi
         ], LeftX, LeftW, Row0);
         PlaceColumn([
             _master, _sfx, _voice, _music, _ambient, _channels, _drc, _bark
@@ -537,7 +535,7 @@ public sealed class OptionsScreen : UiScreen {
 
     private IEnumerable<UiCycleField> GeneralCycleFields() {
         return [
-            _graphicsPreset, _resolution, _display, _vsync, _frameCap, _integerScale, _spriteQuality, _lightLimit,
+            _graphicsPreset, _resolution, _display, _vsync, _integerScale, _spriteQuality, _lightLimit,
             _shadowQuality, _gi, _audioPreset, _channels
         ];
     }
@@ -548,7 +546,7 @@ public sealed class OptionsScreen : UiScreen {
 
     private IUiFocusTarget[] GeneralTargets() {
         return [
-            _graphicsPreset, _resolution, _display, _vsync, _frameCap, _integerScale, _spriteQuality, _lightLimit,
+            _graphicsPreset, _resolution, _display, _vsync, _integerScale, _spriteQuality, _lightLimit,
             _shadowQuality, _gi, _audioPreset, _master, _sfx, _voice, _music, _ambient, _channels, _drc, _bark
         ];
     }
@@ -610,7 +608,7 @@ public sealed class OptionsScreen : UiScreen {
         _credits.Options = GameplayOptions.StartingCredits.Select(CreditLabel).ToArray();
         _vehicles.Options = GameplayOptions.StartingCounts.Select(n => n.ToString()).ToArray();
         _infantry.Options = GameplayOptions.StartingCounts.Select(n => n.ToString()).ToArray();
-        _dayNight.Options = DayHourLabels();
+        _dayNight.Options = OffOn();
     }
 
     private string[] OffOn() {
@@ -638,10 +636,6 @@ public sealed class OptionsScreen : UiScreen {
         return amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " USD";
     }
 
-    private string[] DayHourLabels() {
-        return GameplayOptions.DayHours.Select(h => h.ToString("00") + ":00").ToArray();
-    }
-
     private void SyncGameFromPrefs() {
         _syncing = true;
         var prefs = _host.Prefs;
@@ -654,10 +648,7 @@ public sealed class OptionsScreen : UiScreen {
         _credits.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCredits, prefs.StartingCredits, 1);
         _vehicles.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingVehicles, 1);
         _infantry.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingInfantry, 2);
-        _dayNight.Index = GameplayOptions.IndexOf(
-            GameplayOptions.DayHours,
-            GameplayOptions.ClampDayHour(prefs.DayNightHour),
-            3);
+        _dayNight.Index = prefs.DayNightCycle ? 1 : 0;
         _syncing = false;
     }
 
@@ -682,7 +673,7 @@ public sealed class OptionsScreen : UiScreen {
         prefs.StartingCredits = GameplayOptions.StartingCredits[Math.Clamp(_credits.Index, 0, GameplayOptions.StartingCredits.Length - 1)];
         prefs.StartingVehicles = GameplayOptions.StartingCounts[Math.Clamp(_vehicles.Index, 0, GameplayOptions.StartingCounts.Length - 1)];
         prefs.StartingInfantry = GameplayOptions.StartingCounts[Math.Clamp(_infantry.Index, 0, GameplayOptions.StartingCounts.Length - 1)];
-        prefs.DayNightHour = GameplayOptions.DayHours[Math.Clamp(_dayNight.Index, 0, GameplayOptions.DayHours.Length - 1)];
+        prefs.DayNightCycle = _dayNight.Index == 1;
     }
 
     private void WireGame() {
@@ -692,6 +683,7 @@ public sealed class OptionsScreen : UiScreen {
             }
 
             WriteGameToPrefs();
+            _host.PushGameplay();
         }
 
         _gameSpeed.Changed += _ => Changed();
@@ -914,11 +906,6 @@ public sealed class OptionsScreen : UiScreen {
         return tokens.Select(QualityLabel).ToArray();
     }
 
-    private string[] FrameCapLabels() {
-        return QualityPresets.FrameCaps.Select(cap =>
-            cap <= 0 ? _host.T("ui.options.framerate.unlimited") : cap + " FPS").ToArray();
-    }
-
     private string[] ChannelLabels() {
         return QualityPresets.Channels.Select(n => n.ToString()).ToArray();
     }
@@ -928,7 +915,6 @@ public sealed class OptionsScreen : UiScreen {
         _audioPreset.Options = OverallOptions(_host.Prefs.AudioQuality);
         _display.Options = [_host.T("ui.options.display.window"), _host.T("ui.options.display.fullscreen")];
         _vsync.Options = OnOff();
-        _frameCap.Options = FrameCapLabels();
         _integerScale.Options = OnOff();
         _spriteQuality.Options = TokenLabels(QualityPresets.Sprite);
         _lightLimit.Options = TokenLabels(QualityPresets.Lights);
@@ -956,7 +942,6 @@ public sealed class OptionsScreen : UiScreen {
         _resolution.Index = Math.Max(0, _resolution.Options.ToList().IndexOf(prefs.Resolution));
         _display.Index = prefs.IsFullscreen ? 1 : 0;
         _vsync.Index = prefs.VSync ? 0 : 1;
-        _frameCap.Index = QualityPresets.IndexOf(QualityPresets.FrameCaps, prefs.FrameCap, 1);
         _integerScale.Index = prefs.IntegerScaling ? 0 : 1;
         _spriteQuality.Index = QualityPresets.IndexOf(QualityPresets.Sprite, prefs.SpriteQuality);
         _lightLimit.Index = QualityPresets.IndexOf(QualityPresets.Lights, prefs.DynamicLightLimit);
@@ -983,7 +968,6 @@ public sealed class OptionsScreen : UiScreen {
         prefs.Resolution = _resolution.Value;
         prefs.DisplayMode = _display.Index == 1 ? "Fullscreen" : "Windowed";
         prefs.VSync = _vsync.Index == 0;
-        prefs.FrameCap = QualityPresets.FrameCaps[_frameCap.Index];
         prefs.IntegerScaling = _integerScale.Index == 0;
         prefs.SpriteQuality = QualityPresets.Sprite[_spriteQuality.Index];
         prefs.DynamicLightLimit = QualityPresets.Lights[_lightLimit.Index];
@@ -1043,7 +1027,6 @@ public sealed class OptionsScreen : UiScreen {
         _resolution.Changed += _ => KnobsChanged();
         _display.Changed += _ => KnobsChanged();
         _vsync.Changed += _ => KnobsChanged();
-        _frameCap.Changed += _ => KnobsChanged();
         _integerScale.Changed += _ => KnobsChanged();
         _spriteQuality.Changed += _ => KnobsChanged();
         _lightLimit.Changed += _ => KnobsChanged();

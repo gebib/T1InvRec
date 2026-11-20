@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "Capital de départ",
         "ui.options.start_vehicles": "Véhicules en début de partie",
         "ui.options.start_infantry": "Infanterie en début de partie",
-        "ui.options.day_night": "Heure / cycle jour-nuit",
+        "ui.options.day_night": "Cycle jour-nuit",
         "ui.options.graphics_quality": "Qualité graphique globale",
         "ui.options.audio_quality": "Qualité audio globale",
         "ui.options.quality.low": "Faible",

@@ -27,6 +27,7 @@ public sealed class DebugSessionPrefs {
     public bool FogOfWar { get; set; } = true;
     public bool HearEnemyBaseControl { get; set; }
     public bool DisableCooldown { get; set; }
+    public int FrameCap { get; set; }
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
     /// <summary>When true, the clock and lighting stay at <see cref="TimeOfDay"/> across matches.</summary>
@@ -38,6 +39,9 @@ public sealed class DebugSessionPrefs {
     public int AutoSkirmishDifficulty { get; set; } = 2;
     public int AutoSkirmishPlayerCount { get; set; } = 2;
     public bool AutoSkirmishCycleMaps { get; set; } = true;
+    public bool AutoSkirmishCycleDifficulty { get; set; } = true;
+    public bool AutoSkirmishCyclePlayers { get; set; } = true;
+    public bool AutoSkirmishCycleColors { get; set; } = true;
     public string AutoSkirmishMapId { get; set; } = "";
     public int AutoSkirmishCycleIndex { get; set; }
     public int AutoSkirmishCycleColorIndex { get; set; }
@@ -74,6 +78,7 @@ public sealed class DebugSessionPrefs {
             FogOfWar = runtime.FogOfWar,
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
             DisableCooldown = runtime.DisableCooldown,
+            FrameCap = runtime.FrameCap,
             GameSpeedSetting = runtime.GameSpeedSetting,
             DayNightCycleSpeed = runtime.DayNightCycleSpeed,
             FreezeDay = runtime.FreezeDay,
@@ -83,6 +88,9 @@ public sealed class DebugSessionPrefs {
             AutoSkirmishDifficulty = runtime.AutoSkirmishDifficulty,
             AutoSkirmishPlayerCount = runtime.AutoSkirmishPlayerCount,
             AutoSkirmishCycleMaps = runtime.AutoSkirmishCycleMaps,
+            AutoSkirmishCycleDifficulty = runtime.AutoSkirmishCycleDifficulty,
+            AutoSkirmishCyclePlayers = runtime.AutoSkirmishCyclePlayers,
+            AutoSkirmishCycleColors = runtime.AutoSkirmishCycleColors,
             AutoSkirmishMapId = runtime.AutoSkirmishMapId ?? "",
             AutoSkirmishCycleIndex = runtime.AutoSkirmishCycleIndex,
             AutoSkirmishCycleColorIndex = runtime.AutoSkirmishCycleColorIndex,
@@ -118,6 +126,7 @@ public sealed class DebugSessionPrefs {
         runtime.FogOfWar = FogOfWar;
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;
         runtime.DisableCooldown = DisableCooldown;
+        runtime.FrameCap = DebugFrameCap.Clamp(FrameCap);
         runtime.GameSpeedSetting = Math.Clamp(GameSpeedSetting, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.DayNightCycleSpeed = Math.Clamp(DayNightCycleSpeed, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.SimSpeed = DebugTimeScale.Multiplier(runtime.GameSpeedSetting);
@@ -132,6 +141,9 @@ public sealed class DebugSessionPrefs {
         runtime.AutoSkirmishPlayerCount = AutoSkirmishLayout.ClampPlayers(
             AutoSkirmishPlayerCount == 0 ? AutoSkirmishLayout.MinPlayers : AutoSkirmishPlayerCount);
         runtime.AutoSkirmishCycleMaps = AutoSkirmishCycleMaps;
+        runtime.AutoSkirmishCycleDifficulty = AutoSkirmishCycleDifficulty;
+        runtime.AutoSkirmishCyclePlayers = AutoSkirmishCyclePlayers;
+        runtime.AutoSkirmishCycleColors = AutoSkirmishCycleColors;
         runtime.AutoSkirmishMapId = AutoSkirmishMapId ?? "";
         runtime.AutoSkirmishCycleIndex = Math.Max(0, AutoSkirmishCycleIndex);
         runtime.AutoSkirmishCycleColorIndex = AutoSkirmishColors.Wrap(AutoSkirmishCycleColorIndex);

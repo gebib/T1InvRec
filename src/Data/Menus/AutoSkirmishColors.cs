@@ -14,12 +14,16 @@ public static class AutoSkirmishColors {
             i++;
         }
 
-        runtime.AutoSkirmishCycleColorIndex = (start + 1) % SlotPalette.Count;
+        if (runtime.AutoSkirmishCycleColors) {
+            runtime.AutoSkirmishCycleColorIndex = (start + 1) % SlotPalette.Count;
+        }
     }
 
     public static string Status(DebugRuntimeState runtime) {
         var index = Wrap(runtime.AutoSkirmishCycleColorIndex);
-        return "color next " + index + " " + SlotPalette.Label(index);
+        return runtime.AutoSkirmishCycleColors
+            ? "color next " + index + " " + SlotPalette.Label(index)
+            : "color " + index + " " + SlotPalette.Label(index);
     }
 
     public static int Wrap(int index) {

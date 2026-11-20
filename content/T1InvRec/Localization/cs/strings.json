@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "Počáteční kapitál",
         "ui.options.start_vehicles": "Vozidla na začátku",
         "ui.options.start_infantry": "Pěchota na začátku",
-        "ui.options.day_night": "Denní doba / cyklus dne a noci",
+        "ui.options.day_night": "Cyklus dne a noci",
         "ui.options.graphics_quality": "Celková kvalita grafiky",
         "ui.options.audio_quality": "Celková kvalita zvuku",
         "ui.options.quality.low": "Nízká",

@@ -1,3 +1,4 @@
+using T1InvRec.Data.Menus;
 using T1InvRec.Data.Prefs;
 
 namespace T1InvRec.Tests.Data;
@@ -14,7 +15,7 @@ public sealed class QualityPresetsTests {
     public void ApplyGraphics_Low_ThenMatch() {
         var prefs = new UserPrefs();
         QualityPresets.ApplyGraphics(prefs, QualityPresets.Low);
-        Assert.Equal(30, prefs.FrameCap);
+        Assert.True(prefs.VSync);
         Assert.Equal(QualityPresets.Off, prefs.ShadowQuality);
         Assert.Equal(QualityPresets.Low, QualityPresets.MatchGraphics(prefs));
     }
@@ -52,11 +53,18 @@ public sealed class QualityPresetsTests {
             StartingCredits = 10000,
             StartingVehicles = 5,
             StartingInfantry = 10,
-            DayNightHour = 10
+            DayNightHour = 10,
+            DayNightCycle = false
         });
         Assert.Equal(-2, dest.DefaultGameSpeed);
         Assert.Equal(3, dest.SuperWeapons);
         Assert.Equal(10000, dest.StartingCredits);
+        Assert.False(dest.DayNightCycle);
+    }
+
+    [Fact]
+    public void DefaultPrefs_DayNightCycleOn() {
+        Assert.True(new UserPrefs().DayNightCycle);
     }
 }
 
@@ -82,5 +90,24 @@ public sealed class GameplayOptionsTests {
         Assert.Equal(0, GameplayOptions.ClampDayHour(0));
         Assert.Equal(22, GameplayOptions.ClampDayHour(22));
         Assert.Equal(10, GameplayOptions.ClampDayHour(10));
+    }
+
+    [Fact]
+    public void ApplyLaunchPrefs_CopiesOptionsSpeedAndVictory() {
+        var setup = MatchSetup.DefaultSkirmish();
+        var prefs = new UserPrefs {
+            DefaultGameSpeed = 3,
+            WinCondition = nameof(VictoryCondition.DestroyHq)
+        };
+        GameplayOptions.ApplyLaunchPrefs(setup, prefs);
+        Assert.Equal(3f, setup.GameSpeed);
+        Assert.Equal(VictoryCondition.DestroyHq, setup.Victory);
+    }
+
+    [Fact]
+    public void ParseVictory_UnknownIsAnnihilation() {
+        Assert.Equal(VictoryCondition.Annihilation, GameplayOptions.ParseVictory(null));
+        Assert.Equal(VictoryCondition.Annihilation, GameplayOptions.ParseVictory("nope"));
+        Assert.Equal(VictoryCondition.CaptureHq, GameplayOptions.ParseVictory("capturehq"));
     }
 }

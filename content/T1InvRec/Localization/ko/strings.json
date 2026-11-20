@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "초기 자금",
         "ui.options.start_vehicles": "시작 차량 수",
         "ui.options.start_infantry": "시작 보병 수",
-        "ui.options.day_night": "시간 / 주야 순환",
+        "ui.options.day_night": "주야 순환",
         "ui.options.graphics_quality": "전체 그래픽 품질",
         "ui.options.audio_quality": "전체 오디오 품질",
         "ui.options.quality.low": "낮음",

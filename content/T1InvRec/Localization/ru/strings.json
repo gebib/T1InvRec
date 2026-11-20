@@ -177,7 +177,7 @@
         "ui.options.lump_sum": "Стартовый капитал",
         "ui.options.start_vehicles": "Техника на старте",
         "ui.options.start_infantry": "Пехота на старте",
-        "ui.options.day_night": "Время суток / цикл дня и ночи",
+        "ui.options.day_night": "Цикл дня и ночи",
         "ui.options.graphics_quality": "Общее качество графики",
         "ui.options.audio_quality": "Общее качество звука",
         "ui.options.quality.low": "Низкое",

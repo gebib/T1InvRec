@@ -19,7 +19,6 @@ public static class QualityPresets {
     public static readonly string[] Lights = [Off, Low, Medium, High, Severe];
     public static readonly string[] Shadows = [Off, Low, Medium, High, Ultra];
     public static readonly string[] Gi = [Off, Low, Medium, High, Ultra];
-    public static readonly int[] FrameCaps = [30, 60, 120, 144, 0];
     public static readonly int[] Channels = [8, 10, 16, 32, 64];
 
     public static int IndexOf(IReadOnlyList<string> tokens, string value, int fallback = 0) {
@@ -75,7 +74,6 @@ public static class QualityPresets {
         switch (preset) {
             case Low:
                 prefs.VSync = true;
-                prefs.FrameCap = 30;
                 prefs.IntegerScaling = true;
                 prefs.SpriteQuality = Low;
                 prefs.DynamicLightLimit = Off;
@@ -84,7 +82,6 @@ public static class QualityPresets {
                 break;
             case Medium:
                 prefs.VSync = true;
-                prefs.FrameCap = 60;
                 prefs.IntegerScaling = true;
                 prefs.SpriteQuality = Medium;
                 prefs.DynamicLightLimit = Low;
@@ -93,7 +90,6 @@ public static class QualityPresets {
                 break;
             case High:
                 prefs.VSync = true;
-                prefs.FrameCap = 60;
                 prefs.IntegerScaling = true;
                 prefs.SpriteQuality = High;
                 prefs.DynamicLightLimit = Medium;
@@ -102,7 +98,6 @@ public static class QualityPresets {
                 break;
             case Ultra:
                 prefs.VSync = true;
-                prefs.FrameCap = 120;
                 prefs.IntegerScaling = true;
                 prefs.SpriteQuality = Ultra;
                 prefs.DynamicLightLimit = High;
@@ -111,7 +106,6 @@ public static class QualityPresets {
                 break;
             default:
                 prefs.VSync = false;
-                prefs.FrameCap = 0;
                 prefs.IntegerScaling = true;
                 prefs.SpriteQuality = High;
                 prefs.DynamicLightLimit = Severe;
@@ -158,7 +152,6 @@ public static class QualityPresets {
 
     private static bool SameGraphicsKnobs(UserPrefs a, UserPrefs b) {
         return a.VSync == b.VSync
-               && a.FrameCap == b.FrameCap
                && a.IntegerScaling == b.IntegerScaling
                && Same(a.SpriteQuality, b.SpriteQuality)
                && Same(a.DynamicLightLimit, b.DynamicLightLimit)

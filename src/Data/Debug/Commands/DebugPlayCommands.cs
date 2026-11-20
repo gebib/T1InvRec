@@ -92,10 +92,12 @@ public static class DebugPlayCommands {
 
         if (level is { } nextLevel) {
             ctx.Runtime.AutoSkirmishDifficulty = nextLevel;
+            ctx.Runtime.AutoSkirmishCycleDifficulty = false;
         }
 
         if (teams is { } nextTeams) {
             ctx.Runtime.AutoSkirmishPlayerCount = AutoSkirmishLayout.ClampPlayers(nextTeams);
+            ctx.Runtime.AutoSkirmishCyclePlayers = false;
         }
 
         if (cycle is true) {

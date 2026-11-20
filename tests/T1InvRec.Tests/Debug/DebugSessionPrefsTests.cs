@@ -27,6 +27,7 @@ public sealed class DebugSessionPrefsTests {
             FogOfWar = false,
             HearEnemyBaseControl = true,
             DisableCooldown = true,
+            FrameCap = 60,
             GameSpeedSetting = 8,
             DayNightCycleSpeed = -2,
             FreezeDay = true,
@@ -37,6 +38,9 @@ public sealed class DebugSessionPrefsTests {
         source.AutoSkirmishDifficulty = 7;
         source.AutoSkirmishPlayerCount = 6;
         source.AutoSkirmishCycleMaps = false;
+        source.AutoSkirmishCycleDifficulty = false;
+        source.AutoSkirmishCyclePlayers = false;
+        source.AutoSkirmishCycleColors = false;
         source.AutoSkirmishMapId = "Sk_1v1_hilo";
         source.AutoSkirmishCycleIndex = 3;
         source.AutoSkirmishCycleColorIndex = 5;
@@ -72,6 +76,7 @@ public sealed class DebugSessionPrefsTests {
         Assert.False(dest.FogOfWar);
         Assert.True(dest.HearEnemyBaseControl);
         Assert.True(dest.DisableCooldown);
+        Assert.Equal(60, dest.FrameCap);
         Assert.Equal(8, dest.GameSpeedSetting);
         Assert.Equal(8f, dest.SimSpeed);
         Assert.Equal(-2, dest.DayNightCycleSpeed);
@@ -82,6 +87,9 @@ public sealed class DebugSessionPrefsTests {
         Assert.Equal(7, dest.AutoSkirmishDifficulty);
         Assert.Equal(6, dest.AutoSkirmishPlayerCount);
         Assert.False(dest.AutoSkirmishCycleMaps);
+        Assert.False(dest.AutoSkirmishCycleDifficulty);
+        Assert.False(dest.AutoSkirmishCyclePlayers);
+        Assert.False(dest.AutoSkirmishCycleColors);
         Assert.Equal("Sk_1v1_hilo", dest.AutoSkirmishMapId);
         Assert.Equal(3, dest.AutoSkirmishCycleIndex);
         Assert.Equal(5, dest.AutoSkirmishCycleColorIndex);
