@@ -29,6 +29,17 @@ public sealed class SimulationTickLoop {
 
     public double Accumulator => _accumulator;
 
+    /// <summary>0 at a completed tick, 1 just before the next. Render lerps with this.</summary>
+    public float RenderAlpha {
+        get {
+            if (TickDuration <= 0) {
+                return 0f;
+            }
+
+            return (float)Math.Clamp(_accumulator / TickDuration, 0.0, 1.0);
+        }
+    }
+
     /// <summary>Whole ticks queued after adding this frame's dt, before the cap.</summary>
     public int LastRequested { get; private set; }
 

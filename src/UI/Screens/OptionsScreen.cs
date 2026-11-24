@@ -37,6 +37,7 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiSlider _drc = new();
     private readonly UiSlider _bark = new();
     private readonly UiSlider _gameSpeed = new();
+    private readonly UiSlider _scrollSpeed = new();
     private readonly UiCycleField _ccRepair = new();
     private readonly UiCycleField _superWeapons = new();
     private readonly UiCycleField _crates = new();
@@ -45,6 +46,7 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiCycleField _vehicles = new();
     private readonly UiCycleField _infantry = new();
     private readonly UiCycleField _dayNight = new();
+    private readonly UiCycleField _systemRank = new();
     private readonly UiCheckbox _invertScrollV = new();
     private readonly UiCheckbox _invertScrollH = new();
     private readonly UiButton _resetAll = new();
@@ -198,6 +200,7 @@ public sealed class OptionsScreen : UiScreen {
         _drc.Label = _host.T("ui.options.dynamic_range");
         _bark.Label = _host.T("ui.options.bark_frequency");
         _gameSpeed.Label = _host.T("ui.options.game_speed");
+        _scrollSpeed.Label = _host.T("ui.options.scroll_speed");
         _ccRepair.Label = _host.T("ui.options.cc_repair");
         _superWeapons.Label = _host.T("ui.options.super_weapons");
         _crates.Label = _host.T("ui.options.supply_crates");
@@ -206,6 +209,7 @@ public sealed class OptionsScreen : UiScreen {
         _vehicles.Label = _host.T("ui.options.start_vehicles");
         _infantry.Label = _host.T("ui.options.start_infantry");
         _dayNight.Label = _host.T("ui.options.day_night");
+        _systemRank.Label = _host.T("ui.options.system_rank_prefix");
 
         if (_confirmReset) {
             _focus.Set(_confirmYes, _confirmNo);
@@ -406,6 +410,7 @@ public sealed class OptionsScreen : UiScreen {
             }
 
             _gameSpeed.Update(context, input, previousInput);
+            _scrollSpeed.Update(context, input, previousInput);
         } else if (_tab == 2) {
             _invertScrollV.Update(context, input, previousInput);
             _invertScrollH.Update(context, input, previousInput);
@@ -488,14 +493,24 @@ public sealed class OptionsScreen : UiScreen {
     }
 
     private void LayoutGame() {
-        _gameSpeed.Bounds = new Rectangle(80, Row0, 1760, 62);
-        _gameSpeed.Stops = GameplayOptions.Speeds;
-        _gameSpeed.Step = 1;
-        _gameSpeed.ShowTicks = true;
-            _gameSpeed.FormatValue = v => v > 0 ? "+" + v + "x" : v + "x";
+        ConfigureSpeedSlider(_gameSpeed, GameplayOptions.Speeds);
+        ConfigureSpeedSlider(_scrollSpeed, GameplayOptions.ScrollSpeeds);
         PlaceColumn([
-            _ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight
-        ], 80, 1760, Row0 + 70);
+            _gameSpeed, _scrollSpeed, _ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight, _systemRank
+        ], 80, 1760, Row0);
+    }
+
+    private static void ConfigureSpeedSlider(UiSlider slider, int[] stops) {
+        slider.Stops = stops;
+        slider.Min = stops[0];
+        slider.Max = stops[^1];
+        slider.Step = 1;
+        slider.ShowTicks = true;
+        slider.ShowPercent = false;
+        slider.FormatValue = v => v + "x";
+        if (Array.IndexOf(stops, slider.Value) < 0) {
+            slider.Value = stops[0];
+        }
     }
 
     private void LayoutControls() {
@@ -552,12 +567,12 @@ public sealed class OptionsScreen : UiScreen {
     }
 
     private IEnumerable<UiCycleField> GameCycleFields() {
-        return [_ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight];
+        return [_ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight, _systemRank];
     }
 
     private IUiFocusTarget[] GameTargets() {
         return [
-            _gameSpeed, _ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight
+            _gameSpeed, _scrollSpeed, _ccRepair, _superWeapons, _crates, _victory, _credits, _vehicles, _infantry, _dayNight, _systemRank
         ];
     }
 
@@ -609,6 +624,7 @@ public sealed class OptionsScreen : UiScreen {
         _vehicles.Options = GameplayOptions.StartingCounts.Select(n => n.ToString()).ToArray();
         _infantry.Options = GameplayOptions.StartingCounts.Select(n => n.ToString()).ToArray();
         _dayNight.Options = OffOn();
+        _systemRank.Options = OffOn();
     }
 
     private string[] OffOn() {
@@ -641,6 +657,7 @@ public sealed class OptionsScreen : UiScreen {
         var prefs = _host.Prefs;
         FillGameOptions();
         _gameSpeed.Value = GameplayOptions.ClampSpeed(prefs.DefaultGameSpeed);
+        _scrollSpeed.Value = GameplayOptions.ClampScrollSpeed(prefs.DefaultScrollSpeed);
         _ccRepair.Index = prefs.CommandCenterRepair ? 1 : 0;
         _superWeapons.Index = GameplayOptions.IndexOf(GameplayOptions.SuperWeaponLevels, prefs.SuperWeapons, 3);
         _crates.Index = prefs.SupplyCrates ? 1 : 0;
@@ -649,6 +666,7 @@ public sealed class OptionsScreen : UiScreen {
         _vehicles.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingVehicles, 1);
         _infantry.Index = GameplayOptions.IndexOf(GameplayOptions.StartingCounts, prefs.StartingInfantry, 2);
         _dayNight.Index = prefs.DayNightCycle ? 1 : 0;
+        _systemRank.Index = prefs.HideSystemRank ? 0 : 1;
         _syncing = false;
     }
 
@@ -666,6 +684,7 @@ public sealed class OptionsScreen : UiScreen {
     private void WriteGameToPrefs() {
         var prefs = _host.Prefs;
         prefs.DefaultGameSpeed = GameplayOptions.ClampSpeed(_gameSpeed.Value);
+        prefs.DefaultScrollSpeed = GameplayOptions.ClampScrollSpeed(_scrollSpeed.Value);
         prefs.CommandCenterRepair = _ccRepair.Index == 1;
         prefs.SuperWeapons = GameplayOptions.SuperWeaponLevels[Math.Clamp(_superWeapons.Index, 0, 3)];
         prefs.SupplyCrates = _crates.Index == 1;
@@ -674,6 +693,7 @@ public sealed class OptionsScreen : UiScreen {
         prefs.StartingVehicles = GameplayOptions.StartingCounts[Math.Clamp(_vehicles.Index, 0, GameplayOptions.StartingCounts.Length - 1)];
         prefs.StartingInfantry = GameplayOptions.StartingCounts[Math.Clamp(_infantry.Index, 0, GameplayOptions.StartingCounts.Length - 1)];
         prefs.DayNightCycle = _dayNight.Index == 1;
+        prefs.HideSystemRank = _systemRank.Index == 0;
     }
 
     private void WireGame() {
@@ -684,9 +704,13 @@ public sealed class OptionsScreen : UiScreen {
 
             WriteGameToPrefs();
             _host.PushGameplay();
+            if (_host.Studio is { IsConnected: true }) {
+                _ = _host.Studio.SetHideSystemRankAsync(_host.Prefs.HideSystemRank);
+            }
         }
 
         _gameSpeed.Changed += _ => Changed();
+        _scrollSpeed.Changed += _ => Changed();
         _ccRepair.Changed += _ => Changed();
         _superWeapons.Changed += _ => Changed();
         _crates.Changed += _ => Changed();
@@ -695,15 +719,17 @@ public sealed class OptionsScreen : UiScreen {
         _vehicles.Changed += _ => Changed();
         _infantry.Changed += _ => Changed();
         _dayNight.Changed += _ => Changed();
+        _systemRank.Changed += _ => Changed();
     }
 
     private void DrawGame(UiContext context) {
-        UiDraw.Panel(context, new Rectangle(48, 218, 1824, 530), UiTheme.PanelSolid, UiTheme.Border);
+        UiDraw.Panel(context, new Rectangle(48, 218, 1824, 590), UiTheme.PanelSolid, UiTheme.Border);
         foreach (var field in GameCycleFields()) {
             field.Draw(context);
         }
 
         _gameSpeed.Draw(context);
+        _scrollSpeed.Draw(context);
     }
 
     private void DrawControls(UiContext context) {

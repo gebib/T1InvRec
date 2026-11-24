@@ -1,8 +1,8 @@
 namespace T1InvRec.Data.Layout;
 
 /// <summary>
-///     Display sizes and the uniform scale they apply to HUD + gameplay.
-///     Window drag-resize does not change this scale; only the Settings resolution does.
+///     Display sizes for Settings. HUD, menus, and world sprites stay 1:1 design pixels —
+///     a 5120×2160 window must not 2× the chrome or camera. Extra pixels show more of the map.
 /// </summary>
 public static class DisplayResolutions {
     public const string Hd = "1920x1080";
@@ -38,6 +38,19 @@ public static class DisplayResolutions {
 
     /// <summary>Presets that fit the monitor, plus the native max when it is not already a preset.</summary>
     public static string[] OptionsFor(int nativeWidth, int nativeHeight, string? current = null) {
+        return OptionsFor(nativeWidth, nativeHeight, Array.Empty<(int, int)>(), current);
+    }
+
+    /// <summary>
+    ///     Presets and extra modes that fit <paramref name="nativeWidth"/>×<paramref name="nativeHeight"/>.
+    ///     Extra sizes larger than this monitor are ignored (another panel’s 4K must not appear on 1080p).
+    /// </summary>
+    public static string[] OptionsFor(
+        int nativeWidth,
+        int nativeHeight,
+        IEnumerable<(int Width, int Height)> extras,
+        string? current = null) {
+        var extraList = extras?.ToList() ?? [];
         var list = new List<string>();
         foreach (var preset in Presets) {
             if (Fits(preset.Width, preset.Height, nativeWidth, nativeHeight)) {
@@ -46,6 +59,10 @@ public static class DisplayResolutions {
         }
 
         AddIfFits(list, nativeWidth, nativeHeight, nativeWidth, nativeHeight);
+        foreach (var extra in extraList) {
+            AddIfFits(list, extra.Width, extra.Height, nativeWidth, nativeHeight);
+        }
+
         if (TryParse(current, out var curW, out var curH)) {
             AddIfFits(list, curW, curH, nativeWidth, nativeHeight);
         }
@@ -77,19 +94,53 @@ public static class DisplayResolutions {
         return best;
     }
 
-    /// <summary>Uniform scale versus the 1920×1080 design (no stretch).</summary>
+    /// <summary>Keep a saved id only when it still fits this monitor; otherwise the native recommend.</summary>
+    public static string ClampToNative(string? current, int nativeWidth, int nativeHeight) {
+        if (TryParse(current, out var width, out var height)
+            && Fits(width, height, nativeWidth, nativeHeight)) {
+            return Format(width, height);
+        }
+
+        return Recommend(nativeWidth, nativeHeight);
+    }
+
+    /// <summary>
+    ///     HUD / world never grow with Settings resolution. Scale-down only if the back buffer
+    ///     is somehow below 1920×1080 (the window minimum should prevent that).
+    /// </summary>
+    public static float UiScaleClamped(string resolution, int bufferWidth, int bufferHeight) {
+        var width = bufferWidth;
+        var height = bufferHeight;
+        if (width <= 0 || height <= 0) {
+            if (!TryParse(resolution, out width, out height)) {
+                return 1f;
+            }
+        }
+
+        return UiScale(width, height);
+    }
+
+    /// <summary>Always 1 at or above 1920×1080. Never upscale HUD or the isometric camera.</summary>
     public static float UiScale(int resolutionWidth, int resolutionHeight) {
+        if (resolutionWidth <= 0 || resolutionHeight <= 0) {
+            return 1f;
+        }
+
+        if (resolutionWidth >= LetterboxMath.DesignWidth && resolutionHeight >= LetterboxMath.DesignHeight) {
+            return 1f;
+        }
+
         var scale = Math.Min(
             resolutionWidth / (float)LetterboxMath.DesignWidth,
             resolutionHeight / (float)LetterboxMath.DesignHeight);
-        return Math.Max(1f, scale);
+        return Math.Max(0.01f, scale);
     }
 
     public static float UiScale(string resolution) {
         return TryParse(resolution, out var width, out var height) ? UiScale(width, height) : 1f;
     }
 
-    private static bool Fits(int width, int height, int nativeWidth, int nativeHeight) {
+    public static bool Fits(int width, int height, int nativeWidth, int nativeHeight) {
         return width >= LetterboxMath.DesignWidth
             && height >= LetterboxMath.DesignHeight
             && width <= nativeWidth

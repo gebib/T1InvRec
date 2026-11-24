@@ -45,6 +45,20 @@ class StoreTest {
     }
 
     @Test
+    void hardwareRank_AssignsTagAndStoresFingerprint() {
+        InfraProperties props = new InfraProperties();
+        props.setDbPath(tmp.resolve("t1-hw.sqlite3").toString());
+        store = new Store(props, new RequestLog());
+        Map<String, Object> ranked = store.rankHardware(
+                1, "Intel Core i9", "RTX 4090", 65536, "CPU|GPU|65536|3840x2160", "3840x2160", 1, 1, 1, 1);
+        assertEquals(Boolean.TRUE, ranked.get("ok"));
+        assertEquals("UH-L1", ranked.get("tag"));
+        assertEquals(1, ranked.get("cpuRank"));
+        Map<String, Object> account = store.getAccount(1);
+        assertEquals("UH-L1", account.get("system_rank_tag"));
+    }
+
+    @Test
     void chatRoundTrip_keepsFourByteEmoji() {
         InfraProperties props = new InfraProperties();
         props.setDbPath(tmp.resolve("t1-utf8.sqlite3").toString());

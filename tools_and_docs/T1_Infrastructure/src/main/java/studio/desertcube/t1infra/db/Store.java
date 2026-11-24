@@ -3,6 +3,7 @@ package studio.desertcube.t1infra.db;
 import org.springframework.stereotype.Component;
 import studio.desertcube.t1infra.config.InfraProperties;
 import studio.desertcube.t1infra.log.RequestLog;
+import studio.desertcube.t1infra.hardware.HardwareRanker;
 import studio.desertcube.t1infra.seed.SeedCatalog;
 import studio.desertcube.t1infra.text.UnicodeText;
 
@@ -169,6 +170,24 @@ public class Store {
                 persona TEXT NOT NULL,
                 claimed_at REAL NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS hardware_profiles (
+                account_id INTEGER PRIMARY KEY,
+                fingerprint TEXT NOT NULL DEFAULT '',
+                cpu_name TEXT NOT NULL DEFAULT '',
+                gpu_name TEXT NOT NULL DEFAULT '',
+                ram_mb INTEGER NOT NULL DEFAULT 0,
+                displays_json TEXT NOT NULL DEFAULT '[]',
+                cpu_rank INTEGER NOT NULL DEFAULT 5,
+                gpu_rank INTEGER NOT NULL DEFAULT 5,
+                ram_rank INTEGER NOT NULL DEFAULT 5,
+                display_rank INTEGER NOT NULL DEFAULT 5,
+                catalog_average REAL NOT NULL DEFAULT 5,
+                peer_rank INTEGER NOT NULL DEFAULT 5,
+                overall REAL NOT NULL DEFAULT 5,
+                tag TEXT NOT NULL DEFAULT '',
+                updated_at REAL NOT NULL,
+                FOREIGN KEY(account_id) REFERENCES accounts(id)
+            );
             """;
 
     private final InfraProperties props;
@@ -260,6 +279,25 @@ public class Store {
         exec("UPDATE meta SET value = ? WHERE key = 'expected_data_hash'", props.getExpectedDataHash());
         exec("INSERT OR IGNORE INTO meta(key, value) VALUES ('season', 'dev-season-1')");
         exec("INSERT OR IGNORE INTO meta(key, value) VALUES ('text_encoding', ?)", UnicodeText.ENCODING_NAME);
+        exec("""
+                CREATE TABLE IF NOT EXISTS hardware_profiles (
+                    account_id INTEGER PRIMARY KEY,
+                    fingerprint TEXT NOT NULL DEFAULT '',
+                    cpu_name TEXT NOT NULL DEFAULT '',
+                    gpu_name TEXT NOT NULL DEFAULT '',
+                    ram_mb INTEGER NOT NULL DEFAULT 0,
+                    displays_json TEXT NOT NULL DEFAULT '[]',
+                    cpu_rank INTEGER NOT NULL DEFAULT 5,
+                    gpu_rank INTEGER NOT NULL DEFAULT 5,
+                    ram_rank INTEGER NOT NULL DEFAULT 5,
+                    display_rank INTEGER NOT NULL DEFAULT 5,
+                    catalog_average REAL NOT NULL DEFAULT 5,
+                    peer_rank INTEGER NOT NULL DEFAULT 5,
+                    overall REAL NOT NULL DEFAULT 5,
+                    tag TEXT NOT NULL DEFAULT '',
+                    updated_at REAL NOT NULL,
+                    FOREIGN KEY(account_id) REFERENCES accounts(id)
+                )""");
     }
 
     private void ensureColumn(String table, String name, String decl) {
@@ -307,6 +345,7 @@ public class Store {
             setProfile(ids.get(key), null, p.emblem(), p.speedrunBadge(), p.rankLevel(), "a", null, null, null, p.systemRankTag());
             setPresence(ids.get(key), false, "global");
         }
+        seedHardware(ids);
         ensureCatalogRows();
         exec("INSERT OR REPLACE INTO meta(key, value) VALUES ('initialized', ?)", String.valueOf(now()));
         log.console("Seeded " + ids.size() + " DevAccount personas, maps, and dummy history. No lobbies/clans/chat.");
@@ -398,8 +437,8 @@ public class Store {
             return account;
         }
         exec("""
-                INSERT INTO accounts(device_id, steam_id, steam_persona, nickname, created_at)
-                VALUES (?, ?, ?, ?, ?)""", deviceId, steamId, steamPersona == null ? "" : steamPersona, nickname == null ? "" : nickname, now());
+                INSERT INTO accounts(device_id, steam_id, steam_persona, nickname, hide_system_rank, created_at)
+                VALUES (?, ?, ?, ?, 0, ?)""", deviceId, steamId, steamPersona == null ? "" : steamPersona, nickname == null ? "" : nickname, now());
         var account = query("SELECT * FROM accounts WHERE device_id = ?", deviceId).get(0);
         exec("INSERT OR IGNORE INTO mmr(account_id, rating, season) VALUES (?, 1000, 'dev-season-1')", num(account.get("id")));
         return account;
@@ -407,8 +446,8 @@ public class Store {
 
     private int insertSeedAccount(SeedCatalog.Persona p) {
         exec("""
-                INSERT INTO accounts(device_id, steam_id, steam_persona, nickname, emblem, speedrun_badge, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                INSERT INTO accounts(device_id, steam_id, steam_persona, nickname, emblem, speedrun_badge, hide_system_rank, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, 0, ?)""",
                 p.deviceId(), p.steamId(), p.persona(), p.nickname(), p.emblem(), p.speedrunBadge() ? 1 : 0, now());
         var account = query("SELECT * FROM accounts WHERE device_id = ?", p.deviceId()).get(0);
         int id = num(account.get("id"));
@@ -459,6 +498,123 @@ public class Store {
             exec("UPDATE accounts SET system_rank_tag = ? WHERE id = ?", systemRankTag, accountId);
         }
         return getAccount(accountId);
+    }
+
+    public synchronized Map<String, Object> rankHardware(
+            int accountId,
+            String cpu,
+            String gpu,
+            int ramMb,
+            String fingerprint,
+            String displays,
+            Integer cpuRank,
+            Integer gpuRank,
+            Integer ramRank,
+            Integer displayRank) {
+        if (getAccount(accountId) == null) {
+            return null;
+        }
+        int cpuScore = cpuRank == null ? HardwareRanker.catalogRank() : HardwareRanker.clampScore(cpuRank);
+        int gpuScore = gpuRank == null ? HardwareRanker.catalogRank() : HardwareRanker.clampScore(gpuRank);
+        int ramScore = ramRank == null ? HardwareRanker.catalogRank() : HardwareRanker.clampScore(ramRank);
+        int displayScore = displayRank == null ? HardwareRanker.catalogRank() : HardwareRanker.clampScore(displayRank);
+        double catalog = HardwareRanker.catalogAverage(cpuScore, gpuScore, ramScore, displayScore);
+        String cpuName = cpu == null ? "" : cpu.trim();
+        String gpuName = gpu == null ? "" : gpu.trim();
+        String sizes = displays == null ? "" : displays.trim();
+        String fp = fingerprint == null || fingerprint.isBlank()
+                ? HardwareRanker.fingerprint(cpuName, gpuName, ramMb, parseDisplays(sizes))
+                : fingerprint.trim();
+        exec("""
+                INSERT INTO hardware_profiles(
+                    account_id, fingerprint, cpu_name, gpu_name, ram_mb, displays_json,
+                    cpu_rank, gpu_rank, ram_rank, display_rank, catalog_average, peer_rank, overall, tag, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 5, '', ?)
+                ON CONFLICT(account_id) DO UPDATE SET
+                    fingerprint = excluded.fingerprint,
+                    cpu_name = excluded.cpu_name,
+                    gpu_name = excluded.gpu_name,
+                    ram_mb = excluded.ram_mb,
+                    displays_json = excluded.displays_json,
+                    cpu_rank = excluded.cpu_rank,
+                    gpu_rank = excluded.gpu_rank,
+                    ram_rank = excluded.ram_rank,
+                    display_rank = excluded.display_rank,
+                    catalog_average = excluded.catalog_average,
+                    updated_at = excluded.updated_at
+                """, accountId, fp, cpuName, gpuName, ramMb, sizes, cpuScore, gpuScore, ramScore, displayScore, catalog, now());
+        return applyPeerRank(accountId);
+    }
+
+    public synchronized Map<String, Object> applyPeerRank(int accountId) {
+        var rows = query("SELECT account_id, catalog_average FROM hardware_profiles ORDER BY catalog_average ASC, account_id ASC");
+        int index = 0;
+        double catalog = 5;
+        boolean found = false;
+        for (int i = 0; i < rows.size(); i++) {
+            if (num(rows.get(i).get("account_id")) == accountId) {
+                index = i;
+                catalog = numDouble(rows.get(i).get("catalog_average"));
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            return null;
+        }
+        int peer = HardwareRanker.peerBand(index, rows.size(), catalog);
+        double overall = HardwareRanker.blend(catalog, peer);
+        String tag = HardwareRanker.tagFromOverall(overall);
+        exec("UPDATE hardware_profiles SET peer_rank = ?, overall = ?, tag = ? WHERE account_id = ?",
+                peer, overall, tag, accountId);
+        exec("UPDATE accounts SET system_rank_tag = ? WHERE id = ?", tag, accountId);
+        return hardwarePayload(accountId);
+    }
+
+    public synchronized Map<String, Object> hardwarePayload(int accountId) {
+        var rows = query("SELECT * FROM hardware_profiles WHERE account_id = ?", accountId);
+        if (rows.isEmpty()) {
+            return null;
+        }
+        var row = rows.get(0);
+        String tag = str(row.get("tag"));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("accountId", accountId);
+        out.put("fingerprint", str(row.get("fingerprint")));
+        out.put("cpuName", str(row.get("cpu_name")));
+        out.put("gpuName", str(row.get("gpu_name")));
+        out.put("ramMegabytes", num(row.get("ram_mb")));
+        out.put("displays", str(row.get("displays_json")));
+        out.put("cpuRank", num(row.get("cpu_rank")));
+        out.put("gpuRank", num(row.get("gpu_rank")));
+        out.put("ramRank", num(row.get("ram_rank")));
+        out.put("displayRank", num(row.get("display_rank")));
+        out.put("catalogAverage", numDouble(row.get("catalog_average")));
+        out.put("peerRank", num(row.get("peer_rank")));
+        out.put("overall", numDouble(row.get("overall")));
+        out.put("tag", tag);
+        out.put("title", HardwareRanker.title(tag));
+        out.put("systemRankTag", tag);
+        return out;
+    }
+
+    private static List<int[]> parseDisplays(String text) {
+        List<int[]> out = new ArrayList<>();
+        if (text == null || text.isBlank()) {
+            return out;
+        }
+        for (String part : text.split(",")) {
+            String[] wh = part.trim().toLowerCase().split("x");
+            if (wh.length != 2) {
+                continue;
+            }
+            try {
+                out.add(new int[]{Integer.parseInt(wh[0].trim()), Integer.parseInt(wh[1].trim())});
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
     }
 
     public synchronized Map<String, Object> getMmr(int accountId) {
@@ -1273,7 +1429,35 @@ public class Store {
             return "";
         }
         String nick = str(account.get("nickname")).strip();
-        return nick.isEmpty() ? str(account.get("steam_persona")) : nick;
+        if (nick.isEmpty()) {
+            nick = str(account.get("steam_persona"));
+        }
+        String tag = str(account.get("system_rank_tag"));
+        boolean hide = flag(account.get("hide_system_rank"));
+        if (!hide && !tag.isBlank()) {
+            return "[" + tag + "]" + nick;
+        }
+        return nick;
+    }
+
+    private void seedHardware(Map<String, Integer> ids) {
+        for (var h : SeedCatalog.HARDWARE) {
+            Integer id = ids.get(h.nickname());
+            if (id == null) {
+                continue;
+            }
+            rankHardware(
+                    id,
+                    h.cpu(),
+                    h.gpu(),
+                    h.ramMb(),
+                    "",
+                    h.displays(),
+                    h.cpuRank(),
+                    h.gpuRank(),
+                    h.ramRank(),
+                    h.displayRank());
+        }
     }
 
     private static String blankToNull(String s) {

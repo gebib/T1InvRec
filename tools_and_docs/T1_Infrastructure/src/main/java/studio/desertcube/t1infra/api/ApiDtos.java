@@ -81,6 +81,31 @@ public final class ApiDtos {
     public record PresenceIn(Integer userId, Boolean online, String area) {
     }
 
+    public record HardwareDisplayIn(Integer width, Integer height, Boolean primary) {
+    }
+
+    public record HardwareCatalogIn(
+            String cpu,
+            String gpu,
+            Integer ramMb,
+            java.util.List<HardwareDisplayIn> displays
+    ) {
+    }
+
+    public record HardwareRankIn(
+            Integer accountId,
+            String cpu,
+            String gpu,
+            Integer ramMb,
+            String fingerprint,
+            java.util.List<HardwareDisplayIn> displays,
+            Integer cpuRank,
+            Integer gpuRank,
+            Integer ramRank,
+            Integer displayRank
+    ) {
+    }
+
     private ApiDtos() {
     }
 }

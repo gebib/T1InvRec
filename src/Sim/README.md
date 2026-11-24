@@ -32,6 +32,6 @@ Sim/
 
 **Unit store:** `UnitStore` refuses spawn past 10,000 while `UnitCaps.EnforceHard` is true (debug `max_unit_limit_10k`, default on). Production and debug spawn use `TryCreate`.
 
-**How others use it:** Client feeds validated commands each tick → Sim.Step → SnapshotBuilder → Render/Audio/HUD. Net replicates the **same commands** to every peer’s Sim.
+**How others use it:** Client feeds validated commands each tick → Sim.Step → SnapshotBuilder → Client interpolates unit XY for draw/input → Render/Audio/HUD. Net replicates the **same commands** to every peer’s Sim. Tick rate stays 10 Hz.
 
 **Does not belong here:** drawing, sound, menus, Steam APIs.

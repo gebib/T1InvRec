@@ -58,7 +58,7 @@ public struct InstanceData : IVertexType {
         }
 
         return new InstanceData {
-            Transform = new Vector4(position.X, position.Y, rotation, layer),
+            Transform = new Vector4(MathF.Round(position.X), MathF.Round(position.Y), rotation, layer),
             SourceRect = new Vector4(
                 source.X / (float)aw,
                 source.Y / (float)ah,

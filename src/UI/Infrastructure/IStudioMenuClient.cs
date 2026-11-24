@@ -1,3 +1,4 @@
+using T1InvRec.Data.Hardware;
 using T1InvRec.Data.Menus;
 
 namespace T1InvRec.UI.Infrastructure;
@@ -40,6 +41,7 @@ public interface IStudioMenuClient {
     Task SetNicknameAsync(string nickname);
     Task SetRankAsync(int level, string variant);
     Task SetHideSystemRankAsync(bool hide);
+    Task<SystemRankResult?> RankHardwareAsync(HardwareProfile profile);
     Task SetMatchmakingAreaAsync(string area);
     Task MarkMpIntroSeenAsync();
     Task<IReadOnlyList<MenuClanRow>> FetchClansAsync();
@@ -71,8 +73,12 @@ public sealed class StudioProfile {
     public string Season { get; set; } = "dev-season-1";
     public int RankLevel { get; set; }
     public string RankVariant { get; set; } = "a";
-    public bool HideSystemRank { get; set; } = true;
+    public bool HideSystemRank { get; set; }
     public string SystemRankTag { get; set; } = "";
+    public int CpuRank { get; set; }
+    public int GpuRank { get; set; }
+    public int RamRank { get; set; }
+    public int DisplayRank { get; set; }
     public string MatchmakingArea { get; set; } = "global";
     public string ClanTag { get; set; } = "";
     public int? OwnClanId { get; set; }
@@ -107,6 +113,7 @@ public sealed class MenuCommanderRow {
     public int AccountId { get; set; }
     public string Name { get; set; } = "";
     public string Clan { get; set; } = "";
+    public string SystemRankTag { get; set; } = "";
     public int RankLevel { get; set; }
     public bool Online { get; set; }
     public bool Friend { get; set; }

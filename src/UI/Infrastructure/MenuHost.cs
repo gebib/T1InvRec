@@ -4,6 +4,7 @@ using T1InvRec.Data.Campaign;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
 using T1InvRec.Data.Input;
+using T1InvRec.Data.Hardware;
 using T1InvRec.Data.Layout;
 using T1InvRec.Data.Loading;
 using T1InvRec.Data.Localization;
@@ -79,6 +80,8 @@ public sealed class MenuHost {
     public UserPrefs Prefs { get; set; } = new();
     public string RecommendedResolution { get; set; } = "1920x1080";
     public string[] ResolutionOptions { get; set; } = DisplayResolutions.Ids;
+    public HardwareProfile? Hardware { get; set; }
+    public SystemRankResult? SystemRank { get; set; }
     public IStudioMenuClient? Studio { get; set; }
     public IOnlineSession? Steam { get; set; }
     public Texture2D? SteamAvatar { get; set; }
@@ -596,6 +599,21 @@ public sealed class MenuHost {
         }
 
         SetLocale(all[(index + 1) % all.Count].Code);
+    }
+
+    public string OwnCallsign() {
+        var nick = string.IsNullOrWhiteSpace(Prefs.GameNickname)
+            ? Studio?.Profile.Nickname ?? Steam?.PersonaName ?? ""
+            : Prefs.GameNickname;
+        return CallsignFormat.Shown(nick, SystemRankTag(), Prefs.HideSystemRank);
+    }
+
+    public string SystemRankTag() {
+        return SystemRank?.Tag ?? Studio?.Profile.SystemRankTag ?? "";
+    }
+
+    public Color SystemRankColor() {
+        return SystemRankPaint.Color(SystemRankTag());
     }
 
     public void SavePrefs() {

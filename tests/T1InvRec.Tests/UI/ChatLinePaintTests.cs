@@ -25,6 +25,15 @@ public sealed class ChatLinePaintTests {
     }
 
     [Fact]
+    public void MenuLine_ColorsHardwarePrefix() {
+        var runs = ChatLinePaint.Menu("[UH-L5]Saleall: on my way");
+        Assert.Equal("[UH-L5]", runs[0].Text);
+        Assert.Equal(SystemRankPaint.Color("UH-L5"), runs[0].Color);
+        Assert.Equal("Saleall:", runs[1].Text);
+        Assert.Equal(UiTheme.Orange, runs[1].Color);
+    }
+
+    [Fact]
     public void MenuLine_CallsignOrange_BodySteel() {
         var runs = ChatLinePaint.Menu("LavaSoul: on my way");
         Assert.Equal("LavaSoul:", runs[0].Text);

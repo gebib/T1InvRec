@@ -1,6 +1,6 @@
 # `Backend` — studio HTTP client (game side)
 
-🌐 **Calls** auth / profile / ranked / history / queue over HTTP. Does **not** host those services and does **not** step Sim.
+🌐 **Calls** auth / profile / ranked / history / queue / hardware rank over HTTP. Does **not** host those services and does **not** step Sim.
 
 |                          |                                   |
 |--------------------------|-----------------------------------|
@@ -21,7 +21,9 @@ Backend/
 
 **Config:** `config/platform/backend.json` (copy from `.example`). Override with env `T1INVREC_BACKEND_URL`.
 
-If the process at that URL is down, the game still opens. Online screens must show Connected / Unreachable — never crash.
+If the process at that URL is down, the game still opens. Online screens must show Connected / Unreachable — never crash. Hardware rank then stays on the last local cache (or pending until the host is up).
+
+Hardware routes (studio host): `POST /v1/hardware/catalog-scores`, `POST /v1/hardware/rank`, `GET /v1/hardware/{accountId}`. Player spec: GDD `a0` §17.14.
 
 **Why not inside Net?** Lockstep is peer-to-peer. Ranked MMR and accounts are a **central** service — different trust model, different failure mode.
 

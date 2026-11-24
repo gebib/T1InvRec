@@ -226,6 +226,19 @@ public sealed class TickBucketTests {
     }
 
     [Fact]
+    public void TickLoop_RenderAlpha_TracksLeftoverIntoTheNextTick() {
+        var loop = new SimulationTickLoop(10);
+        Assert.Equal(1, loop.Consume(0.10));
+        Assert.Equal(0f, loop.RenderAlpha, 3);
+        Assert.Equal(0, loop.Consume(0.05));
+        Assert.Equal(0.5f, loop.RenderAlpha, 3);
+        Assert.Equal(0, loop.Consume(0.04));
+        Assert.InRange(loop.RenderAlpha, 0.89f, 0.91f);
+        Assert.Equal(1, loop.Consume(0.02));
+        Assert.InRange(loop.RenderAlpha, 0.09f, 0.11f);
+    }
+
+    [Fact]
     public void TickLoop_DropsSurplusAfterCatchUpCap() {
         var loop = new SimulationTickLoop(10);
         Assert.Equal(8, loop.Consume(2.0));

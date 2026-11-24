@@ -265,7 +265,7 @@ export const TABLE_ALREADY_PROVED: InfoTable = tbl("Already in PT-00–PT-18 —
 ], [
   ["Headless Sim, fixed tick, command log, state checksum, replay file", "PT-07"],
   ["LAN 2P lockstep, delay buffer, desync dump", "PT-16"],
-  ["Studio host: queue, custom, ranked, profile, replays", "PT-15–PT-17"],
+  ["Studio host: queue, custom, ranked, profile, replays, hardware rank prefix", "PT-15–PT-17"],
   ["Spine roster, 6 missions, speedrun, save/load, HUD, 14 locales", "PT-05–PT-14"],
   ["Drawn formations, group move, flow fields (CPU), harvesters-to-refinery", "Sim / match — gatherers are not interceptable convoys. PT-19 turns ore nodes into depleting patches."],
   ["GPU instancing types exist, not wired to the live SpriteBatch path", "Render/Instancing — wire in PT-21 when counts demand it"],

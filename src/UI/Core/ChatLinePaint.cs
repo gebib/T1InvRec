@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Hardware;
 using T1InvRec.Data.Menus;
 using T1InvRec.Data.Text;
 
@@ -36,13 +37,13 @@ public static class ChatLinePaint {
         };
     }
 
-    public static string Plain(string stamp, string rankToken, string clan, string name, string body) {
+    public static string Plain(string stamp, string rankToken, string clan, string name, string body, string? systemTag = null) {
         var line = stamp + " " + rankToken;
         if (!string.IsNullOrWhiteSpace(clan)) {
             line += " [" + clan.Trim() + "]";
         }
 
-        return line + " " + name.Trim() + ": " + body;
+        return line + " " + CallsignFormat.Shown(name, systemTag, hidePrefix: false) + ": " + body;
     }
 
     public static IReadOnlyList<UiGlyphRun> Match(
@@ -51,7 +52,8 @@ public static class ChatLinePaint {
         Color rankColor,
         string clan,
         string name,
-        string body) {
+        string body,
+        string? systemTag = null) {
         var runs = new List<UiGlyphRun> {
             new(stamp, UiTheme.CyanSoft),
             new(" " + rankToken, rankColor)
@@ -60,7 +62,14 @@ public static class ChatLinePaint {
             runs.Add(new(" [" + clan.Trim() + "]", UiTheme.CyanSoft));
         }
 
-        runs.Add(new(" " + name.Trim() + ":", UiTheme.Orange));
+        var nick = name.Trim();
+        if (!string.IsNullOrWhiteSpace(systemTag)) {
+            runs.Add(new(" " + SystemRankCatalog.Bracket(systemTag), SystemRankPaint.Color(systemTag)));
+            runs.Add(new(nick + ":", UiTheme.Orange));
+        } else {
+            runs.Add(new(" " + nick + ":", UiTheme.Orange));
+        }
+
         if (!string.IsNullOrEmpty(body)) {
             runs.Add(new(" " + body, UiTheme.Text));
         }
@@ -96,9 +105,19 @@ public static class ChatLinePaint {
             return [new UiGlyphRun(line, UiTheme.Text)];
         }
 
+        var name = line[..split];
+        var body = line[split..].Length > 1 ? line[(split + 1)..] : "";
+        if (CallsignFormat.TrySplit(name, out var tag, out var nick)) {
+            return [
+                new UiGlyphRun(SystemRankCatalog.Bracket(tag), SystemRankPaint.Color(tag)),
+                new UiGlyphRun(nick + ":", UiTheme.Orange),
+                new UiGlyphRun(body, UiTheme.Text)
+            ];
+        }
+
         return [
-            new UiGlyphRun(line[..split] + ":", UiTheme.Orange),
-            new UiGlyphRun(line[split..].Length > 1 ? line[(split + 1)..] : "", UiTheme.Text)
+            new UiGlyphRun(name + ":", UiTheme.Orange),
+            new UiGlyphRun(body, UiTheme.Text)
         ];
     }
 }

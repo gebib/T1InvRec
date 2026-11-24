@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.Hardware;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Infrastructure;
 using T1InvRec.UI.Menus;
@@ -11,7 +12,7 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
     private readonly UiButton _profile = new();
     private readonly UiButton _back = new();
     private readonly UiCycleField _area = new();
-    private readonly UiCheckbox _hideRank = new();
+    private readonly UiCheckbox _includeRank = new();
     private readonly UiTextField _nick = new();
     private readonly MenuHost _host;
     private readonly UiFocusList _focus = new();
@@ -28,8 +29,8 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
         _nick.Text = string.IsNullOrWhiteSpace(_host.Prefs.GameNickname)
             ? _host.Studio?.Profile.Nickname ?? _host.Steam?.PersonaName ?? ""
             : _host.Prefs.GameNickname;
-        _hideRank.Bounds = new Rectangle(560, 430, 800, 36);
-        _hideRank.Checked = _host.Prefs.HideSystemRank;
+        _includeRank.Bounds = new Rectangle(560, 430, 800, 36);
+        _includeRank.Checked = !_host.Prefs.HideSystemRank;
         _area.Bounds = new Rectangle(560, 520, 800, 44);
         _area.LabelAbove = true;
         _area.Options = ["global", "americas", "europe", "asia"];
@@ -53,13 +54,13 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
         _profile.Text = _host.T("ui.mp.profile");
         _back.Text = _host.T("ui.common.back");
         _area.Label = _host.T("ui.mp.area");
-        _hideRank.Label = _host.T("ui.mp.hide_system_rank");
+        _includeRank.Label = _host.T("ui.mp.include_system_rank");
         UiFit.Apply(context, _profile, _continue, _back);
         MenuChrome.UpdateGlobe(context, _host, input, previousInput);
         LayoutNick();
-        _focus.Set(_host, _nick, _hideRank, _area, _profile, _continue, _back);
+        _focus.Set(_host, _nick, _includeRank, _area, _profile, _continue, _back);
         _focus.Update(input, previousInput, context);
-        _hideRank.Update(context, input, previousInput);
+        _includeRank.Update(context, input, previousInput);
         _area.Update(context, input, previousInput);
         _nick.Update(context, input, previousInput);
         if (_nick.Editing) {
@@ -75,17 +76,20 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
 
     public override void Draw(UiContext context) {
         MenuBackground.Draw(context, _host.Time);
-        UiDraw.Text(context, _host.T("ui.mp.first_title"), new Vector2(48, 100), UiTheme.Text, UiType.Title);
+        SystemHardwarePanel.Draw(context, _host, 48, 96);
+        UiDraw.Text(context, _host.T("ui.mp.first_title"), new Vector2(560, 280), UiTheme.Text, UiType.Title);
         UiDraw.Text(context, _host.T("ui.profile.nickname"), new Vector2(560, 330), UiTheme.TextMuted, UiType.Small);
-        if (!_hideRank.Checked && PrefixWidth() > 0) {
+        var tag = RankPrefix();
+        if (_includeRank.Checked && PrefixWidth() > 0 && !string.IsNullOrWhiteSpace(tag)) {
             var prefix = PrefixRect();
+            var color = SystemRankPaint.Color(tag);
             UiDraw.Fill(context, prefix, UiTheme.BgRaised);
-            UiDraw.Border(context, prefix, UiTheme.Red);
-            UiDraw.TextCentered(context, "[" + RankPrefix() + "]", prefix, UiTheme.Red, UiType.Small);
+            UiDraw.Border(context, prefix, color);
+            UiDraw.TextCentered(context, SystemRankCatalog.Bracket(tag), prefix, color, UiType.Small);
         }
 
         _nick.Draw(context);
-        _hideRank.Draw(context);
+        _includeRank.Draw(context);
         _area.Draw(context);
         _profile.Draw(context);
         _continue.Draw(context);
@@ -103,11 +107,11 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
             _ = _host.Studio!.SetNicknameAsync(_host.Prefs.GameNickname);
         }
 
-        _host.Prefs.HideSystemRank = _hideRank.Checked;
+        _host.Prefs.HideSystemRank = !_includeRank.Checked;
         _host.Prefs.MatchmakingArea = _area.Value;
         _host.SavePrefs();
         if (_host.Studio is { IsConnected: true }) {
-            _ = _host.Studio.SetHideSystemRankAsync(_hideRank.Checked);
+            _ = _host.Studio.SetHideSystemRankAsync(!_includeRank.Checked);
             _ = _host.Studio.SetMatchmakingAreaAsync(_area.Value);
         }
 
@@ -116,7 +120,7 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
     }
 
     private void LayoutNick() {
-        if (_hideRank.Checked || string.IsNullOrWhiteSpace(RankPrefix())) {
+        if (!_includeRank.Checked || string.IsNullOrWhiteSpace(RankPrefix())) {
             _nick.Bounds = new Rectangle(560, 356, 800, 44);
             return;
         }
@@ -129,10 +133,10 @@ public sealed class MultiplayerFirstTimeScreen : UiScreen {
     }
 
     private int PrefixWidth() {
-        return _hideRank.Checked ? 0 : 128;
+        return _includeRank.Checked ? 128 : 0;
     }
 
     private string RankPrefix() {
-        return _host.Studio?.Profile.SystemRankTag ?? "";
+        return _host.SystemRankTag();
     }
 }

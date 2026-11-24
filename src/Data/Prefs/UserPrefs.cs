@@ -18,17 +18,19 @@ public sealed class UserPrefs {
     public string AudioQuality { get; set; } = QualityPresets.UltraHighest;
     public string Resolution { get; set; } = "1920x1080";
     public string DisplayMode { get; set; } = "Windowed";
-    public bool VSync { get; set; }
+    public bool VSync { get; set; } = true;
     /// <summary>Unused by player Options (V-Sync only). Kept so old JSON still loads.</summary>
     public int FrameCap { get; set; }
     public bool IntegerScaling { get; set; } = true;
-    public string GraphicsQuality { get; set; } = QualityPresets.UltraHighest;
-    public string SpriteQuality { get; set; } = QualityPresets.High;
-    public string DynamicLightLimit { get; set; } = QualityPresets.Severe;
-    public string ShadowQuality { get; set; } = QualityPresets.High;
-    public string GlobalIllumination { get; set; } = QualityPresets.High;
+    public string GraphicsQuality { get; set; } = QualityPresets.Medium;
+    public string SpriteQuality { get; set; } = QualityPresets.Medium;
+    public string DynamicLightLimit { get; set; } = QualityPresets.Low;
+    public string ShadowQuality { get; set; } = QualityPresets.Medium;
+    public string GlobalIllumination { get; set; } = QualityPresets.Low;
     public bool FogOfWar { get; set; } = true;
     public int DefaultGameSpeed { get; set; } = 1;
+    /// <summary>Keyboard and screen-edge pan multiplier (1–10). Mouse-wheel zoom is unchanged.</summary>
+    public int DefaultScrollSpeed { get; set; } = 1;
     public bool CommandCenterRepair { get; set; }
     public int SuperWeapons { get; set; } = 3;
     /// <summary>When true, ISO shipping containers appear as map/logistics cargo. JSON key stays SupplyCrates for save compatibility.</summary>
@@ -44,7 +46,8 @@ public sealed class UserPrefs {
     public bool SeenMultiplayerIntro { get; set; }
     public int RankLevel { get; set; }
     public string RankVariant { get; set; } = "a";
-    public bool HideSystemRank { get; set; } = true;
+    /// <summary>When true, the hardware rank prefix is omitted from the callsign.</summary>
+    public bool HideSystemRank { get; set; }
     public string MatchmakingArea { get; set; } = "global";
     public string GameNickname { get; set; } = "";
     public bool HideServiceStatus { get; set; }
@@ -124,6 +127,7 @@ public sealed class UserPrefs {
             GlobalIllumination = GlobalIllumination,
             FogOfWar = FogOfWar,
             DefaultGameSpeed = DefaultGameSpeed,
+            DefaultScrollSpeed = DefaultScrollSpeed,
             CommandCenterRepair = CommandCenterRepair,
             SuperWeapons = SuperWeapons,
             SupplyCrates = SupplyCrates,
@@ -170,6 +174,7 @@ public sealed class UserPrefs {
         GlobalIllumination = other.GlobalIllumination;
         FogOfWar = other.FogOfWar;
         DefaultGameSpeed = other.DefaultGameSpeed;
+        DefaultScrollSpeed = other.DefaultScrollSpeed;
         CommandCenterRepair = other.CommandCenterRepair;
         SuperWeapons = other.SuperWeapons;
         SupplyCrates = other.SupplyCrates;

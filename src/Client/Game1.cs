@@ -13,6 +13,8 @@ using T1InvRec.Data.Campaign;
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Definitions;
 using T1InvRec.Data.Enums;
+using T1InvRec.Data.Gameplay;
+using T1InvRec.Data.Hardware;
 using T1InvRec.Data.Input;
 using T1InvRec.Data.Layout;
 using T1InvRec.Data.Loading;
@@ -53,6 +55,8 @@ public class Game1 : Game {
     private readonly MatchPlay _match = new();
     private readonly PlayDebugOverlay _debugHud = new();
     private UserPreferencesStore _prefs = null!;
+    private HardwareProfileStore _hardwareStore = null!;
+    private HardwareProfile _hardware = new();
     private SpriteBatch _spriteBatch = null!;
     private StudioMenuClient? _studio;
     private IAccountService _steam = null!;
@@ -94,6 +98,7 @@ public class Game1 : Game {
         _input = new InputMap(InputLayoutStore.LoadOrCreate());
         _campaign = CampaignProgressStore.LoadOrCreate();
         _prefs = UserPreferencesStore.LoadOrCreate();
+        _hardwareStore = HardwareProfileStore.LoadOrCreate();
 #if T1_DEVTOOLS
         _debugPrefs = DebugSessionPrefsStore.LoadOrCreate();
         _debugHistory = DebugCommandHistoryStore.LoadOrCreate();
@@ -101,6 +106,7 @@ public class Game1 : Game {
         var native = DisplayPolicy.NativeDesktopSize(Window.Handle);
         var recommended = DisplayResolutions.Recommend(native.Width, native.Height);
         if (_prefs.CreatedNew) {
+            QualityPresets.ApplyGraphics(_prefs.Prefs, QualityPresets.Medium);
             _prefs.Prefs.Resolution = recommended;
             _prefs.Save();
         }
@@ -126,7 +132,6 @@ public class Game1 : Game {
         ApplyInputBase();
         _backend = BackendApiClient.FromConfig();
         _studio = new StudioMenuClient(_backend);
-        _ = ProbeBackendAsync();
         Window.TextInput += OnWindowTextInput;
         SdlTextInput.Start();
         base.Initialize();
@@ -134,6 +139,7 @@ public class Game1 : Game {
     }
 
     protected override void LoadContent() {
+        CollectHardware();
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _uiFont = Content.Load<SpriteFont>("UI/UiMain");
         _uiFont.DefaultCharacter = ' ';
@@ -157,15 +163,17 @@ public class Game1 : Game {
             _match.PlayMenuMusic();
         }
 
-        _ui.LoadPrimaryScreen();
-
-        LoadCursors();
-        LoadSteamAvatar();
-
         SdlClipboard.Bind();
         ApplyVideoPrefs(_prefs.Prefs);
         ApplyStoredDefaultWindow();
         _display.ApplyOsMinimumSize();
+        PrintBootVitals();
+        _ = ProbeBackendAsync();
+
+        _ui.LoadPrimaryScreen();
+
+        LoadCursors();
+        LoadSteamAvatar();
 
         if (ClientDevTools.CompiledIn && _dev.Runtime.AutoSkirmish) {
             StartQuickySkirmish();
@@ -303,6 +311,7 @@ public class Game1 : Game {
             var runtime = _dev.Runtime;
             _match.FreezeGame = runtime.FreezeGame;
             _match.GameSpeed = MatchGameSpeed();
+            _match.ScrollSpeed = GameplayOptions.ClampScrollSpeed(_prefs.Prefs.DefaultScrollSpeed);
             _match.DayNightSpeed = DebugTimeScale.Multiplier(_dev.Runtime.DayNightCycleSpeed);
             var freezeDay = runtime.FreezeDay || !_prefs.Prefs.DayNightCycle;
             _match.SyncDayClock(freezeDay, runtime.JumpTimeOfDay);
@@ -319,7 +328,10 @@ public class Game1 : Game {
             _match.AutoSkirmishMapLabel = AutoSkirmishMaps.Status(
                 _dev.Runtime, AutoSkirmishMaps.ForRuntime(_dev.Runtime))
                 + "  " + AutoSkirmishColors.Status(_dev.Runtime);
-            _match.UiScale = DisplayResolutions.UiScale(_prefs.Prefs.Resolution);
+            _match.UiScale = DisplayResolutions.UiScaleClamped(
+                _prefs.Prefs.Resolution,
+                GraphicsDevice.PresentationParameters.BackBufferWidth,
+                GraphicsDevice.PresentationParameters.BackBufferHeight);
         }
 
         if (_shell.ShowsMenu) {
@@ -633,10 +645,7 @@ public class Game1 : Game {
         host.Pack = _pack;
         host.Flags = _campaign.Flags;
         host.Prefs = _prefs.Prefs;
-        var desktop = DisplayPolicy.NativeDesktopSize(Window.Handle);
-        host.RecommendedResolution = DisplayResolutions.Recommend(desktop.Width, desktop.Height);
-        host.ResolutionOptions = DisplayResolutions.OptionsFor(
-            desktop.Width, desktop.Height, _prefs.Prefs.Resolution);
+        ApplyHardwareToHost(host);
         host.Studio = _studio;
         host.Steam = _steamSession;
         host.SteamAvatar = _steamAvatar;
@@ -719,6 +728,7 @@ public class Game1 : Game {
         }
 
         _match.GameSpeed = GameplayOptions.SpeedMultiplier(prefs.DefaultGameSpeed);
+        _match.ScrollSpeed = GameplayOptions.ClampScrollSpeed(prefs.DefaultScrollSpeed);
     }
 
     private void StartQuickySkirmish() {
@@ -754,10 +764,10 @@ public class Game1 : Game {
         try {
             _pack = new DataLoader().Load();
         } catch (Exception ex) {
-            Trace.WriteLine("T1InvRec data pack failed: " + ex.Message);
+            IdeLog.Line("T1InvRec data pack failed: " + ex.Message);
         }
 
-        if (_pack is not null) {
+        if (_pack is not null && !ClientDevTools.CompiledIn) {
             Trace.WriteLine($"T1InvRec data_hash={_pack.DataHash}");
             Trace.WriteLine($"T1InvRec simulation_hash={_pack.SimulationHash}");
         }
@@ -977,7 +987,7 @@ public class Game1 : Game {
                 _ui.Host.SteamAvatar = _steamAvatar;
             }
         } catch (Exception ex) {
-            Trace.WriteLine("DevAccount avatar failed: " + ex.Message);
+            IdeLog.Line("DevAccount avatar failed: " + ex.Message);
         }
     }
 
@@ -1116,6 +1126,130 @@ public class Game1 : Game {
         return "T1InvRec " + version;
     }
 
+    private void PrintBootVitals() {
+        if (!ClientDevTools.CompiledIn) {
+            return;
+        }
+
+        var desktop = DisplayPolicy.NativeDesktopSize(Window.Handle);
+        var bounds = Window.ClientBounds;
+        var pp = GraphicsDevice.PresentationParameters;
+        var displays = _hardware.Displays.Count == 0
+            ? ""
+            : string.Join("; ", _hardware.Displays.Select(d => d.Id + (d.Primary ? " (window)" : "")));
+        var snap = new BootVitalsSnapshot {
+            Version = ReadVersion(),
+            StudioProfiler = true,
+            ContentRoot = AppContext.BaseDirectory,
+            DataHash = _pack?.DataHash ?? "",
+            SimulationHash = _pack?.SimulationHash ?? "",
+            Locale = _prefs.Prefs.Locale,
+            DisplayIndex = SdlWindow.DisplayIndexForWindow(Window.Handle),
+            DisplayWidth = desktop.Width,
+            DisplayHeight = desktop.Height,
+            RecommendedResolution = _ui.Host?.RecommendedResolution
+                ?? DisplayResolutions.Recommend(desktop.Width, desktop.Height),
+            SettingsResolution = _prefs.Prefs.Resolution,
+            DisplayMode = _prefs.Prefs.DisplayMode,
+            VSync = _prefs.Prefs.VSync,
+            GraphicsQuality = _prefs.Prefs.GraphicsQuality,
+            BackBufferWidth = pp.BackBufferWidth,
+            BackBufferHeight = pp.BackBufferHeight,
+            WindowWidth = bounds.Width,
+            WindowHeight = bounds.Height,
+            UiScale = DisplayResolutions.UiScaleClamped(
+                _prefs.Prefs.Resolution,
+                pp.BackBufferWidth,
+                pp.BackBufferHeight),
+            GpuName = _hardware.GpuName,
+            CpuName = _hardware.CpuName,
+            RamGigabytes = _hardware.RamGigabytes,
+            Displays = displays,
+            RankTag = _hardwareStore.Snapshot.HasTag ? _hardwareStore.Snapshot.Tag : "",
+            Persona = _steam.GetDisplayName(),
+            SteamId = _steam.GetSteamId64(),
+            StudioUrl = _backend?.BaseUrl ?? "",
+            PlayableCap = UnitCaps.Playable,
+            HardCap = UnitCaps.Hard,
+            EnforceHardCap = UnitCaps.EnforceHard,
+            FogOfWar = _prefs.Prefs.FogOfWar
+        };
+        Action<string>? also = null;
+#if T1_DEVTOOLS
+        also = line => _dev.Session?.WriteLine(line, DebugLogKind.Banner);
+#endif
+        IdeLog.WriteVitals(BootVitals.Format(snap), also);
+    }
+
+    private void CollectHardware() {
+        _hardware = SystemHardwareProbe.Collect(Window.Handle);
+        if (_hardwareStore.Matches(_hardware)) {
+            ApplyCachedRank(_hardwareStore.Snapshot);
+        } else if (_hardwareStore.Snapshot.HasTag && _hardware.SameAs(_hardwareStore.Snapshot.ToProfile())) {
+            ApplyCachedRank(_hardwareStore.Snapshot);
+        }
+    }
+
+    private void ApplyHardwareToHost(MenuHost host) {
+        var desktop = DisplayPolicy.NativeDesktopSize(Window.Handle);
+        var display = SdlWindow.DisplayIndexForWindow(Window.Handle);
+        var modes = SdlWindow.ListUniqueSizes(display);
+        var recommended = DisplayResolutions.Recommend(desktop.Width, desktop.Height);
+        var options = DisplayResolutions.OptionsFor(
+            desktop.Width,
+            desktop.Height,
+            modes,
+            _prefs.Prefs.Resolution);
+
+        host.Hardware = _hardware;
+        host.SystemRank = _hardwareStore.Snapshot.HasTag ? _hardwareStore.Snapshot : host.SystemRank;
+        host.RecommendedResolution = recommended;
+        host.ResolutionOptions = options;
+
+        var next = _prefs.CreatedNew
+            ? recommended
+            : DisplayResolutions.ClampToNative(_prefs.Prefs.Resolution, desktop.Width, desktop.Height);
+        if (!string.Equals(next, _prefs.Prefs.Resolution, StringComparison.OrdinalIgnoreCase)) {
+            _prefs.Prefs.Resolution = next;
+            _prefs.Save();
+        }
+    }
+
+    private void ApplyCachedRank(SystemRankResult result) {
+        if (_studio is not null) {
+            _studio.Profile.SystemRankTag = result.Tag;
+        }
+
+        if (_ui.Host is { } host) {
+            host.SystemRank = result;
+            host.Hardware = _hardware;
+        }
+    }
+
+    private async Task SyncHardwareRankAsync() {
+        if (_studio is not { IsConnected: true } || _studio.AccountId <= 0) {
+            return;
+        }
+
+        if (_hardwareStore.Matches(_hardware)) {
+            ApplyCachedRank(_hardwareStore.Snapshot);
+            return;
+        }
+
+        var ranked = await _studio.RankHardwareAsync(_hardware).ConfigureAwait(false);
+        if (ranked is null || !ranked.HasTag) {
+            return;
+        }
+
+        ranked.CpuName = _hardware.CpuName;
+        ranked.GpuName = _hardware.GpuName;
+        ranked.RamMegabytes = _hardware.RamMegabytes;
+        ranked.Displays = _hardware.Displays;
+        ranked.Fingerprint = _hardware.Fingerprint;
+        _hardwareStore.Remember(ranked);
+        ApplyCachedRank(ranked);
+    }
+
     private async Task ProbeBackendAsync() {
         if (_studio is null) {
             return;
@@ -1130,12 +1264,14 @@ public class Game1 : Game {
             }
 
             await _studio.AuthenticateAsync(_steamSession).ConfigureAwait(false);
-            Trace.WriteLine(_studio.StatusLine);
+            IdeLog.Line(_studio.StatusLine);
             if (_ui.Host is not null) {
                 _ui.Host.Steam = _steamSession;
             }
+
+            await SyncHardwareRankAsync().ConfigureAwait(false);
         } catch (Exception ex) {
-            Trace.WriteLine("Backend probe failed: " + ex.Message);
+            IdeLog.Line("Backend probe failed: " + ex.Message);
         }
     }
 
@@ -1143,7 +1279,7 @@ public class Game1 : Game {
         try {
             return Content.Load<Effect>(name);
         } catch (Exception ex) {
-            Trace.WriteLine("Effect '" + name + "' not loaded: " + ex.Message);
+            IdeLog.Line("Effect '" + name + "' not loaded: " + ex.Message);
             return null;
         }
     }

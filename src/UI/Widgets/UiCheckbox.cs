@@ -67,7 +67,9 @@ public sealed class UiCheckbox : UiElement, IUiFocusTarget {
 
         if (!string.IsNullOrEmpty(Label)) {
             var type = Compact ? UiType.Caption : UiType.Body;
-            var y = Compact ? Bounds.Y + (Bounds.Height - 14) / 2 : Bounds.Y + 8;
+            float inkTop = 0f, inkBottom = UiDraw.Measure(context, Label, type).Y;
+            context.Typeface?.ControlInkVertical(type, Label, out inkTop, out inkBottom);
+            var y = MathF.Round(UiDraw.AlignInk(Bounds.Y, Bounds.Height, inkTop, inkBottom));
             UiDraw.Text(context, Label, new Vector2(x, y), LabelColor ?? UiTheme.Text, type);
         }
     }

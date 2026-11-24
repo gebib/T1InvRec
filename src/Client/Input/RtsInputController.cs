@@ -86,6 +86,8 @@ public sealed class RtsInputController {
     public event Action? HomeCamera;
     public event Action<int>? HudWheel;
     public bool PointerOverBuildGrid { get; set; }
+    /// <summary>Keyboard and screen-edge pan (1–10). Mouse-wheel zoom and drag-pan are not scaled.</summary>
+    public int PanSpeed { get; set; } = 1;
 
     public void BeginPlace(string buildingDefId) => PlaceDefId = buildingDefId;
 
@@ -150,7 +152,7 @@ public sealed class RtsInputController {
         var overHud = overDiplomacy || overChat || (sidebar.Contains(mouse.X, mouse.Y) && !overMinimap);
         const int band = 8;
         var frame = 60f * Math.Clamp(dt, 0.001f, 0.05f);
-        var pan = 16f * frame;
+        var pan = 16f * frame * Math.Clamp(PanSpeed, 1, 10);
         var onRim = InputListen.WindowActive
                     && mouse.X >= 0 && mouse.Y >= 0
                     && mouse.X < viewportWidth && mouse.Y < viewportHeight;
@@ -1137,7 +1139,7 @@ public sealed class RtsInputController {
             }
 
             if (!WorldSprite.TryUnit(data, _worldSprites, unit, snapshot.Tick, lod, out _, out var source, out var origin, out _)) {
-                var p = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
+                var p = camera.UnitToView(unit.X, unit.Y, worldVw, vh);
                 if (rect.Contains((int)p.X, (int)p.Y)) {
                     Selected.Add(unit.Id.Value);
                 }
@@ -1145,7 +1147,7 @@ public sealed class RtsInputController {
                 continue;
             }
 
-            var view = camera.WorldToView(unit.X, unit.Y, worldVw, vh);
+            var view = camera.UnitToView(unit.X, unit.Y, worldVw, vh);
             if (rect.Intersects(SpriteHitCache.DestRect(view, origin, source.Width, source.Height, camera.ViewScale))) {
                 Selected.Add(unit.Id.Value);
             }
@@ -1343,7 +1345,7 @@ public sealed class RtsInputController {
                 continue;
             }
 
-            var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
+            var pos = camera.UnitToView(unit.X, unit.Y, vw, vh);
             if (!_spriteHit.Hit(tex, source, pos, origin, camera.ViewScale, mx, my, flip)) {
                 continue;
             }
@@ -1436,7 +1438,7 @@ public sealed class RtsInputController {
                 continue;
             }
 
-            var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
+            var pos = camera.UnitToView(unit.X, unit.Y, vw, vh);
             if (!_spriteHit.Hit(tex, source, pos, origin, camera.ViewScale, mx, my, flip)) {
                 continue;
             }

@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using T1InvRec.Data.Hardware;
 using T1InvRec.Data.Menus;
 using T1InvRec.UI.Core;
 using T1InvRec.UI.Infrastructure;
@@ -182,8 +183,11 @@ public sealed class ProfileScreen : UiScreen {
         }
 
         return string.IsNullOrWhiteSpace(_host.Prefs.GameNickname)
-            ? _host.Steam?.PersonaName ?? _host.Studio?.Nickname ?? _host.T("ui.profile.offline_name")
-            : _host.Prefs.GameNickname;
+            ? CallsignFormat.Shown(
+                _host.Steam?.PersonaName ?? _host.Studio?.Nickname ?? _host.T("ui.profile.offline_name"),
+                _host.SystemRankTag(),
+                _host.Prefs.HideSystemRank)
+            : _host.OwnCallsign();
     }
 
     private MenuClanRow? SelectedClan() {

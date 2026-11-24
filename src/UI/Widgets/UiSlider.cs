@@ -66,9 +66,7 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
         DrawTicks(context, bar);
         var text = FormatValue?.Invoke(Value) ?? (ShowPercent ? Value + "%" : "");
         if (!string.IsNullOrEmpty(text)) {
-            var right = ShowTicks ? bar.X - 12 : Bounds.Right;
-            var color = ShowTicks ? TickColor(Value) : UiTheme.Text;
-            UiDraw.TextRight(context, text, new Vector2(right, Bounds.Y + 8), color, UiType.Body);
+            UiDraw.TextRight(context, text, new Vector2(Bounds.Right, Bounds.Y + 8), UiTheme.Text, UiType.Body);
         }
     }
 
@@ -79,30 +77,10 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
 
         var last = Stops.Length - 1;
         for (var i = 0; i < Stops.Length; i++) {
-            var stop = Stops[i];
             var tx = bar.X + (int)MathF.Round(bar.Width * (i / (float)last));
             tx = Math.Clamp(tx, bar.X, bar.Right - 1);
-            var color = TickColor(stop);
-            UiDraw.Fill(context, new Rectangle(tx, bar.Bottom + 1, 2, 7), color);
-            UiDraw.TextCentered(
-                context,
-                TickLabel(stop),
-                new Rectangle(tx - 16, bar.Bottom + 8, 32, 16),
-                color,
-                UiType.Caption);
+            UiDraw.Fill(context, new Rectangle(tx, bar.Bottom + 1, 2, 3), UiTheme.Border);
         }
-    }
-
-    private static string TickLabel(int value) {
-        return value > 0 ? "+" + value : value.ToString();
-    }
-
-    private static Color TickColor(int value) {
-        if (value < 0) {
-            return UiTheme.Cyan;
-        }
-
-        return value == 1 ? UiTheme.Green : UiTheme.Red;
     }
 
     private void Nudge(int direction) {
@@ -155,10 +133,10 @@ public sealed class UiSlider : UiElement, IUiFocusTarget {
 
     private Rectangle BarRect() {
         var boxW = Math.Min(280, Bounds.Width);
-        var valueW = ShowTicks ? 0 : (ShowsValue ? 64 : 0);
+        var valueW = ShowsValue ? 64 : 0;
         var width = Math.Max(40, boxW - valueW);
         var left = Bounds.Right - boxW;
-        var y = ShowTicks ? Bounds.Y + 12 : Bounds.Y + (Bounds.Height - 10) / 2;
+        var y = Bounds.Y + (Bounds.Height - 10) / 2;
         return new Rectangle(left, y, width, 10);
     }
 }

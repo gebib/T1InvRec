@@ -39,6 +39,10 @@ public readonly struct SnapshotUnit {
     public int Rank { get; }
     public bool Firing { get; }
     public bool Wrecking { get; }
+
+    public SnapshotUnit WithXY(int x, int y) {
+        return new SnapshotUnit(Id, PlayerId, DefId, x, y, Hp, MaxHp, Cargo, Facing, Moving, Rank, Firing, Wrecking);
+    }
 }
 
 public readonly struct SnapshotBuilding {
@@ -202,5 +206,36 @@ public sealed class SimSnapshot {
 
         var i = tileY * mapWidth + tileX;
         return (uint)i < (uint)fog.Length && fog[i] != 0;
+    }
+
+    /// <summary>Same tick metadata with a different unit list (render interpolation).</summary>
+    public SimSnapshot WithUnits(IReadOnlyList<SnapshotUnit> units) {
+        return new SimSnapshot {
+            Tick = Tick,
+            MapId = MapId,
+            MapWidth = MapWidth,
+            WinnerPlayerId = WinnerPlayerId,
+            Credits = Credits,
+            OreStock = OreStock,
+            Oil = Oil,
+            Water = Water,
+            Geo = Geo,
+            Specimens = Specimens,
+            PowerProvided = PowerProvided,
+            PowerRequired = PowerRequired,
+            Units = units,
+            Buildings = Buildings,
+            Ore = Ore,
+            Containers = Containers,
+            Bridges = Bridges,
+            SuperweaponBolts = SuperweaponBolts,
+            ClearedTrees = ClearedTrees,
+            HasRadar = HasRadar,
+            ReadyToPlace = ReadyToPlace,
+            Production = Production,
+            FogPlayer0 = FogPlayer0,
+            FogPlayer1 = FogPlayer1,
+            Spatial = Spatial
+        };
     }
 }

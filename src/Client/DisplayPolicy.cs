@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using T1InvRec.Data.Debug;
 using T1InvRec.Data.Layout;
@@ -6,7 +5,7 @@ using T1InvRec.Data.Layout;
 namespace T1InvRec.Client;
 
 /// <summary>
-///     Windowed launch at 1920×1080. The window may grow or go fullscreen, but cannot shrink below that.
+///     Windowed launch at 1920×1080, then Settings resolution of the window’s display.
 ///     Back buffer tracks the client area 1:1; menus stay a centered 1920×1080 frame (no upscale).
 /// </summary>
 public sealed class DisplayPolicy {
@@ -180,84 +179,35 @@ public sealed class DisplayPolicy {
     }
 
     /// <summary>
-    ///     Largest mode the monitor can do. DesktopGL <c>CurrentDisplayMode</c> and the
-    ///     DPI-scaled desktop are often 1920×1080 on a 4K panel — those are fallbacks only.
+    ///     Usable size of the display the window is on (SDL bounds / desktop mode).
+    ///     Does not scan every GPU timing or the virtual desktop spanning other monitors —
+    ///     a docked laptop’s 4K panel must not become the size of an external 1440p screen.
     /// </summary>
     public static (int Width, int Height) NativeDesktopSize(IntPtr window = default) {
-        var bestW = 0;
-        var bestH = 0;
         try {
-            var display = 0;
-            if (window != IntPtr.Zero) {
-                var index = SdlWindow.GetWindowDisplayIndex(window);
-                if (index >= 0) {
-                    display = index;
-                }
+            var display = SdlWindow.DisplayIndexForWindow(window);
+            if (SdlWindow.TryGetDisplayBounds(display, out var boundW, out var boundH)) {
+                return (boundW, boundH);
             }
 
-            if (SdlWindow.TryGetMaxDisplayMode(display, out var width, out var height)) {
-                Consider(width, height, ref bestW, ref bestH);
+            if (SdlWindow.TryGetDesktopDisplayMode(display, out var deskW, out var deskH)) {
+                return (deskW, deskH);
+            }
+
+            if (SdlWindow.TryGetMaxDisplayMode(display, out var maxW, out var maxH)) {
+                return (maxW, maxH);
             }
         } catch (Exception) {
         }
 
         try {
-            var adapter = Microsoft.Xna.Framework.Graphics.GraphicsAdapter.DefaultAdapter;
-            foreach (var mode in adapter.SupportedDisplayModes) {
-                Consider(mode.Width, mode.Height, ref bestW, ref bestH);
-            }
-
-            Consider(adapter.CurrentDisplayMode.Width, adapter.CurrentDisplayMode.Height, ref bestW, ref bestH);
-        } catch (Exception) {
-        }
-
-        if (OperatingSystem.IsWindows()) {
-            ConsiderWin32PhysicalDesktop(ref bestW, ref bestH);
-        }
-
-        if (bestW <= 0 || bestH <= 0) {
-            return (LetterboxMath.DesignWidth, LetterboxMath.DesignHeight);
-        }
-
-        return (bestW, bestH);
-    }
-
-    private static void Consider(int width, int height, ref int bestW, ref int bestH) {
-        if (width <= 0 || height <= 0) {
-            return;
-        }
-
-        if ((long)width * height > (long)bestW * bestH) {
-            bestW = width;
-            bestH = height;
-        }
-    }
-
-    private const int DesktopHorzRes = 118;
-    private const int DesktopVertRes = 117;
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetDC(IntPtr hwnd);
-
-    [DllImport("user32.dll")]
-    private static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
-
-    [DllImport("gdi32.dll")]
-    private static extern int GetDeviceCaps(IntPtr hdc, int index);
-
-    private static void ConsiderWin32PhysicalDesktop(ref int bestW, ref int bestH) {
-        try {
-            var dc = GetDC(IntPtr.Zero);
-            if (dc == IntPtr.Zero) {
-                return;
-            }
-
-            try {
-                Consider(GetDeviceCaps(dc, DesktopHorzRes), GetDeviceCaps(dc, DesktopVertRes), ref bestW, ref bestH);
-            } finally {
-                ReleaseDC(IntPtr.Zero, dc);
+            var mode = Microsoft.Xna.Framework.Graphics.GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            if (mode.Width > 0 && mode.Height > 0) {
+                return (mode.Width, mode.Height);
             }
         } catch (Exception) {
         }
+
+        return (LetterboxMath.DesignWidth, LetterboxMath.DesignHeight);
     }
 }

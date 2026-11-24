@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import studio.desertcube.t1infra.db.Store;
 import studio.desertcube.t1infra.fault.FaultSettings;
+import studio.desertcube.t1infra.hardware.HardwareRanker;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -106,7 +107,69 @@ public class StudioApiController {
     public Map<String, Object> ranking(@PathVariable int accountId) {
         require(accountId);
         var mmr = store.getMmr(accountId);
-        return Map.of("userId", accountId, "mmr", mmr.get("rating"), "season", mmr.get("season"));
+        return Map.of("userId", accountId, "mmr" , mmr.get("rating"), "season", mmr.get("season"));
+    }
+
+    @PostMapping("/hardware/catalog-scores")
+    public Map<String, Object> hardwareCatalog(@RequestBody(required = false) ApiDtos.HardwareCatalogIn body) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("source", "catalog-mock");
+        out.put("cpu", body == null ? "" : body.cpu());
+        out.put("gpu", body == null ? "" : body.gpu());
+        out.put("ramMb", body == null || body.ramMb() == null ? 0 : body.ramMb());
+        out.put("cpuRank", HardwareRanker.catalogRank());
+        out.put("gpuRank", HardwareRanker.catalogRank());
+        out.put("ramRank", HardwareRanker.catalogRank());
+        out.put("displayRank", HardwareRanker.catalogRank());
+        return out;
+    }
+
+    @PostMapping("/hardware/rank")
+    public Map<String, Object> hardwareRank(@RequestBody ApiDtos.HardwareRankIn body) {
+        require(body.accountId());
+        var result = store.rankHardware(
+                body.accountId(),
+                body.cpu(),
+                body.gpu(),
+                body.ramMb() == null ? 0 : body.ramMb(),
+                body.fingerprint(),
+                joinDisplays(body.displays()),
+                body.cpuRank(),
+                body.gpuRank(),
+                body.ramRank(),
+                body.displayRank());
+        if (result == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "unknown account");
+        }
+        return result;
+    }
+
+    @GetMapping("/hardware/{accountId}")
+    public Map<String, Object> hardwareGet(@PathVariable int accountId) {
+        require(accountId);
+        var result = store.hardwarePayload(accountId);
+        if (result == null) {
+            return Map.of("ok", true, "accountId", accountId, "tag", "");
+        }
+        return result;
+    }
+
+    private static String joinDisplays(java.util.List<ApiDtos.HardwareDisplayIn> displays) {
+        if (displays == null || displays.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (var d : displays) {
+            if (d == null || d.width() == null || d.height() == null) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(d.width()).append('x').append(d.height());
+        }
+        return sb.toString();
     }
 
     @GetMapping("/ranking")

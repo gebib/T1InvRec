@@ -64,7 +64,7 @@ public static class InstancedSpriteScene {
             }
 
             var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
-            pos += TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, zoom);
+            pos = IsometricCamera.SnapSprite(pos + TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, zoom));
             if (!ViewCull.OnScreen(pos, padX, padY, vw, vh)) {
                 continue;
             }

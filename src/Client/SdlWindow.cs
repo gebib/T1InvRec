@@ -38,8 +38,14 @@ internal static class SdlWindow {
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetWindowDisplayIndex")]
     public static extern int GetWindowDisplayIndex(IntPtr window);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetNumVideoDisplays")]
+    public static extern int GetNumVideoDisplays();
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetDesktopDisplayMode")]
     public static extern int GetDesktopDisplayMode(int displayIndex, out SdlDisplayMode mode);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetDisplayBounds")]
+    public static extern int GetDisplayBounds(int displayIndex, out SdlRect bounds);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SDL_GetNumDisplayModes")]
     public static extern int GetNumDisplayModes(int displayIndex);
@@ -48,12 +54,88 @@ internal static class SdlWindow {
     public static extern int GetDisplayMode(int displayIndex, int modeIndex, out SdlDisplayMode mode);
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct SdlRect {
+        public int X;
+        public int Y;
+        public int W;
+        public int H;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct SdlDisplayMode {
         public uint Format;
         public int Width;
         public int Height;
         public int RefreshRate;
         public IntPtr DriverData;
+    }
+
+    public static int DisplayIndexForWindow(IntPtr window) {
+        if (window == IntPtr.Zero) {
+            return 0;
+        }
+
+        var index = GetWindowDisplayIndex(window);
+        return index >= 0 ? index : 0;
+    }
+
+    public static bool TryGetDesktopDisplayMode(int displayIndex, out int width, out int height) {
+        width = 0;
+        height = 0;
+        if (GetDesktopDisplayMode(displayIndex, out var mode) != 0 || mode.Width <= 0 || mode.Height <= 0) {
+            return false;
+        }
+
+        width = mode.Width;
+        height = mode.Height;
+        return true;
+    }
+
+    public static bool TryGetDisplayBounds(int displayIndex, out int width, out int height) {
+        width = 0;
+        height = 0;
+        if (GetDisplayBounds(displayIndex, out var bounds) != 0 || bounds.W <= 0 || bounds.H <= 0) {
+            return false;
+        }
+
+        width = bounds.W;
+        height = bounds.H;
+        return true;
+    }
+
+    /// <summary>Unique widths×heights advertised for this display (desktop + listed modes).</summary>
+    public static List<(int Width, int Height)> ListUniqueSizes(int displayIndex) {
+        var list = new List<(int Width, int Height)>();
+        void Add(int width, int height) {
+            if (width <= 0 || height <= 0) {
+                return;
+            }
+
+            for (var i = 0; i < list.Count; i++) {
+                if (list[i].Width == width && list[i].Height == height) {
+                    return;
+                }
+            }
+
+            list.Add((width, height));
+        }
+
+        if (TryGetDisplayBounds(displayIndex, out var boundW, out var boundH)) {
+            Add(boundW, boundH);
+        }
+
+        if (TryGetDesktopDisplayMode(displayIndex, out var deskW, out var deskH)) {
+            Add(deskW, deskH);
+        }
+
+        var count = GetNumDisplayModes(displayIndex);
+        for (var i = 0; i < count; i++) {
+            if (GetDisplayMode(displayIndex, i, out var mode) == 0) {
+                Add(mode.Width, mode.Height);
+            }
+        }
+
+        return list;
     }
 
     /// <summary>Largest hardware mode on that display (not the DPI-scaled desktop).</summary>

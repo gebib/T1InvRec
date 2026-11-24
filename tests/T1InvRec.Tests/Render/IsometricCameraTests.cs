@@ -28,6 +28,17 @@ public sealed class IsometricCameraTests {
     }
 
     [Fact]
+    public void SnapSprite_LandsOnIntegerPixels() {
+        var snapped = IsometricCamera.SnapSprite(new Vector2(100.4f, 50.6f));
+        Assert.Equal(100f, snapped.X);
+        Assert.Equal(51f, snapped.Y);
+        var unit = new IsometricCamera { Zoom = 1f, ResolutionScale = 1f, Pan = new Vector2(0.3f, 0.7f) };
+        var view = unit.UnitToView(16, 32, 1280, 720);
+        Assert.Equal(MathF.Round(view.X), view.X);
+        Assert.Equal(MathF.Round(view.Y), view.Y);
+    }
+
+    [Fact]
     public void SquareGrid_PacksAsRectangularField() {
         var origin = IsometricCamera.TileCenterScreen(0, 0);
         var east = IsometricCamera.TileCenterScreen(1, 0);

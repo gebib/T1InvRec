@@ -25,7 +25,7 @@ export const PHASE_PT15: Phase = {
           "pt15-r0",
           "The studio process is HTTP only. It never ticks Sim.",
           C,
-          "Matches stay lockstep between game clients. Backend stores accounts, MMR, history, queue, replay metadata. Steam is still DevAccount in the game.",
+          "Matches stay lockstep between game clients. Backend stores accounts, MMR, history, queue, replay metadata, hardware rank. Steam is still DevAccount in the game.",
         ),
         todo(
           "pt15-h1",
@@ -39,7 +39,7 @@ export const PHASE_PT15: Phase = {
       {
         ascii: [
           "  PC B  tools_and_docs/T1_Infrastructure  :5055",
-          "           ▲  HTTP  (auth, profile, mmr, history, queue, replays)",
+          "           ▲  HTTP  (auth, profile, mmr, history, queue, replays, hardware rank)",
           "  PC A  T1InvRec.App ── src/Backend (BackendApiClient)",
           "           │",
           "           └── lockstep still P2P/LAN (Net) — backend never steps Sim",
@@ -48,12 +48,18 @@ export const PHASE_PT15: Phase = {
     ),
     sub("pt15-api", "📬", "APIs (real contracts)", [
       todo("pt15-a1", "Auth: device/dev login (Steam ticket mocked until Steam adapter is live).", C),
-      todo("pt15-a2", "Profile: nickname, emblem, speedrun badge slot.", C),
+      todo("pt15-a2", "Profile: nickname, emblem, speedrun badge slot, hardware rank tag.", C),
       todo("pt15-a3", "Ranking: MMR get/set, dummy season.", C),
       todo("pt15-a4", "Matchmaking queue for Quick Match + Ranked (same job, different playlist id).", C),
       todo("pt15-a5", "Match history + replay metadata upload after a match.", C),
       todo("pt15-a6", "Moderation stub (report no-op with 200) so the client path exists.", L),
       todo("pt15-a7", "Version + data_hash gate: mismatch = cannot queue.", C),
+      read(
+        "pt15-r-hw",
+        "Hardware system rank (GDD a0 §17.14): not military rank, not MMR.",
+        C,
+        "Boot probes CPU/GPU/RAM/displays. Unchanged fingerprint uses local cache. Else POST /v1/hardware/catalog-scores then POST /v1/hardware/rank. Prefix [UH-L5] on callsigns unless Settings GAME / first MP screen hides it. Resolution dropdown uses collected displays. Catalog scores in PT-1 are a dummy.",
+      ),
     ]),
   ],
 };

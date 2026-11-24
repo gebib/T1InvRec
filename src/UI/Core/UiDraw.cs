@@ -444,24 +444,23 @@ public static class UiDraw {
         return context.Font.LineSpacing * scale;
     }
 
+    /// <summary>
+    ///     Centers glyph ink in <paramref name="bounds"/>. Layout owns the rectangle;
+    ///     this is the shared paint path so labels sit on the midline instead of the
+    ///     typeface line box (Figma leading sits high, especially on ALL-CAPS Orbitron).
+    /// </summary>
     public static void TextCentered(UiContext context, string text, Rectangle bounds, Color color, float scale = 1f) {
         var size = Measure(context, text, scale);
-        var pos = new Vector2(
-            bounds.X + (bounds.Width - size.X) * 0.5f,
-            bounds.Y + (bounds.Height - size.Y) * 0.5f);
-        Text(context, text, pos, color, scale);
-    }
-
-    /// <summary>
-    ///     Centers glyph ink in <paramref name="bounds"/> (not the typeface line box, which sits high).
-    /// </summary>
-    public static void TextCenteredInk(UiContext context, string text, Rectangle bounds, Color color, float scale = 1f) {
-        var size = Measure(context, text, scale);
         float inkTop = 0f, inkBottom = size.Y;
-        context.Typeface?.InkVertical(scale, text, out inkTop, out inkBottom);
+        context.Typeface?.ControlInkVertical(scale, text, out inkTop, out inkBottom);
         var x = bounds.X + (bounds.Width - size.X) * 0.5f;
         var y = AlignInk(bounds.Y, bounds.Height, inkTop, inkBottom);
         Text(context, text, new Vector2(MathF.Round(x), MathF.Round(y)), color, scale);
+    }
+
+    /// <summary>Same as <see cref="TextCentered"/> — ink in the rect, not the line box.</summary>
+    public static void TextCenteredInk(UiContext context, string text, Rectangle bounds, Color color, float scale = 1f) {
+        TextCentered(context, text, bounds, color, scale);
     }
 
     public static void TextRight(UiContext context, string text, Vector2 right, Color color, float scale = 1f) {

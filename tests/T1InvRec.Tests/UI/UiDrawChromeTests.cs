@@ -43,6 +43,17 @@ public sealed class UiDrawChromeTests {
     }
 
     [Fact]
+    public void AlignInk_DropsDrawOriginWhenInkSitsHighInTheLineBox() {
+        const float boundsHeight = 56f;
+        const float lineBox = 24f * 23f / 14f;
+        const float inkTop = 3f;
+        const float inkBottom = 21f;
+        var lineBoxY = (boundsHeight - lineBox) * 0.5f;
+        var inkY = UiDraw.AlignInk(0f, boundsHeight, inkTop, inkBottom);
+        Assert.True(inkY > lineBoxY, $"ink {inkY} should sit below line-box {lineBoxY}");
+    }
+
+    [Fact]
     public void CodeFont_SelectionBand_PadsCapsAndDescendersEvenly() {
         using var font = CodeFont.Load();
         UiDraw.HighlightBand(0, CodeFont.LineHeight, font.InkTop, font.InkBottom, out var y, out var height);

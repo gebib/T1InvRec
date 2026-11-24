@@ -23,7 +23,7 @@ public sealed class IsometricCamera {
     public Vector2 Pan { get; set; }
     public float Zoom { get; set; } = 1f;
 
-    /// <summary>Settings resolution versus 1920×1080. Window resize does not change this.</summary>
+    /// <summary>Kept at 1. World sprites stay 1:1; a larger back buffer shows more map, not a zoom.</summary>
     public float ResolutionScale { get; set; } = 1f;
 
     /// <summary>User zoom × resolution scale. Use for projection and sprite size.</summary>
@@ -130,6 +130,18 @@ public sealed class IsometricCamera {
     public Vector2 WorldToView(int worldX, int worldY, int viewportWidth, int viewportHeight) {
         var screen = WorldToScreen(worldX, worldY);
         return (screen - Pan) * ViewScale + new Vector2(viewportWidth / 2f, viewportHeight / 2f);
+    }
+
+    /// <summary>
+    /// Integer framebuffer pixels. Interpolated unit XY otherwise sits on half-pixels
+    /// and LinearClamp smears the sprite (fast movers and high game speed).
+    /// </summary>
+    public static Vector2 SnapSprite(Vector2 view) {
+        return new Vector2(MathF.Round(view.X), MathF.Round(view.Y));
+    }
+
+    public Vector2 UnitToView(int worldX, int worldY, int viewportWidth, int viewportHeight) {
+        return SnapSprite(WorldToView(worldX, worldY, viewportWidth, viewportHeight));
     }
 
     public Vector2 ScreenToView(Vector2 screen, int viewportWidth, int viewportHeight) {

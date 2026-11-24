@@ -329,7 +329,7 @@ export const PHASE_PT05: Phase = {
       todo("pt05-o2", "LAN: host / browse / direct IP / player slots / ready / start.", C),
       todo("pt05-o3", "Custom Games: create/browse, map, factions, privacy, version/hash line.", C),
       todo("pt05-o4", "Quick Match: queue, cancel, found-match, fail if backend down.", C),
-      todo("pt05-o5", "Ranked / Profile: nickname, dummy MMR, history, season — Backend APIs.", C),
+      todo("pt05-o5", "Ranked / Profile: nickname, dummy MMR, history, season, hardware rank prefix — Backend APIs.", C),
       todo("pt05-o6", "Replays: list local, watch, metadata from backend when online.", H),
       todo(
         "pt05-o7",
@@ -340,7 +340,7 @@ export const PHASE_PT05: Phase = {
     sub("pt05-options", "⚙️", "Options & credits", [
       todo(
         "pt05-p1",
-        "Graphics / audio / controls screens. Controls shows GDD defaults (read-only OK).",
+        "Graphics / audio / controls screens. Controls shows GDD defaults (read-only OK). GAME: System Rank Prefix On/Off (GDD a0 §17.14).",
         C,
       ),
       todo("pt05-p2", "Save user prefs (volume, resolution, fog, language from LocaleCatalog).", H),

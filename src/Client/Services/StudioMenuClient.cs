@@ -1,6 +1,7 @@
 using System.Text.Json;
 using T1InvRec.Backend;
 using T1InvRec.Backend.Api;
+using T1InvRec.Data.Hardware;
 using T1InvRec.Data.Menus;
 using T1InvRec.Data.Text;
 using T1InvRec.UI.Infrastructure;
@@ -168,8 +169,12 @@ public sealed class StudioMenuClient : IStudioMenuClient {
         foreach (var item in list.EnumerateArray()) {
             rows.Add(new MenuCommanderRow {
                 AccountId = GetInt(item, "userId", 0),
-                Name = First(GetString(item, "nickname"), GetString(item, "steamPersona")),
+                Name = CallsignFormat.Shown(
+                    First(GetString(item, "nickname"), GetString(item, "steamPersona")),
+                    GetString(item, "systemRankTag"),
+                    !item.TryGetProperty("hideSystemRank", out var hide) || hide.ValueKind != JsonValueKind.False),
                 Clan = GetString(item, "clanTag"),
+                SystemRankTag = GetString(item, "systemRankTag"),
                 RankLevel = GetInt(item, "rankLevel", 0),
                 Online = item.TryGetProperty("online", out var on) && on.ValueKind == JsonValueKind.True,
                 Friend = item.TryGetProperty("friend", out var fr) && fr.ValueKind == JsonValueKind.True,
@@ -251,6 +256,59 @@ public sealed class StudioMenuClient : IStudioMenuClient {
     public async Task SetHideSystemRankAsync(bool hide) {
         await _backend.PutJsonAsync("v1/profile/" + AccountId, new { hideSystemRank = hide }).ConfigureAwait(false);
         Profile.HideSystemRank = hide;
+    }
+
+    public async Task<SystemRankResult?> RankHardwareAsync(HardwareProfile profile) {
+        var displays = profile.Displays.Select(d => new { width = d.Width, height = d.Height, primary = d.Primary }).ToList();
+        var scores = await _backend.PostJsonAsync("v1/hardware/catalog-scores", new {
+            cpu = profile.CpuName,
+            gpu = profile.GpuName,
+            ramMb = profile.RamMegabytes,
+            displays
+        }).ConfigureAwait(false);
+        var cpuRank = OptionalScore(scores, "cpuRank");
+        var gpuRank = OptionalScore(scores, "gpuRank");
+        var ramRank = OptionalScore(scores, "ramRank");
+        var displayRank = OptionalScore(scores, "displayRank");
+        var json = await _backend.PostJsonAsync("v1/hardware/rank", new {
+            accountId = AccountId,
+            cpu = profile.CpuName,
+            gpu = profile.GpuName,
+            ramMb = profile.RamMegabytes,
+            fingerprint = profile.Fingerprint,
+            displays,
+            cpuRank,
+            gpuRank,
+            ramRank,
+            displayRank
+        }).ConfigureAwait(false);
+        if (json is not { } root) {
+            return null;
+        }
+
+        var tag = First(GetString(root, "tag"), GetString(root, "systemRankTag"));
+        var result = new SystemRankResult {
+            Fingerprint = First(GetString(root, "fingerprint"), profile.Fingerprint),
+            CpuName = profile.CpuName,
+            GpuName = profile.GpuName,
+            RamMegabytes = profile.RamMegabytes,
+            Displays = profile.Displays,
+            CpuRank = GetInt(root, "cpuRank", 5),
+            GpuRank = GetInt(root, "gpuRank", 5),
+            RamRank = GetInt(root, "ramRank", 5),
+            DisplayRank = GetInt(root, "displayRank", 5),
+            CatalogAverage = GetDouble(root, "catalogAverage", 5),
+            PeerRank = GetInt(root, "peerRank", 5),
+            Overall = GetDouble(root, "overall", 5),
+            Tag = tag,
+            Title = First(GetString(root, "title"), SystemRankCatalog.Title(tag))
+        };
+        Profile.SystemRankTag = result.Tag;
+        Profile.CpuRank = result.CpuRank;
+        Profile.GpuRank = result.GpuRank;
+        Profile.RamRank = result.RamRank;
+        Profile.DisplayRank = result.DisplayRank;
+        return result;
     }
 
     public async Task SetMatchmakingAreaAsync(string area) {
@@ -475,6 +533,10 @@ public sealed class StudioMenuClient : IStudioMenuClient {
         Profile.RankVariant = First(GetString(p, "rankVariant"), Profile.RankVariant);
         Profile.HideSystemRank = !p.TryGetProperty("hideSystemRank", out var hide) || hide.ValueKind != JsonValueKind.False;
         Profile.SystemRankTag = GetString(p, "systemRankTag");
+        Profile.CpuRank = GetInt(p, "cpuRank", Profile.CpuRank);
+        Profile.GpuRank = GetInt(p, "gpuRank", Profile.GpuRank);
+        Profile.RamRank = GetInt(p, "ramRank", Profile.RamRank);
+        Profile.DisplayRank = GetInt(p, "displayRank", Profile.DisplayRank);
         Profile.MatchmakingArea = First(GetString(p, "matchmakingArea"), Profile.MatchmakingArea);
         Profile.ClanTag = GetString(p, "clanTag");
         Profile.OwnClanId = p.TryGetProperty("ownClanId", out var clan) && clan.ValueKind == JsonValueKind.Number
@@ -557,6 +619,15 @@ public sealed class StudioMenuClient : IStudioMenuClient {
         return detail;
     }
 
+    private static int? OptionalScore(JsonElement? json, string name) {
+        if (json is not { } root) {
+            return null;
+        }
+
+        var n = GetInt(root, name, 0);
+        return n >= SystemRankCatalog.MinScore ? n : null;
+    }
+
     private static string First(params string[] values) {
         return values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "";
     }
@@ -575,5 +646,13 @@ public sealed class StudioMenuClient : IStudioMenuClient {
         }
 
         return fallback;
+    }
+
+    private static double GetDouble(JsonElement el, string name, double fallback) {
+        if (!el.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.Number) {
+            return fallback;
+        }
+
+        return v.TryGetDouble(out var n) ? n : fallback;
     }
 }

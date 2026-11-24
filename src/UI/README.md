@@ -39,7 +39,7 @@ UI/
 World overlays (minimap, selection, health bars) → `src/Render/`.  
 Editor / debug → `src/UI.ImGui/`. The always-on **studio profiler** is ImGui + `T1InvRec.Data.Debug` registry.
 
-**Menus (PT-05):** production-shaped widgets. Swap `content/T1InvRec/UI/Menus/atl_ui_*.png` later; labels stay from `strings.json`. Language is a flag button in the header (dropdown of native names). Quit is the confirmation button only. `credits` in the studio profiler opens the credits screen.
+**Menus (PT-05):** production-shaped widgets. Swap `content/T1InvRec/UI/Menus/atl_ui_*.png` later; labels stay from `strings.json`. Language is a flag button in the header (dropdown of native names). Quit is the confirmation button only. `credits` in the studio profiler opens the credits screen. Multiplayer callsigns may show a hardware rank prefix (`[UH-L5]`, GDD `a0` §17.14); Settings → GAME → System Rank Prefix hides it. First MP visit also shows the hardware readout.
 
 **How interaction works.** Keyboard, mouse, and wheel share one focus (last-input-wins). Keyboard and wheel freeze hover so an idle cursor cannot steal highlight; mouse hover returns on click or after ~8px of movement. Enter and **middle mouse** confirm the **focused** control (Enter does not key-repeat). Left click confirms under the pointer. Esc and mouse back (XButton1) are always Back — they never quit. Mouse forward (XButton2) restores the previous menu. If the game window is not the OS foreground window, all input is ignored. Hold-repeat for arrows / Tab / Page Up-Down / Ctrl+Tab: **0.22s** delay, then **0.04s**. Wheel notches are the same as arrows (horizontal default is inverted vs Windows; Options can invert either wheel).
 

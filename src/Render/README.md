@@ -28,6 +28,6 @@ Render/
 └── Cutscenes/      video layer stub
 ```
 
-**Units (live):** `InstancedSpriteRenderer` — static quad + `DynamicVertexBuffer` of `InstanceData`, `DrawInstancedPrimitives`, `SetDataOptions.Discard`. Atlas UV from the unit sheet cell. Off-screen units never enter the buffer (`ViewCull`). If the effect is missing, `SpriteBatchRenderer` still draws unit bodies.
+**Units (live):** `InstancedSpriteRenderer` — static quad + `DynamicVertexBuffer` of `InstanceData`, `DrawInstancedPrimitives`, `SetDataOptions.Discard`. Atlas UV from the unit sheet cell. Off-screen units never enter the buffer (`ViewCull`). If the effect is missing, `SpriteBatchRenderer` still draws unit bodies. Draw positions snap to integer view pixels (`IsometricCamera.SnapSprite`) so interpolated motion does not bilinear-smear under LinearClamp.
 
 **Do not** put player HUD chrome here (`src/UI/`).

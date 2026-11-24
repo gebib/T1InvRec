@@ -72,6 +72,8 @@ public sealed class InGameChatController {
 
     public string SpeakerName { get; set; } = "Player";
 
+    public string SpeakerSystemTag { get; set; } = "";
+
     public FactionId SpeakerFaction { get; set; } = FactionId.NAAF;
 
     public int SpeakerRank { get; set; }
@@ -189,14 +191,15 @@ public sealed class InGameChatController {
 
         _entries.Add(new HudChatEntry {
             Channel = channel,
-            Plain = ChatLinePaint.Plain(stamp, rank, SpeakerClan, name, body),
+            Plain = ChatLinePaint.Plain(stamp, rank, SpeakerClan, name, body, SpeakerSystemTag),
             Runs = ChatLinePaint.Match(
                 stamp,
                 rank,
                 ChatLinePaint.RankColor(SpeakerFaction),
                 SpeakerClan,
                 name,
-                body),
+                body,
+                SpeakerSystemTag),
             PostedAt = _now
         });
         MarkUnread(channel);

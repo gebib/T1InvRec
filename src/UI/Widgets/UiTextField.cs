@@ -334,10 +334,15 @@ public sealed class UiTextField : UiElement, IUiFocusTarget {
         var color = empty ? UiTheme.TextMuted : UiTheme.Text;
         var spans = VisualSpans(context, shown);
         var lineH = UiTypeface.LineBox(Scale, shown);
-        float inkTop = 0f, inkBottom = lineH;
-        context.Typeface?.InkVertical(Scale, shown, out inkTop, out inkBottom);
-        var origin = AlignFieldText(Bounds, 0, lineH, centerX: false);
         var singleLine = !Wrap || spans.Count <= 1;
+        float inkTop = 0f, inkBottom = lineH;
+        if (singleLine) {
+            context.Typeface?.ControlInkVertical(Scale, shown, out inkTop, out inkBottom);
+        } else {
+            context.Typeface?.InkVertical(Scale, shown, out inkTop, out inkBottom);
+        }
+
+        var origin = AlignFieldText(Bounds, 0, lineH, centerX: false);
         if (singleLine) {
             origin.Y = MathF.Round(UiDraw.AlignInk(origin.Y, lineH, inkTop, inkBottom));
         } else {

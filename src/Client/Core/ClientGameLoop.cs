@@ -12,14 +12,20 @@ namespace T1InvRec.Client.Core;
  * File: src/Client/Core/ClientGameLoop.cs
  *
  * Single-player match orchestration: offline lockstep (delay 0) → Simulation.Step → snapshot.
- * Valley render frames (Consume returns 0) skip Snapshot — the world did not change.
+ * Valley render frames (Consume returns 0) skip a new Snapshot — the world did not change —
+ * but View still lerps unit XY with TickLoop.RenderAlpha so motion is not 10 Hz stutter.
  */
 
 /// <summary>Wires sim tick and snapshot for the playing state.</summary>
 public sealed class ClientGameLoop {
+    private readonly SnapshotInterp _interp = new();
+
     public Simulation? Sim { get; private set; }
     public LockstepSession? Session { get; private set; }
     public SimSnapshot? Snapshot { get; private set; }
+    public SimSnapshot? PreviousSnapshot { get; private set; }
+    /// <summary>Last tick, with unit positions blended toward the next tick for draw/input.</summary>
+    public SimSnapshot? View { get; private set; }
     public SimulationTickLoop? TickLoop { get; private set; }
 
     public void StartOffline(DefinitionRegistry data, string mapId, int seed, SimulationSettings? settings = null) {
@@ -29,12 +35,16 @@ public sealed class ClientGameLoop {
         Session = LockstepSession.LocalOffline(0);
         TickLoop = new SimulationTickLoop(data.Balance.TicksPerSecond);
         Snapshot = Sim.Snapshot();
+        PreviousSnapshot = Snapshot;
+        View = Snapshot;
     }
 
     public void Stop() {
         Sim = null;
         Session = null;
         Snapshot = null;
+        PreviousSnapshot = null;
+        View = null;
         TickLoop = null;
     }
 
@@ -79,19 +89,47 @@ public sealed class ClientGameLoop {
             TickLoop.HitCatchUpCap,
             tickMs);
 
-        if (steps == 0) {
-            return;
+        if (ran == 1) {
+            PreviousSnapshot = Snapshot;
+            using (RtsProfiler.Scope("Snapshot")) {
+                Snapshot = Sim.Snapshot();
+            }
+        } else if (ran > 1) {
+            using (RtsProfiler.Scope("Snapshot")) {
+                Snapshot = Sim.Snapshot();
+            }
+
+            PreviousSnapshot = Snapshot;
         }
 
-        using (RtsProfiler.Scope("Snapshot")) {
-            Snapshot = Sim.Snapshot();
-        }
+        RefreshView();
     }
 
     /// <summary>Rebuilds the presentation snapshot without advancing the sim (debug cheats).</summary>
     public void CaptureSnapshot() {
-        if (Sim is not null) {
-            Snapshot = Sim.Snapshot();
+        if (Sim is null) {
+            return;
+        }
+
+        Snapshot = Sim.Snapshot();
+        PreviousSnapshot = Snapshot;
+        RefreshView();
+    }
+
+    private void RefreshView() {
+        if (Snapshot is null) {
+            View = null;
+            return;
+        }
+
+        var previous = PreviousSnapshot;
+        if (previous is null || ReferenceEquals(previous, Snapshot) || TickLoop is null) {
+            View = Snapshot;
+            return;
+        }
+
+        using (RtsProfiler.Scope("Interp")) {
+            View = _interp.Blend(previous, Snapshot, TickLoop.RenderAlpha);
         }
     }
 }

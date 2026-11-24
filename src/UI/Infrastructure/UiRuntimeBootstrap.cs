@@ -173,6 +173,9 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         }
 
         chat.SpeakerName = name.Trim();
+        chat.SpeakerSystemTag = Host.Prefs.HideSystemRank
+            ? ""
+            : Host.SystemRank?.Tag ?? Host.Studio?.Profile.SystemRankTag ?? "";
         chat.SpeakerFaction = faction == FactionId.None ? FactionId.NAAF : faction;
         chat.SpeakerRank = Host.Studio?.Profile.RankLevel ?? Host.Prefs.RankLevel;
         chat.SpeakerClan = Host.Studio?.Profile.ClanTag ?? "";

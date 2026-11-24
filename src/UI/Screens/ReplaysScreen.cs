@@ -589,7 +589,7 @@ public sealed class ReplaysScreen : UiScreen {
         DrawSetting(context, x, y + 44, _host.T("ui.options.cc_repair"), replay.CommandCenterRepair ? _host.T("ui.common.on") : _host.T("ui.common.off"), replay.CommandCenterRepair);
         DrawSetting(context, x, y + 66, _host.T("ui.options.win_condition"), _host.T(ReplayCatalog.VictoryKey(replay.Victory)), true);
         var speed = GameplayOptions.ClampSpeed(replay.GameSpeed);
-        var speedText = speed > 0 ? "+" + speed + "x" : speed + "x";
+        var speedText = speed + "x";
         DrawSetting(context, x, y + 88, _host.T("ui.skirmish.speed"), speedText, true);
     }
 

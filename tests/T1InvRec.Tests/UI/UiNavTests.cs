@@ -795,7 +795,7 @@ public sealed class UiNavTests {
     }
 
     [Fact]
-    public void FocusList_LogsHoverAndClick() {
+    public void FocusList_DoesNotLogHover_StillLogsClick() {
         var button = new UiButton { Bounds = new Rectangle(0, 0, 80, 40), Text = "Play" };
         var list = new UiFocusList();
         list.Set(button);
@@ -806,7 +806,7 @@ public sealed class UiNavTests {
             var over = new UiInputSnapshot(new Point(10, 10), false);
             var away = new UiInputSnapshot(new Point(400, 400), false);
             list.Update(over, away);
-            Assert.Contains(lines, line => line.Contains("hover", StringComparison.Ordinal) && line.Contains("Play", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, line => line.Contains("hover", StringComparison.Ordinal));
 
             var click = new UiInputSnapshot(new Point(10, 10), true);
             list.Update(click, over);

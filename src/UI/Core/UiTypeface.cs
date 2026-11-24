@@ -219,6 +219,31 @@ public sealed class UiTypeface : IDisposable {
     }
 
     /// <summary>
+    ///     Glyph AABB for centering a label in a control rect. First line only, no extra
+    ///     leading — stacked-row <see cref="LineBox"/> padding is what made button copy sit high.
+    /// </summary>
+    public void ControlInkVertical(float scale, string text, out float top, out float bottom) {
+        var sample = FirstLine(text);
+        if (string.IsNullOrEmpty(sample)) {
+            InkVertical(scale, text, out top, out bottom);
+            return;
+        }
+
+        if (sample.Length > 48) {
+            sample = sample[..48];
+        }
+
+        var font = Font(scale, sample);
+        UiDraw.InkVertical(
+            font,
+            out top,
+            out bottom,
+            TrackingPixels(scale, sample),
+            lineSpacing: 0f,
+            sample);
+    }
+
+    /// <summary>
     ///     Ink top/bottom relative to a Draw origin, for selection/caret. Probe matches the
     ///     line's script so CJK/Cyrillic use the same face as the glyphs on screen.
     /// </summary>
@@ -468,6 +493,17 @@ public sealed class UiTypeface : IDisposable {
             or >= '\u1380' and <= '\u139F'
             or >= '\u2D80' and <= '\u2DDF'
             or >= '\uAB00' and <= '\uAB2F';
+    }
+
+    private static string FirstLine(string text) {
+        if (string.IsNullOrEmpty(text)) {
+            return text;
+        }
+
+        var n = text.IndexOf('\n');
+        var r = text.IndexOf('\r');
+        var cut = n < 0 ? r : r < 0 ? n : Math.Min(n, r);
+        return cut < 0 ? text : text[..cut];
     }
 
     private static float ExtraLineSpacing(SpriteFontBase font, float scale, string text) {

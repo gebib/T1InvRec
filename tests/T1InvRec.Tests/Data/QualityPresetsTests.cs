@@ -5,9 +5,9 @@ namespace T1InvRec.Tests.Data;
 
 public sealed class QualityPresetsTests {
     [Fact]
-    public void DefaultPrefs_MatchUltraHighestBundles() {
+    public void DefaultPrefs_MatchMediumGraphicsAndCenterAudio() {
         var prefs = new UserPrefs();
-        Assert.Equal(QualityPresets.UltraHighest, QualityPresets.MatchGraphics(prefs));
+        Assert.Equal(QualityPresets.Medium, QualityPresets.MatchGraphics(prefs));
         Assert.Equal(QualityPresets.UltraHighest, QualityPresets.MatchAudio(prefs));
     }
 
@@ -48,7 +48,8 @@ public sealed class QualityPresetsTests {
         Assert.Equal(32, dest.MaxAudioChannels);
         Assert.Equal(40, dest.UnitBarkFrequency);
         dest.CopyFrom(new UserPrefs {
-            DefaultGameSpeed = -2,
+            DefaultGameSpeed = 3,
+            DefaultScrollSpeed = 4,
             SuperWeapons = 3,
             StartingCredits = 10000,
             StartingVehicles = 5,
@@ -56,7 +57,8 @@ public sealed class QualityPresetsTests {
             DayNightHour = 10,
             DayNightCycle = false
         });
-        Assert.Equal(-2, dest.DefaultGameSpeed);
+        Assert.Equal(3, dest.DefaultGameSpeed);
+        Assert.Equal(4, dest.DefaultScrollSpeed);
         Assert.Equal(3, dest.SuperWeapons);
         Assert.Equal(10000, dest.StartingCredits);
         Assert.False(dest.DayNightCycle);
@@ -65,21 +67,30 @@ public sealed class QualityPresetsTests {
     [Fact]
     public void DefaultPrefs_DayNightCycleOn() {
         Assert.True(new UserPrefs().DayNightCycle);
+        Assert.Equal(1, new UserPrefs().DefaultGameSpeed);
+        Assert.Equal(1, new UserPrefs().DefaultScrollSpeed);
     }
 }
 
 public sealed class GameplayOptionsTests {
     [Fact]
-    public void SpeedMultiplier_ZeroIsOneX() {
+    public void SpeedMultiplier_IsOneToFive() {
         Assert.Equal(1f, GameplayOptions.SpeedMultiplier(0));
+        Assert.Equal(1f, GameplayOptions.SpeedMultiplier(1));
         Assert.Equal(5f, GameplayOptions.SpeedMultiplier(5));
-        Assert.Equal(0.2f, GameplayOptions.SpeedMultiplier(-5), 3);
-        Assert.Equal(10, GameplayOptions.Speeds.Length);
-        Assert.DoesNotContain(0, GameplayOptions.Speeds);
-        Assert.Equal(1, GameplayOptions.Speeds[5]);
+        Assert.Equal(1f, GameplayOptions.SpeedMultiplier(-5));
+        Assert.Equal(5, GameplayOptions.Speeds.Length);
+        Assert.Equal(1, GameplayOptions.Speeds[0]);
+        Assert.Equal(5, GameplayOptions.Speeds[^1]);
         Assert.Equal(1, GameplayOptions.ClampSpeed(0));
         Assert.Equal(1, GameplayOptions.ClampSpeed(1));
-        Assert.Equal(-3, GameplayOptions.ClampSpeed(-3));
+        Assert.Equal(1, GameplayOptions.ClampSpeed(-3));
+        Assert.Equal(1, GameplayOptions.ClampSpeed(9));
+        Assert.Equal(1, GameplayOptions.ClampScrollSpeed(0));
+        Assert.Equal(10, GameplayOptions.ClampScrollSpeed(10));
+        Assert.Equal(1, GameplayOptions.ClampScrollSpeed(99));
+        Assert.Equal(10, GameplayOptions.ScrollSpeeds.Length);
+        Assert.Equal(10, GameplayOptions.ScrollSpeeds[^1]);
     }
 
     [Fact]

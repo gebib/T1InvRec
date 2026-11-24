@@ -220,9 +220,6 @@ public sealed class UiFocusList {
         var hovered = hoverIndex is int at ? _items[at] : null;
         if (!ReferenceEquals(hovered, _tracedHover)) {
             _tracedHover = hovered;
-            if (hovered is not null) {
-                UiNavTrace.Hover(screen, hovered, Entered(hovered.WheelScope), hoverIndex ?? Index);
-            }
         }
 
         if (ui is not null && hovered is not null) {

@@ -5,12 +5,11 @@ using T1InvRec.UI.Widgets;
 namespace T1InvRec.UI.Core;
 
 /// <summary>
-///     Temporary menu-focus log. Writes to the OS console, Trace, and an optional sink
-///     (the in-game <c>`</c> studio profiler).
+///     Menu-focus / click log. Hover is silent (it flooded the IDE terminal).
+///     Writes to the OS console, Trace, and an optional sink (studio profiler).
 /// </summary>
 public static class UiNavTrace {
     private static string _lastFocus = "";
-    private static string _lastHover = "";
 
     public static bool Enabled { get; set; } = true;
 
@@ -18,7 +17,6 @@ public static class UiNavTrace {
 
     public static void Reset() {
         _lastFocus = "";
-        _lastHover = "";
     }
 
     public static void Selected(
@@ -35,11 +33,8 @@ public static class UiNavTrace {
         IUiFocusTarget? item,
         bool entered,
         int index) {
-        if (item is null) {
-            return;
-        }
-
-        WriteOnce(ref _lastHover, Format("hover", screen, Describe(item, entered, keyOnGroup: false, index, pointer: true)));
+        // Hover spam filled the IDE terminal. Focus / click / wheel still log.
+        _ = (screen, item, entered, index);
     }
 
     public static void Interact(

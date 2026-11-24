@@ -116,7 +116,8 @@ public sealed class SpriteBatchRenderer {
             }
 
             var pos = camera.WorldToView(unit.X, unit.Y, vw, vh);
-            pos += TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, camera.ViewScale);
+            pos = IsometricCamera.SnapSprite(
+                pos + TempestFieldFx.Shake(snapshot, unit.X, unit.Y, unit.Id.Value, camera.ViewScale));
             if (!ViewCull.OnScreen(pos, unitPadX, unitPadY, vw, vh)) {
                 continue;
             }
@@ -266,12 +267,12 @@ public sealed class SpriteBatchRenderer {
 
     private static void DrawCell(SpriteBatch spriteBatch, Texture2D tex, Rectangle source, Vector2 pos, float zoom, Color color) {
         var origin = WorldSprite.CellOrigin(source.Width, source.Height);
-        spriteBatch.Draw(tex, pos, source, color, 0f, origin, zoom, SpriteEffects.None, 0f);
+        spriteBatch.Draw(tex, IsometricCamera.SnapSprite(pos), source, color, 0f, origin, zoom, SpriteEffects.None, 0f);
     }
 
     private static void DrawSprite(SpriteBatch spriteBatch, Texture2D tex, Vector2 pos, float zoom, Color color, SpriteEffects flip = SpriteEffects.None) {
         var origin = WorldSprite.FootOrigin(tex.Width, tex.Height);
-        spriteBatch.Draw(tex, pos, null, color, 0f, origin, zoom, flip, 0f);
+        spriteBatch.Draw(tex, IsometricCamera.SnapSprite(pos), null, color, 0f, origin, zoom, flip, 0f);
     }
 
     private static void DrawBar(SpriteBatch spriteBatch, Texture2D pixel, Vector2 pos, float zoom, float pct, int spriteW, int spriteH = 0, bool overHead = false) {

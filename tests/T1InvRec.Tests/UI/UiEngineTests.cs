@@ -154,6 +154,20 @@ public sealed class UiEngineTests {
     }
 
     [Fact]
+    public void Typeface_ControlInk_IsTighterThanLineBoxAndCentersCapsBelowLineBox() {
+        using var face = UiTypeface.Load();
+        const string caps = "PLAY";
+        var line = UiTypeface.LineBox(UiType.Label, caps);
+        face.ControlInkVertical(UiType.Label, caps, out var top, out var bottom);
+        face.InkVertical(UiType.Label, caps, out var probeTop, out var probeBottom);
+        Assert.True(bottom - top < line, $"control ink {bottom - top} vs line box {line}");
+        var controlY = UiDraw.AlignInk(0f, UiTheme.ButtonHeight, top, bottom);
+        var lineBoxY = (UiTheme.ButtonHeight - line) * 0.5f;
+        Assert.True(controlY > lineBoxY, $"caps draw {controlY} should drop below line-box {lineBoxY}");
+        Assert.True((top + bottom) * 0.5f < (probeTop + probeBottom) * 0.5f);
+    }
+
+    [Fact]
     public void Typeface_Measure_InsertsTrackingBetweenGlyphs() {
         using var face = UiTypeface.Load();
         const string sample = "WAVE";

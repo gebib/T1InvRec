@@ -6,7 +6,8 @@ namespace T1InvRec.Data.Prefs;
 ///     Default skirmish / match knobs shown on Settings → GAME.
 /// </summary>
 public static class GameplayOptions {
-    public static readonly int[] Speeds = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5];
+    public static readonly int[] Speeds = [1, 2, 3, 4, 5];
+    public static readonly int[] ScrollSpeeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     public static readonly int[] SuperWeaponLevels = [0, 1, 2, 3];
     public static readonly int[] StartingCredits = [5000, 10000, 20000, 50000];
     public static readonly int[] StartingCounts = [0, 5, 10, 15, 20];
@@ -29,20 +30,15 @@ public static class GameplayOptions {
     }
 
     public static int ClampSpeed(int value) {
-        if (value == 0) {
-            return 1;
-        }
-
-        return Speeds[IndexOf(Speeds, value, 5)];
+        return value is >= 1 and <= 5 ? value : 1;
     }
 
-    public static float SpeedMultiplier(int signed) {
-        signed = ClampSpeed(signed);
-        if (signed == 0) {
-            return 1f;
-        }
+    public static int ClampScrollSpeed(int value) {
+        return value is >= 1 and <= 10 ? value : 1;
+    }
 
-        return signed > 0 ? signed : 1f / -signed;
+    public static float SpeedMultiplier(int value) {
+        return ClampSpeed(value);
     }
 
     public static VictoryCondition ParseVictory(string? token) {

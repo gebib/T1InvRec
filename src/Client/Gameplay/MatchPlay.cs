@@ -187,7 +187,8 @@ public sealed partial class MatchPlay : IDisposable {
 
         var vw = _device.Viewport.Width;
         var vh = _device.Viewport.Height;
-        _camera.ResolutionScale = UiScale;
+        // World sprites stay 1:1. HUD scale is separate and also capped at 1 (no 4K chrome blow-up).
+        _camera.ResolutionScale = 1f;
         _hud.Time = (float)gameTime.TotalGameTime.TotalSeconds;
         var worldVw = Math.Max(64, vw);
         _audio.SetWorldView(worldVw, vh, _camera.ViewScale);
@@ -226,12 +227,12 @@ public sealed partial class MatchPlay : IDisposable {
                 }
             });
             _commands.Bind(_loop.Session);
-            if (_loop.Snapshot is { } live) {
+            if (_loop.Snapshot is { } hudSnap) {
                 using (RtsProfiler.Scope("Hud")) {
-                    _hudBridge.ApplyHud(_hud, live, _data, _localPlayer, _localFaction);
+                    _hudBridge.ApplyHud(_hud, hudSnap, _data, _localPlayer, _localFaction);
                 }
 
-                FillSuperweaponClocks(live);
+                FillSuperweaponClocks(hudSnap);
             }
         }
 
@@ -239,12 +240,12 @@ public sealed partial class MatchPlay : IDisposable {
 
         _hud.Layout(vw, vh, UiScale);
 
-        if (_loop.Snapshot is { } ghosts) {
+        if (_loop.View is { } ghosts) {
             _input.AgeFormationGhosts(ghosts);
         }
 
         if (runSim) {
-            if (_loop.Snapshot is { } live) {
+            if (_loop.View is { } live) {
                 if (!acceptInput) {
                     _cursor.Kind = RtsCursorKind.Default;
                 } else if (!InputListen.WindowActive) {
@@ -295,7 +296,7 @@ public sealed partial class MatchPlay : IDisposable {
             _cursor.Kind = RtsCursorKind.Default;
         }
 
-        var units = _loop.Snapshot?.Units.Count ?? 0;
+        var units = (_loop.View ?? _loop.Snapshot)?.Units.Count ?? 0;
         RtsProfiler.NoteMeta(_input.Selected.Count, units, _debugSimSteps);
     }
 
@@ -304,7 +305,7 @@ public sealed partial class MatchPlay : IDisposable {
             return;
         }
 
-        var snapshot = _loop.Snapshot;
+        var snapshot = _loop.View ?? _loop.Snapshot;
         var vw = _device.Viewport.Width;
         var vh = _device.Viewport.Height;
         _hud.Layout(vw, vh, UiScale);
@@ -364,6 +365,11 @@ public sealed partial class MatchPlay : IDisposable {
     public int AutoSkirmishDifficulty { get; set; } = 2;
     public string AutoSkirmishMapLabel { get; set; } = "";
     public float UiScale { get; set; } = 1f;
+    /// <summary>Keyboard / edge pan multiplier (1–10). Does not affect mouse-wheel zoom.</summary>
+    public int ScrollSpeed {
+        get => _input.PanSpeed;
+        set => _input.PanSpeed = GameplayOptions.ClampScrollSpeed(value);
+    }
     public Rectangle ChatBlock { get; set; }
 
     /// <summary>
@@ -705,7 +711,7 @@ public sealed partial class MatchPlay : IDisposable {
                 continue;
             }
 
-            var screen = _camera.WorldToView(unit.X, unit.Y, vw, vh);
+            var screen = _camera.UnitToView(unit.X, unit.Y, vw, vh);
             var spot = new WorldSoundSpot(unit.DefId, unit.X, unit.Y, screen);
             if (all.Count < 8) {
                 all.Add(spot);
@@ -990,7 +996,7 @@ public sealed partial class MatchPlay : IDisposable {
                 return;
             }
 
-            var pos = _camera.WorldToView(unit.X, unit.Y, worldVw, vh);
+            var pos = _camera.UnitToView(unit.X, unit.Y, worldVw, vh);
             var below = pos.Y + NameTagGap;
             var lod = UnitSpriteSheets.LodDirs(_camera.Zoom, snapshot.Units.Count);
             if (WorldSprite.TryUnit(_data, _textures, unit, snapshot.Tick, lod, out _, out var source, out var origin, out _)) {
