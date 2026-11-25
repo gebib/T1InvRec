@@ -16,7 +16,7 @@ public sealed class CommandValidator {
             return false;
         }
 
-        if (command.Type == CommandType.PlaceCursor) {
+        if (command.Type is CommandType.PlaceCursor or CommandType.PlantMark) {
             return true;
         }
 

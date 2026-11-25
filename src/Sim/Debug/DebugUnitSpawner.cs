@@ -200,23 +200,40 @@ public static class DebugUnitSpawner {
             taken.Add(Pack(unit.Position.TileX, unit.Position.TileY));
         }
 
+        var hqX = hq.TileX + Math.Max(1, hq.FootprintW) / 2;
+        var hqY = hq.TileY + Math.Max(1, hq.FootprintH) / 2;
         var enemyX = enemy.TileX + Math.Max(1, enemy.FootprintW) / 2;
         var enemyY = enemy.TileY + Math.Max(1, enemy.FootprintH) / 2;
+        var hqToEnemy = Math.Abs(hqX - enemyX) + Math.Abs(hqY - enemyY);
         var ranked = new List<(int X, int Y, int Ring, int ToEnemy)>();
+        var seen = new HashSet<long>(taken);
+        var facing = 0;
         var maxRing = Math.Max(sim.PathGrid.Width, sim.PathGrid.Height);
-        for (var r = 1; r <= maxRing && ranked.Count < count; r++) {
+        for (var r = 1; r <= maxRing && facing < count; r++) {
             foreach (var (x, y) in RingAroundFootprint(hq, r)) {
-                if (!sim.PathGrid.IsWalkable(x, y) || taken.Contains(Pack(x, y))) {
+                var key = Pack(x, y);
+                if (!sim.PathGrid.IsWalkable(x, y) || !seen.Add(key)) {
                     continue;
                 }
 
-                ranked.Add((x, y, r, Math.Abs(x - enemyX) + Math.Abs(y - enemyY)));
+                var toEnemy = Math.Abs(x - enemyX) + Math.Abs(y - enemyY);
+                ranked.Add((x, y, r, toEnemy));
+                if (toEnemy <= hqToEnemy) {
+                    facing++;
+                }
             }
         }
 
         ranked.Sort((a, b) => {
-            var ring = a.Ring.CompareTo(b.Ring);
-            return ring != 0 ? ring : a.ToEnemy.CompareTo(b.ToEnemy);
+            var fa = a.ToEnemy <= hqToEnemy ? 0 : 1;
+            var fb = b.ToEnemy <= hqToEnemy ? 0 : 1;
+            var side = fa.CompareTo(fb);
+            if (side != 0) {
+                return side;
+            }
+
+            var dist = a.ToEnemy.CompareTo(b.ToEnemy);
+            return dist != 0 ? dist : a.Ring.CompareTo(b.Ring);
         });
 
         var spots = new List<(int X, int Y)>(Math.Min(count, ranked.Count));

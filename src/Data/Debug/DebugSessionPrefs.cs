@@ -27,6 +27,7 @@ public sealed class DebugSessionPrefs {
     public bool FogOfWar { get; set; } = true;
     public bool HearEnemyBaseControl { get; set; }
     public bool DisableCooldown { get; set; }
+    public bool AiCanBookmark { get; set; }
     public int FrameCap { get; set; }
     public int GameSpeedSetting { get; set; } = DebugTimeScale.Default;
     public int DayNightCycleSpeed { get; set; } = DebugTimeScale.Default;
@@ -78,6 +79,7 @@ public sealed class DebugSessionPrefs {
             FogOfWar = runtime.FogOfWar,
             HearEnemyBaseControl = runtime.HearEnemyBaseControl,
             DisableCooldown = runtime.DisableCooldown,
+            AiCanBookmark = runtime.AiCanBookmark,
             FrameCap = runtime.FrameCap,
             GameSpeedSetting = runtime.GameSpeedSetting,
             DayNightCycleSpeed = runtime.DayNightCycleSpeed,
@@ -126,6 +128,7 @@ public sealed class DebugSessionPrefs {
         runtime.FogOfWar = FogOfWar;
         runtime.HearEnemyBaseControl = HearEnemyBaseControl;
         runtime.DisableCooldown = DisableCooldown;
+        runtime.AiCanBookmark = AiCanBookmark;
         runtime.FrameCap = DebugFrameCap.Clamp(FrameCap);
         runtime.GameSpeedSetting = Math.Clamp(GameSpeedSetting, DebugTimeScale.Min, DebugTimeScale.Max);
         runtime.DayNightCycleSpeed = Math.Clamp(DayNightCycleSpeed, DebugTimeScale.Min, DebugTimeScale.Max);

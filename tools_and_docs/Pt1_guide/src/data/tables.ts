@@ -207,7 +207,7 @@ export const TABLE_DEBUG: InfoTable = tbl("Studio profiler — minimum command s
   ["Developer", "Fog", "fog [isEnabled]"],
   ["Developer", "Outcome", "win, lose, end_mission"],
   ["Developer", "Time", "game_speed <intSpeed>, day_night_speed <intSpeed>, time_of_day, freeze_the_game [isEnabled]"],
-  ["Developer", "AI", "ai [isEnabled]"],
+  ["Developer", "AI", "ai [isEnabled], ai_can_bookmark [isEnabled]"],
   ["Developer", "Net", "net <mode>"],
   ["Developer", "Save", "save [slot], load [slot]"],
   ["Developer", "Render", "render <mode>, tile_grid [isEnabled], collision_box [isEnabled], debug_hud [isEnabled], t1_profiler [isEnabled], show_outer_edge [isEnabled], set_default_window_size [hd | 2k | widthxheight]"],
@@ -221,7 +221,7 @@ export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as 
   ["Selection", "T / TT type, Y veterancy, P / PP all, N/M next-prev, Ctrl+1–9 groups"],
   ["Orders", "S stop, G guard, Z waypoints, X scatter, D deploy, attack-move / force / crush"],
   ["Build / economy", "Q W E R tabs, K repair, L sell"],
-  ["Meta", "Tab diplomacy, Enter chat, Backspace team chat, Cheer/C (no-op is OK)"],
+  ["Meta", "Tab diplomacy, Enter chat, Backspace team chat, Cheer/C (no-op is OK), B tactical mark"],
   ["Frozen shell", "Esc / mouse back = Back (never quit); mouse forward = history; Enter / middle-click confirm; ` studio profiler (not Ctrl+Shift+T)"],
 ]);
 

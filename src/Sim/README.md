@@ -12,7 +12,7 @@
 Sim/
 ├── Core/         tick loop, RNG, entity IDs, checksum, spatial grid (wired collision broad-phase)
 ├── Commands/     GameCommand queue + validation
-├── Stores/       UnitStore, BuildingStore
+├── Stores/       UnitStore, BuildingStore, TacticalMarkStore
 ├── Combat/       damage, veterancy
 ├── Economy/      resources, power (stub)
 ├── Production/   build / train queues

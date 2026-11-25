@@ -33,6 +33,8 @@ public sealed class InputLayoutTests {
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ControlGroupAssign && b.Ctrl && b.Slot == 1);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.CameraBookmark && b.Ctrl && b.Slot == 12);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Ally && b.Key == "A");
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.Beacon && b.Key == "B");
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.Beacon && b.Mouse == "Middle");
     }
 
     [Fact]
@@ -126,6 +128,9 @@ public sealed class InputLayoutTests {
         foreach (var action in Enum.GetValues<InputAction>()) {
             Assert.True(bound.Contains(action), $"Committed layout missing {action}");
         }
+
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.Beacon && b.Key == "B");
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.Beacon && b.Mouse == "Middle");
     }
 
     [Fact]

@@ -40,6 +40,7 @@ public sealed partial class MatchPlay : IDisposable {
     private readonly AudioManager _audio = new();
     private readonly RtsCursor _cursor = new();
     private readonly HudOverlay _hud = new();
+    private readonly TacticalMarkComposer _marks = new();
     private readonly ClientGameLoop _loop = new();
     private readonly SimSnapshotBridge _hudBridge = new();
     private readonly Dictionary<int, Color> _playerColors = new();
@@ -142,6 +143,7 @@ public sealed partial class MatchPlay : IDisposable {
         _input.SellMode = false;
         _input.DiplomacyOpen = false;
         _input.Beacons.Clear();
+        _marks.Close();
         _hud.RepairMode = false;
         _hud.SellMode = false;
         _hud.Tab = Ra2Tab.Buildings;
@@ -200,6 +202,8 @@ public sealed partial class MatchPlay : IDisposable {
 
         var mouse = DeviceInput.Mouse();
         _loop.Sim.DisableCooldowns = DisableCooldowns;
+        _loop.Sim.AiCanBookmark = AiCanBookmark;
+        _loop.Sim.FogEnforced = _fog;
         var tick0 = _loop.Sim.Tick;
         if (runSim) {
             _loop.Pump(gameTime.ElapsedGameTime.TotalSeconds * _speed, (kind, x, y, playerId) => {
@@ -252,24 +256,30 @@ public sealed partial class MatchPlay : IDisposable {
                     _input.ResetPointer();
                     _hud.ResetPointer();
                 } else {
-                    _input.PointerOverBuildGrid = _hud.WantsWheel(new Point(mouse.X, mouse.Y));
-                    using (RtsProfiler.Scope("Input")) {
-                        _input.Update(
-                            _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
-                            _hud.Sidebar, RadarMinimapBounds(), _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
-                            (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures, ChatBlock);
-                    }
+                    _input.FogOverlay = _fog;
+                    if (_marks.Open) {
+                        _input.ResetPointer();
+                        _cursor.Kind = RtsCursorKind.Default;
+                    } else {
+                        _input.PointerOverBuildGrid = _hud.WantsWheel(new Point(mouse.X, mouse.Y));
+                        using (RtsProfiler.Scope("Input")) {
+                            _input.Update(
+                                _loop.Sim, _data, live, _camera, _commands, _localPlayer, worldVw, vw, vh,
+                                _hud.Sidebar, RadarMinimapBounds(), _loop.Sim.Map.Width, _loop.Sim.Map.Height, events ?? [],
+                                (float)gameTime.ElapsedGameTime.TotalSeconds, PanUnbound, _textures, ChatBlock);
+                        }
 
-                    _hud.RepairMode = _input.RepairMode;
-                    _hud.SellMode = _input.SellMode;
-                    _hud.DiplomacyOpen = _input.DiplomacyOpen;
-                    _hud.DiplomacyRows = _seatInfo
-                        .Where(s => s.Id != _localPlayer)
-                        .Select(s => new HudOverlay.DiplomacyRow(s.Id, s.Name, _loop.Sim.Allied(_localPlayer, s.Id), s.Color))
-                        .ToList();
-                    _cursor.Kind = _input.Cursor;
-                    _cursor.PlaceSpriteKey = PlaceSpriteKey;
-                    _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed, mouse.RightButton == ButtonState.Pressed);
+                        _hud.RepairMode = _input.RepairMode;
+                        _hud.SellMode = _input.SellMode;
+                        _hud.DiplomacyOpen = _input.DiplomacyOpen;
+                        _hud.DiplomacyRows = _seatInfo
+                            .Where(s => s.Id != _localPlayer)
+                            .Select(s => new HudOverlay.DiplomacyRow(s.Id, s.Name, _loop.Sim.Allied(_localPlayer, s.Id), s.Color))
+                            .ToList();
+                        _cursor.Kind = _input.Cursor;
+                        _cursor.PlaceSpriteKey = PlaceSpriteKey;
+                        _hud.Update(new Point(mouse.X, mouse.Y), mouse.LeftButton == ButtonState.Pressed, mouse.RightButton == ButtonState.Pressed);
+                    }
                 }
 
                 if (_loop.Sim is null) {
@@ -315,6 +325,7 @@ public sealed partial class MatchPlay : IDisposable {
             _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId, PanUnbound, ShowCollisionBox,
             afterGround: batch => DrawFormationLine(batch, worldVw, vh));
         DrawBatch.Begin(_batch);
+        DrawTacticalMarks(snapshot, worldVw, vh);
         var box = _input.CurrentBox(DeviceInput.Mouse().X, DeviceInput.Mouse().Y);
         if (box is { } r) {
             _batch.Draw(_pixel, new Rectangle(r.X, r.Y, r.Width, 1), Color.Lime);
@@ -347,6 +358,7 @@ public sealed partial class MatchPlay : IDisposable {
                 _batch, _pixel, _loop.Sim.Map, snapshot, _playerColors, _hud.MinimapBounds, _fog, _localPlayer,
                 _camera, worldVw, vh, worldView, PanUnbound);
             DrawBeacons(_loop.Sim.Map, _hud.MinimapBounds);
+            DrawMarkMinimap(_loop.Sim.Map, snapshot, _hud.MinimapBounds);
         }
         if (ShowCursor) {
             DrawCursor(_batch);
@@ -371,6 +383,8 @@ public sealed partial class MatchPlay : IDisposable {
         set => _input.PanSpeed = GameplayOptions.ClampScrollSpeed(value);
     }
     public Rectangle ChatBlock { get; set; }
+    public TacticalMarkComposer MarkComposer => _marks;
+    public bool MarkComposerOpen => _marks.Open;
 
     /// <summary>
     ///     World pane clipped to the on-screen blue scroll limit. Chat sits in this rect
@@ -394,6 +408,7 @@ public sealed partial class MatchPlay : IDisposable {
         get => _fog;
         set => _fog = value;
     }
+    public bool AiCanBookmark { get; set; }
     public bool ShowCursor { get; set; } = true;
     public RtsCursorKind CursorKind => _input.Cursor;
     public string? PlaceSpriteKey {
@@ -691,6 +706,8 @@ public sealed partial class MatchPlay : IDisposable {
         };
         _input.HomeCamera += FocusLocalHq;
         _input.HudWheel += delta => _hud.ScrollBy(delta);
+        _input.TacticalMarkRequested += OnTacticalMarkRequested;
+        _marks.Placed += OnMarkPlaced;
         _hud.ReturnToMenu += () => ReturnedToMenu?.Invoke();
     }
 
@@ -1006,6 +1023,46 @@ public sealed partial class MatchPlay : IDisposable {
             DrawNameTag(UiLocalizationBridge.Get(def.DisplayNameKey), pos, below, worldVw, vh);
             return;
         }
+
+        foreach (var mark in snapshot.Marks) {
+            if (mark.Id.Value != id) {
+                continue;
+            }
+
+            var friendly = friends.Contains(mark.PlayerId);
+            var visible = !_fog || friendly || snapshot.IsFogVisible(_localPlayer, mark.TileX, mark.TileY, snapshot.MapWidth);
+            if (!visible) {
+                return;
+            }
+
+            var pos = _camera.WorldToView(
+                WorldCoords.TileCenterFixed(mark.TileX),
+                WorldCoords.TileCenterFixed(mark.TileY), worldVw, vh);
+            var below = pos.Y + 8;
+            var decoding = !friendly && EngineerDecoding(snapshot, mark.TileX, mark.TileY);
+            var cover = UiLocalizationBridge.Get("ui.mark.enemy_cover");
+            var line = TacticalMarkRules.HoverLine(friendly, decoding, mark.Kind, mark.Note, mark.Faction, cover);
+            DrawNameTag(line, pos, below, worldVw, vh);
+            return;
+        }
+    }
+
+    private bool EngineerDecoding(SimSnapshot snapshot, int tileX, int tileY) {
+        if (_data is null) {
+            return false;
+        }
+
+        foreach (var unit in snapshot.Units) {
+            if (unit.PlayerId != _localPlayer || !_data.TryGetUnit(unit.DefId, out var def) || !def.IsEngineer) {
+                continue;
+            }
+
+            if (TacticalMarkRules.Beside(WorldCoords.FixedToTile(unit.X), WorldCoords.FixedToTile(unit.Y), tileX, tileY)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void DrawNameTag(string name, Vector2 pos, float belowY, int viewW, int viewH) {
@@ -1054,6 +1111,117 @@ public sealed partial class MatchPlay : IDisposable {
         var name = string.IsNullOrWhiteSpace(slot.Name) ? "P" + (index + 1) : slot.Name;
         var kind = slot.Kind == MatchSlotKind.Ai ? "AI" : "Human";
         return name + " · " + slot.Faction + " · " + kind;
+    }
+
+    private void OnTacticalMarkRequested(FixedVector2 dest, Point screen) {
+        if (_loop.Sim is null || _device is null) {
+            return;
+        }
+
+        var tx = dest.TileX;
+        var ty = dest.TileY;
+        var live = _loop.View ?? _loop.Snapshot;
+        if (live is null) {
+            return;
+        }
+
+        if (_loop.Sim.Marks.CountFor(_localPlayer) >= TacticalMarkRules.MaxPerPlayer) {
+            return;
+        }
+
+        if (_loop.Sim.Marks.At(tx, ty) is not null) {
+            return;
+        }
+
+        if (_fog && !live.IsFogVisible(_localPlayer, tx, ty, live.MapWidth)) {
+            return;
+        }
+
+        foreach (var building in _loop.Sim.Buildings.Alive) {
+            if (!building.IsComplete
+                || _loop.Sim.Allied(_localPlayer, building.PlayerId)
+                || !SkirmishKit.IsHq(building.DefId)) {
+                continue;
+            }
+
+            if (TacticalMarkRules.InHqKeepout(tx, ty, building.TileX, building.TileY, building.FootprintW, building.FootprintH)) {
+                return;
+            }
+        }
+
+        var vw = _device.Viewport.Width;
+        var vh = _device.Viewport.Height;
+        _marks.OpenAt(tx, ty, screen.X, screen.Y, vw, vh);
+    }
+
+    private void OnMarkPlaced(int tileX, int tileY, TacticalMarkKind kind, string note) {
+        _commands.Submit(new GameCommand {
+            Type = CommandType.PlantMark,
+            PlayerId = _localPlayer,
+            Destination = FixedVector2.FromTile(tileX, tileY),
+            DefId = TacticalMarkCodec.Pack(kind, note)
+        });
+        _input.NoteAction(FixedVector2.FromTile(tileX, tileY));
+    }
+
+    private void DrawTacticalMarks(SimSnapshot snapshot, int worldVw, int vh) {
+        if (_batch is null || _pixel is null) {
+            return;
+        }
+
+        var friends = FriendlyPlayers();
+        foreach (var mark in snapshot.Marks) {
+            var friendly = friends.Contains(mark.PlayerId);
+            if (_fog && !friendly && !snapshot.IsFogVisible(_localPlayer, mark.TileX, mark.TileY, snapshot.MapWidth)) {
+                continue;
+            }
+
+            var pos = _camera.WorldToView(
+                WorldCoords.TileCenterFixed(mark.TileX),
+                WorldCoords.TileCenterFixed(mark.TileY), worldVw, vh);
+            pos = IsometricCamera.SnapSprite(pos);
+            var z = _camera.ViewScale;
+            var team = _playerColors.GetValueOrDefault(mark.PlayerId, Color.White);
+            var type = TacticalMarkRules.TypeRgb(mark.Kind);
+            var typeColor = new Color(type.R, type.G, type.B);
+            var poleW = Math.Max(2, (int)MathF.Round(3 * z));
+            var poleH = Math.Max(16, (int)MathF.Round(36 * z));
+            var pole = new Rectangle((int)MathF.Round(pos.X - poleW / 2f), (int)MathF.Round(pos.Y - poleH), poleW, poleH);
+            _batch.Draw(_pixel, pole, new Color(48, 48, 52));
+            var clothW = Math.Max(10, (int)MathF.Round(18 * z));
+            var clothH = Math.Max(7, (int)MathF.Round(12 * z));
+            var cloth = new Rectangle(pole.Right, pole.Y + 2, clothW, clothH);
+            _batch.Draw(_pixel, cloth, team);
+            var icon = new Rectangle(cloth.X + cloth.Width / 2 - 3, cloth.Y + cloth.Height / 2 - 3, 7, 7);
+            _batch.Draw(_pixel, icon, typeColor);
+            var pct = mark.Hp / (float)Math.Max(1, mark.MaxHp);
+            var barW = Math.Max(12, (int)MathF.Round(22 * z));
+            var bar = new Rectangle((int)MathF.Round(pos.X - barW / 2f), pole.Y - 6, barW, 3);
+            _batch.Draw(_pixel, bar, Color.Black);
+            _batch.Draw(_pixel, new Rectangle(bar.X, bar.Y, (int)MathF.Round(barW * Math.Clamp(pct, 0, 1)), 3),
+                pct > 0.5f ? Color.LimeGreen : pct > 0.25f ? Color.Gold : Color.OrangeRed);
+        }
+    }
+
+    private void DrawMarkMinimap(T1InvRec.Data.Definitions.MapDef map, SimSnapshot snapshot, Rectangle minimap) {
+        if (_batch is null || _pixel is null || minimap.Width <= 0) {
+            return;
+        }
+
+        var friends = FriendlyPlayers();
+        var space = MinimapSpace.From(minimap, map.Width, map.Height, PanUnbound);
+        foreach (var mark in snapshot.Marks) {
+            var friendly = friends.Contains(mark.PlayerId);
+            if (_fog && !friendly && !snapshot.IsFogVisible(_localPlayer, mark.TileX, mark.TileY, snapshot.MapWidth)) {
+                continue;
+            }
+
+            var pos = space.ToMinimap(IsometricCamera.TileCenterScreen(mark.TileX, mark.TileY));
+            var rgb = TacticalMarkRules.TypeRgb(mark.Kind);
+            var x = (int)MathF.Round(pos.X) - 2;
+            var y = (int)MathF.Round(pos.Y) - 2;
+            _batch.Draw(_pixel, new Rectangle(x, y, 5, 5), new Color(rgb.R, rgb.G, rgb.B));
+        }
     }
 
     private void DrawBeacons(T1InvRec.Data.Definitions.MapDef map, Rectangle minimap) {

@@ -94,6 +94,61 @@ public sealed class AiSystem {
         using (RtsProfiler.Scope("AI/Attack")) {
             Attack(playerId, tick, profile, data, units, buildings, queue, sim);
         }
+
+        if (sim.AiCanBookmark) {
+            TryPlantTestMark(playerId, tick, buildings, queue, sim);
+        }
+    }
+
+    private static void TryPlantTestMark(int playerId, int tick, BuildingStore buildings, CommandQueue queue, Simulation sim) {
+        if (sim.Marks.CountFor(playerId) >= TacticalMarkRules.MaxPerPlayer) {
+            return;
+        }
+
+        if ((tick + playerId * 19) % 110 != 0) {
+            return;
+        }
+
+        BuildingState? humanHq = null;
+        foreach (var slot in sim.Players) {
+            if (!slot.IsHuman) {
+                continue;
+            }
+
+            humanHq = buildings.FindHq(slot.PlayerId);
+            if (humanHq is not null) {
+                break;
+            }
+        }
+
+        humanHq ??= buildings.FindHq(0);
+        if (humanHq is null) {
+            return;
+        }
+
+        var h = unchecked(tick * 1103515245 + playerId * 12345);
+        var dist = TacticalMarkRules.AiNearHqMin + (h & 3);
+        var dir = (h >> 3) & 7;
+        var dx = dir switch { 0 => 1, 1 => 1, 2 => 0, 3 => -1, 4 => -1, 5 => -1, 6 => 0, _ => 1 };
+        var dy = dir switch { 0 => 0, 1 => 1, 2 => 1, 3 => 1, 4 => 0, 5 => -1, 6 => -1, _ => -1 };
+        var tx = humanHq.TileX + humanHq.FootprintW / 2 + dx * dist;
+        var ty = humanHq.TileY + humanHq.FootprintH / 2 + dy * dist;
+        tx = Math.Clamp(tx, 0, Math.Max(0, sim.Map.Width - 1));
+        ty = Math.Clamp(ty, 0, Math.Max(0, sim.Map.Height - 1));
+        var kind = (TacticalMarkKind)((h >> 6) & 3);
+        var note = kind switch {
+            TacticalMarkKind.Attack => "ATTACK! staging",
+            TacticalMarkKind.Defend => "DEFEND this yard",
+            TacticalMarkKind.Build => "BUILD — expand here",
+            _ => "DANGER — west ridge"
+        };
+        queue.Enqueue(new GameCommand {
+            Type = CommandType.PlantMark,
+            PlayerId = playerId,
+            TargetTick = tick,
+            Destination = FixedVector2.FromTile(tx, ty),
+            DefId = TacticalMarkCodec.Pack(kind, note)
+        });
     }
 
     private void PlaceReady(

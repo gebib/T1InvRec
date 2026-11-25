@@ -314,7 +314,7 @@ public sealed class InputLabels {
         ["ui.bind.sell_mode"] = "Sell mode",
         ["ui.bind.cheer"] = "Cheer",
         ["ui.bind.ally"] = "Ally",
-        ["ui.bind.beacon"] = "Beacon",
+        ["ui.bind.beacon"] = "Tactical mark",
         ["ui.bind.tab_structure"] = "Structures tab",
         ["ui.bind.tab_armory"] = "Armory tab",
         ["ui.bind.tab_infantry"] = "Infantry tab",

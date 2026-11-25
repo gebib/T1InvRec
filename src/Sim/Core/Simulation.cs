@@ -119,8 +119,13 @@ public sealed class Simulation {
     public ContainerStore Containers { get; } = new();
     public BridgeStore Bridges { get; } = new();
     public SuperweaponWorld Superweapons { get; } = new();
+    public TacticalMarkStore Marks { get; } = new();
     /// <summary>Debug: skip weapon and superweapon recharge waits.</summary>
     public bool DisableCooldowns { get; set; }
+    /// <summary>Studio-only: AI may plant tactical marks (including under fog). Off by default.</summary>
+    public bool AiCanBookmark { get; set; }
+    /// <summary>When true, PlantMark requires the tile to be revealed for the planter (unless AI bookmark is on).</summary>
+    public bool FogEnforced { get; set; } = true;
     public ReplayLog Replay { get; } = new();
     public int WinnerPlayerId { get; private set; } = -1;
     public IReadOnlyList<CombatEvent> LastCombatEvents => _combat.Events;
@@ -201,6 +206,7 @@ public sealed class Simulation {
             _navDirty = true;
         }
         TickWrecks();
+        TickMarks();
         SuperweaponSystem.TickCharge(_data, Buildings, Power, LastWorldEvents, DisableCooldowns);
         SuperweaponSystem.TickWorld(
             _data, Buildings, Units, Bridges, PathGrid, Superweapons, _rng, _map.Width, _map.Height,
@@ -241,13 +247,13 @@ public sealed class Simulation {
     public SimSnapshot Snapshot() {
         var alloc0 = GC.GetAllocatedBytesForCurrentThread();
         using var snapScope = RtsProfiler.Scope("Snapshot");
-        var snap = _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges, Superweapons);
+        var snap = _snapshots.Build(Tick, _map.Id, WinnerPlayerId, _data, Units, Buildings, Economy, Power, ReadyToPlace, Fog, _orders, Containers, Bridges, Superweapons, Marks);
         RtsProfiler.AddAllocKb(0, 0, 0, AllocKb(alloc0));
         return snap;
     }
 
     public StateChecksum Checksum() {
-        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy, _orders, Containers, Bridges, Superweapons);
+        return StateChecksum.Compute(Tick, WinnerPlayerId, _rng.State, Units, Buildings, Economy, _orders, Containers, Bridges, Superweapons, Marks);
     }
 
     private void Apply(GameCommand command) {
@@ -326,6 +332,9 @@ public sealed class Simulation {
                 break;
             case CommandType.Deploy:
                 TryDeploy(command);
+                break;
+            case CommandType.PlantMark:
+                TryPlantMark(command);
                 break;
         }
     }
@@ -826,6 +835,105 @@ public sealed class Simulation {
         PathGrid.SetBlocked(tx, ty, hq.WidthTiles, hq.HeightTiles, true);
         _navDirty = true;
         LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
+    }
+
+    public bool TryPlantMark(GameCommand command) {
+        var tx = command.Destination.TileX;
+        var ty = command.Destination.TileY;
+        if ((uint)tx >= (uint)_map.Width || (uint)ty >= (uint)_map.Height) {
+            return false;
+        }
+
+        if (Marks.CountFor(command.PlayerId) >= TacticalMarkRules.MaxPerPlayer) {
+            return false;
+        }
+
+        if (Marks.At(tx, ty) is not null) {
+            return false;
+        }
+
+        if (InsideEnemyHq(command.PlayerId, tx, ty)) {
+            return false;
+        }
+
+        var planterIsAi = !IsHuman(command.PlayerId);
+        var skipFog = planterIsAi && AiCanBookmark;
+        if (FogEnforced && !skipFog && !Fog.IsVisible(command.PlayerId, tx, ty)) {
+            return false;
+        }
+
+        if (!TacticalMarkCodec.TryParse(command.DefId, out var kind, out var note)) {
+            kind = TacticalMarkKind.Danger;
+            note = TacticalMarkCodec.Sanitize(command.DefId);
+        }
+
+        Marks.Spawn(command.PlayerId, PlayerFaction(command.PlayerId), tx, ty, kind, note);
+        LastWorldEvents.Add(("place", FixedVector2.FromTile(tx, ty), command.PlayerId));
+        return true;
+    }
+
+    private bool IsHuman(int playerId) {
+        foreach (var slot in ActivePlayers()) {
+            if (slot.PlayerId == playerId) {
+                return slot.IsHuman;
+            }
+        }
+
+        return playerId == 0;
+    }
+
+    private bool InsideEnemyHq(int planter, int tileX, int tileY) {
+        foreach (var building in Buildings.Alive) {
+            if (!building.IsComplete || Allied(planter, building.PlayerId) || !SkirmishKit.IsHq(building.DefId)) {
+                continue;
+            }
+
+            if (TacticalMarkRules.InHqKeepout(tileX, tileY, building.TileX, building.TileY, building.FootprintW, building.FootprintH)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void TickMarks() {
+        for (var i = Marks.Alive.Count - 1; i >= 0; i--) {
+            var mark = Marks.Alive[i];
+            mark.Remaining--;
+            if (mark.Remaining > 0) {
+                continue;
+            }
+
+            var pos = FixedVector2.FromTile(mark.TileX, mark.TileY);
+            LastWorldEvents.Add(("explode", pos, mark.PlayerId));
+            KillDecodingEngineers(mark);
+            Marks.Remove(mark);
+        }
+    }
+
+    private void KillDecodingEngineers(TacticalMarkState mark) {
+        _wreckKill.Clear();
+        foreach (var unit in Units.Alive) {
+            if (unit.WreckTicks > 0 || Allied(mark.PlayerId, unit.PlayerId)) {
+                continue;
+            }
+
+            if (!_data.Unit(unit.DefId).IsEngineer) {
+                continue;
+            }
+
+            if (!TacticalMarkRules.Beside(unit.Position.TileX, unit.Position.TileY, mark.TileX, mark.TileY)) {
+                continue;
+            }
+
+            _wreckKill.Add(unit);
+        }
+
+        for (var i = 0; i < _wreckKill.Count; i++) {
+            var unit = _wreckKill[i];
+            LastWorldEvents.Add(("explode", unit.Position, unit.PlayerId));
+            Units.Kill(unit);
+        }
     }
 
     public bool CanPlace(int tx, int ty, int footprint) {

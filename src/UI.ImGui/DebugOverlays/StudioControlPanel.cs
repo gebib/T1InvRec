@@ -104,6 +104,7 @@ internal static class StudioControlPanel {
 
         Header("Match", Match);
         Toggle(session, "Fog Of War", "fog", runtime.FogOfWar);
+        Toggle(session, "Ai Can Bookmark", "ai_can_bookmark", runtime.AiCanBookmark);
         Toggle(session, "Max Unit Limit 10k", "max_unit_limit_10k", UnitCaps.EnforceHard);
         Toggle(session, "Disable Cooldown", "disable_cooldown", runtime.DisableCooldown);
         Toggle(session, "God Mode", "god", false);

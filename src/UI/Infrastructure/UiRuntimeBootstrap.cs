@@ -162,7 +162,8 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         int viewHeight,
         float uiScale,
         int sidebarWidth,
-        Rectangle safeArea) {
+        Rectangle safeArea,
+        TacticalMarkComposer? marks = null) {
         if (_context is null || Host is null) {
             return;
         }
@@ -185,17 +186,24 @@ public sealed class UiRuntimeBootstrap : IDisposable {
         chat.SidebarWidth = sidebarWidth;
         chat.SafeArea = safeArea;
         _context.MenuTime += (float)gameTime.ElapsedGameTime.TotalSeconds;
-        _context.Typing = chat.Open;
+        _context.Typing = chat.Open || (marks?.Open ?? false);
         var input = _context.CaptureInput(screenSpace: true);
         chat.Update(_context, input);
+        marks?.Update(_context, input);
     }
 
-    public void DrawInGameChat(InGameChatController chat) {
-        if (_context is null || (!chat.Open && !chat.HasIdleInk)) {
+    public void DrawInGameChat(InGameChatController chat, TacticalMarkComposer? marks = null) {
+        if (_context is null) {
             return;
         }
 
-        DrawOverlay(chat.Draw, screenSpace: true);
+        if (chat.Open || chat.HasIdleInk) {
+            DrawOverlay(chat.Draw, screenSpace: true);
+        }
+
+        if (marks is { Open: true }) {
+            DrawOverlay(marks.Draw, screenSpace: true);
+        }
     }
 
     public void DrawOverlay(Action<UiContext> draw, SamplerState? sampler = null, bool screenSpace = false) {

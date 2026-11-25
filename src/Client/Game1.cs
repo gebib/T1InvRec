@@ -231,6 +231,7 @@ public class Game1 : Game {
                 var wantOpen = !_input.Stack.TerminalOpen;
                 if (wantOpen) {
                     CloseChat();
+                    _match.MarkComposer.Close();
                 }
 
                 InputRouter.ToggleTerminal(_input.Stack);
@@ -245,6 +246,7 @@ public class Game1 : Game {
 
             if (evt.Action == InputAction.Chat) {
                 if (!_chat.Open && !_chat.HoldClosed) {
+                    _match.MarkComposer.Close();
                     OpenChat(team: false);
                 }
 
@@ -253,6 +255,7 @@ public class Game1 : Game {
 
             if (evt.Action == InputAction.TeamChat) {
                 if (!_chat.Open && !_chat.HoldClosed) {
+                    _match.MarkComposer.Close();
                     OpenChat(team: true);
                 }
 
@@ -321,6 +324,7 @@ public class Game1 : Game {
             _match.ShowCollisionBox = _dev.Runtime.ShowCollisionBox;
             _match.PanUnbound = _dev.Runtime.PanUnbound;
             _match.FogOfWar = _dev.Runtime.FogOfWar;
+            _match.AiCanBookmark = _dev.Runtime.AiCanBookmark;
             _match.HearEnemyBaseControl = _dev.Runtime.HearEnemyBaseControl;
             _match.DisableCooldowns = _dev.Runtime.DisableCooldown;
             _match.AutoSkirmish = _dev.Runtime.AutoSkirmish;
@@ -360,12 +364,21 @@ public class Game1 : Game {
                     vp.Height,
                     _match.UiScale,
                     _match.Hud.SidebarWidth,
-                    _match.ChatSafeArea());
+                    _match.ChatSafeArea(),
+                    _match.MarkComposer);
                 if (_chat.HoldClosed && DeviceInput.Keyboard().IsKeyUp(Keys.Enter)) {
                     _chat.ReleaseHoldClosed();
                 }
 
-                if (!_chat.Open && _input.Stack.Top == InputContext.Text) {
+                if (_match.MarkComposerOpen && _chat.Open) {
+                    _chat.Close();
+                }
+
+                if ((_chat.Open || _match.MarkComposerOpen) && !_input.Stack.TextOpen) {
+                    _input.Stack.Push(InputContext.Text);
+                }
+
+                if (!_chat.Open && !_match.MarkComposerOpen && _input.Stack.Top == InputContext.Text) {
                     _input.Stack.TryPop(InputContext.Text);
                 }
             }
@@ -417,7 +430,7 @@ public class Game1 : Game {
                 _ui.DrawPause();
             }
 
-            _ui.DrawInGameChat(_chat);
+            _ui.DrawInGameChat(_chat, _match.MarkComposer);
         } else if (_shell.ShowsLoading) {
             _ui.DrawOverlay(ctx => ShellOverlays.DrawLoading(ctx, _shell.LoadingMessage));
         }
@@ -469,9 +482,11 @@ public class Game1 : Game {
         switch (result) {
             case PauseOrBackResult.CloseTerminal:
             case PauseOrBackResult.CloseText:
+                _match.MarkComposer.Close();
                 CloseChat();
                 break;
             case PauseOrBackResult.PauseGameplay:
+                _match.MarkComposer.Close();
                 CloseChat();
                 _shell.EnterPause();
                 _ui.EnterPause();
@@ -621,7 +636,7 @@ public class Game1 : Game {
 
     private void ApplyInputBase() {
         var terminal = _input.Stack.TerminalOpen;
-        var text = _chat.Open;
+        var text = _chat.Open || _match.MarkComposerOpen;
         _input.Stack.SetBase(_shell.BaseInputContext);
         if (_shell.ShowsPauseChrome) {
             _input.Stack.Push(InputContext.Pause);
@@ -1049,6 +1064,11 @@ public class Game1 : Game {
             return;
         }
 
+        if (_match.MarkComposerOpen) {
+            _match.MarkComposer.AcceptString(text);
+            return;
+        }
+
         _ui.Host?.AcceptText(text);
     }
 
@@ -1064,6 +1084,11 @@ public class Game1 : Game {
 
         if (_chat.Open) {
             _chat.AcceptChar(character);
+            return;
+        }
+
+        if (_match.MarkComposerOpen) {
+            _match.MarkComposer.AcceptChar(character);
             return;
         }
 
@@ -1102,6 +1127,10 @@ public class Game1 : Game {
             return true;
         }
 
+        if (_match.MarkComposer.BlocksPointer(screen)) {
+            return true;
+        }
+
         var profiler = _editor.OverlayBounds;
         return profiler.Width > 0 && profiler.Contains(screen);
     }
@@ -1109,6 +1138,10 @@ public class Game1 : Game {
     private Rectangle PointerBlockAt(Point screen) {
         if (_chat.HitBounds.Width > 0 && _chat.HitBounds.Contains(screen)) {
             return _chat.HitBounds;
+        }
+
+        if (_match.MarkComposer.BlocksPointer(screen)) {
+            return _match.MarkComposer.Bounds;
         }
 
         var profiler = _editor.OverlayBounds;

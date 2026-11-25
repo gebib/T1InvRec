@@ -31,7 +31,8 @@ public readonly struct StateChecksum {
         ProductionBook? orders = null,
         ContainerStore? containers = null,
         BridgeStore? bridges = null,
-        SuperweaponWorld? superweapons = null) {
+        SuperweaponWorld? superweapons = null,
+        TacticalMarkStore? marks = null) {
         unchecked {
             var h = 2166136261u;
             Mix(ref h, (uint)tick);
@@ -86,6 +87,20 @@ public readonly struct StateChecksum {
             }
 
             superweapons?.MixChecksum(ref h);
+
+            if (marks is not null) {
+                foreach (var mark in marks.Alive) {
+                    Mix(ref h, (uint)mark.Id.Value);
+                    Mix(ref h, (uint)mark.PlayerId);
+                    Mix(ref h, (uint)mark.TileX);
+                    Mix(ref h, (uint)mark.TileY);
+                    Mix(ref h, (uint)mark.Kind);
+                    Mix(ref h, (uint)mark.Remaining);
+                    foreach (var c in mark.Note) {
+                        Mix(ref h, c);
+                    }
+                }
+            }
 
             return new StateChecksum(tick, (int)h);
         }

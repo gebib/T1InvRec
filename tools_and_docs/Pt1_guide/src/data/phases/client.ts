@@ -210,7 +210,7 @@ export const PHASE_PT04: Phase = {
         "pt04-t3",
         "Register module commands as those systems exist (table).",
         H,
-        "When fog exists, Fog Of War turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu. Render: Debug Hud is the SpriteBatch telemetry overlay from boot; ~ opens the live ImGui Studio Profiler (does not pause the match). Window X hides it. set_default_window_size [hd | 2k | widthxheight] sets the OS game window size (applied now, persisted as the next-launch default; drag-resize is not remembered). Scale: max_unit_limit_10k [isEnabled] (default true) enforces the 10,000 living-unit hard cap. reset [game] [debug] [profiler] [all] deletes those local saves.",
+        "When fog exists, Fog Of War turns the overlay on or off. Unknown names print an error. No crash. Commands that need a match say so if used on the menu. Render: Debug Hud is the SpriteBatch telemetry overlay from boot; ~ opens the live ImGui Studio Profiler (does not pause the match). Window X hides it. set_default_window_size [hd | 2k | widthxheight] sets the OS game window size (applied now, persisted as the next-launch default; drag-resize is not remembered). Scale: max_unit_limit_10k [isEnabled] (default true) enforces the 10,000 living-unit hard cap. reset [game] [debug] [profiler] [all] deletes those local saves. Studio-only: ai_can_bookmark [isEnabled] lets AI plant tactical marks near the human HQ (including under fog); off by default.",
       ),
       todo(
         "pt04-t4",

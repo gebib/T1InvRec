@@ -1,3 +1,5 @@
+using T1InvRec.Data.Enums;
+using T1InvRec.Data.Gameplay;
 using T1InvRec.Sim.Core;
 
 namespace T1InvRec.Sim.Snapshots;
@@ -170,6 +172,30 @@ public readonly struct SnapshotSwBolt {
     public int Size { get; }
 }
 
+public readonly struct SnapshotTacticalMark {
+    public SnapshotTacticalMark(EntityId id, int playerId, FactionId faction, int tileX, int tileY, TacticalMarkKind kind, int hp, int maxHp, string note) {
+        Id = id;
+        PlayerId = playerId;
+        Faction = faction;
+        TileX = tileX;
+        TileY = tileY;
+        Kind = kind;
+        Hp = hp;
+        MaxHp = maxHp;
+        Note = note ?? "";
+    }
+
+    public EntityId Id { get; }
+    public int PlayerId { get; }
+    public FactionId Faction { get; }
+    public int TileX { get; }
+    public int TileY { get; }
+    public TacticalMarkKind Kind { get; }
+    public int Hp { get; }
+    public int MaxHp { get; }
+    public string Note { get; }
+}
+
 /// <summary>Immutable-enough view of sim state after a tick.</summary>
 public sealed class SimSnapshot {
     public int Tick { get; init; }
@@ -190,6 +216,7 @@ public sealed class SimSnapshot {
     public IReadOnlyList<SnapshotContainer> Containers { get; init; } = [];
     public IReadOnlyList<SnapshotBridge> Bridges { get; init; } = [];
     public IReadOnlyList<SnapshotSwBolt> SuperweaponBolts { get; init; } = [];
+    public IReadOnlyList<SnapshotTacticalMark> Marks { get; init; } = [];
     public IReadOnlyList<(int X, int Y)> ClearedTrees { get; init; } = [];
     public IReadOnlyList<bool> HasRadar { get; init; } = [];
     public IReadOnlyList<string?> ReadyToPlace { get; init; } = [];
@@ -229,6 +256,7 @@ public sealed class SimSnapshot {
             Containers = Containers,
             Bridges = Bridges,
             SuperweaponBolts = SuperweaponBolts,
+            Marks = Marks,
             ClearedTrees = ClearedTrees,
             HasRadar = HasRadar,
             ReadyToPlace = ReadyToPlace,

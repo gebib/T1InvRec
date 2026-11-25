@@ -85,7 +85,10 @@ public sealed class RtsInputController {
     public event Action<Ra2Tab>? TabRequested;
     public event Action? HomeCamera;
     public event Action<int>? HudWheel;
+    public event Action<FixedVector2, Point>? TacticalMarkRequested;
     public bool PointerOverBuildGrid { get; set; }
+    /// <summary>When true, enemy marks in unrevealed tiles are not hovered.</summary>
+    public bool FogOverlay { get; set; } = true;
     /// <summary>Keyboard and screen-edge pan (1–10). Mouse-wheel zoom and drag-pan are not scaled.</summary>
     public int PanSpeed { get; set; } = 1;
 
@@ -917,8 +920,11 @@ public sealed class RtsInputController {
                 DiplomacyOpen = !DiplomacyOpen;
                 break;
             case InputAction.Beacon:
-                Beacons.Add(dest);
-                _lastAction = dest;
+                if (!overHud && !overMinimap) {
+                    TacticalMarkRequested?.Invoke(dest, new Point(mouse.X, mouse.Y));
+                    _lastAction = dest;
+                }
+
                 break;
             case InputAction.Deploy:
                 foreach (var id in Selected) {
@@ -1412,6 +1418,44 @@ public sealed class RtsInputController {
             } else if (pos.Y >= enemyY) {
                 enemyY = pos.Y;
                 hoverEnemy = building.Id.Value;
+            }
+        }
+
+        foreach (var mark in snapshot.Marks) {
+            var friendly = mark.PlayerId == localPlayer || sim.Allied(localPlayer, mark.PlayerId);
+            if (FogOverlay && !friendly && !snapshot.IsFogVisible(localPlayer, mark.TileX, mark.TileY, snapshot.MapWidth)) {
+                continue;
+            }
+
+            var wx = WorldCoords.TileCenterFixed(mark.TileX);
+            var wy = WorldCoords.TileCenterFixed(mark.TileY);
+            var pos = camera.WorldToView(wx, wy, vw, vh);
+            var scale = camera.ViewScale;
+            var hit = new Rectangle(
+                (int)MathF.Round(pos.X - 10 * scale),
+                (int)MathF.Round(pos.Y - 36 * scale),
+                Math.Max(8, (int)MathF.Round(20 * scale)),
+                Math.Max(12, (int)MathF.Round(40 * scale)));
+            if (!hit.Contains(mx, my)) {
+                continue;
+            }
+
+            if (friendly) {
+                if (pos.Y >= ownY) {
+                    ownY = pos.Y;
+                    hoverOwn = mark.Id.Value;
+                }
+
+                if (mark.PlayerId == localPlayer && pos.Y >= selfY) {
+                    selfY = pos.Y;
+                    hoverSelf = mark.Id.Value;
+                } else if (mark.PlayerId != localPlayer && pos.Y >= allyY) {
+                    allyY = pos.Y;
+                    hoverAlly = mark.Id.Value;
+                }
+            } else if (pos.Y >= enemyY) {
+                enemyY = pos.Y;
+                hoverEnemy = mark.Id.Value;
             }
         }
     }

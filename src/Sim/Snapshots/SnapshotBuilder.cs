@@ -28,6 +28,7 @@ public sealed class SnapshotBuilder {
     private readonly List<SnapshotContainer>[] _boxes = [new(8), new(8)];
     private readonly List<SnapshotBridge>[] _bridges = [new(8), new(8)];
     private readonly List<SnapshotSwBolt>[] _bolts = [new(4), new(4)];
+    private readonly List<SnapshotTacticalMark>[] _marks = [new(8), new(8)];
     private readonly List<(int X, int Y)>[] _trees = [new(8), new(8)];
     private readonly SnapshotSpatial[] _spatial = [new(), new()];
 
@@ -45,7 +46,8 @@ public sealed class SnapshotBuilder {
         ProductionBook orders,
         ContainerStore? containers = null,
         BridgeStore? bridges = null,
-        SuperweaponWorld? superweapons = null) {
+        SuperweaponWorld? superweapons = null,
+        TacticalMarkStore? marks = null) {
         var slot = _flip;
         _flip ^= 1;
         var unitSnaps = _units[slot];
@@ -145,6 +147,7 @@ public sealed class SnapshotBuilder {
             Containers = FillContainers(slot, containers),
             Bridges = FillBridges(slot, bridges),
             SuperweaponBolts = FillBolts(slot, superweapons),
+            Marks = FillMarks(slot, marks),
             ClearedTrees = FillTrees(slot, superweapons),
             HasRadar = radar,
             Spatial = spatial
@@ -188,6 +191,21 @@ public sealed class SnapshotBuilder {
 
         foreach (var b in superweapons.Bolts) {
             list.Add(new SnapshotSwBolt(b.Kind, b.PlayerId, b.Position.X, b.Position.Y, b.Size));
+        }
+
+        return list;
+    }
+
+    private IReadOnlyList<SnapshotTacticalMark> FillMarks(int slot, TacticalMarkStore? marks) {
+        var list = _marks[slot];
+        list.Clear();
+        if (marks is null) {
+            return list;
+        }
+
+        foreach (var m in marks.Alive) {
+            list.Add(new SnapshotTacticalMark(
+                m.Id, m.PlayerId, m.Faction, m.TileX, m.TileY, m.Kind, m.Remaining, m.MaxHp, m.Note));
         }
 
         return list;

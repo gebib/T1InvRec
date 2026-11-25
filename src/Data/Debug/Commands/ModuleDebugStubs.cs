@@ -203,6 +203,28 @@ public static class AiDebugCommands {
 
             ctx.NotImplementedYet("ai");
         });
+        registry.Register(
+            "ai_can_bookmark",
+            "ai_can_bookmark [isEnabled]",
+            "Studio test: AI plants tactical marks near the human HQ (including under fog). Off by default.",
+            "AI",
+            SetAiCanBookmark);
+    }
+
+    private static void SetAiCanBookmark(DebugCommandContext ctx) {
+        if (ctx.Args.Count == 0) {
+            ctx.Print("ai_can_bookmark: " + CoreDebugCommands.Flag(ctx.Runtime.AiCanBookmark));
+            return;
+        }
+
+        var parsed = DebugLineParser.ParseToggle(ctx.Args[0]);
+        if (parsed is null) {
+            ctx.PrintError("usage: ai_can_bookmark [isEnabled]");
+            return;
+        }
+
+        ctx.Runtime.AiCanBookmark = parsed.Value;
+        ctx.Print("ai_can_bookmark: " + CoreDebugCommands.Flag(parsed.Value));
     }
 }
 

@@ -132,6 +132,8 @@ public sealed class DebugRuntimeState {
     public bool FogOfWar { get; set; }
     /// <summary>When true, skip weapon and superweapon cooldown waits.</summary>
     public bool DisableCooldown { get; set; }
+    /// <summary>Studio-only: AI plants tactical marks (including under fog). Off by default.</summary>
+    public bool AiCanBookmark { get; set; }
     /// <summary>When true, play enemy base-control VO (training, construction complete, etc.). Off by default.</summary>
     public bool HearEnemyBaseControl { get; set; }
     /// <summary>When true, skip menus on boot and launch the default local skirmish.</summary>
