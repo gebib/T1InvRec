@@ -27,6 +27,7 @@ public static class InputLayoutStore {
                 EnsurePauseOrBackText(loaded);
                 EnsureMouseBrowseButtons(loaded);
                 EnsureBookmarkRecall(loaded);
+                EnsureMarqueeBinds(loaded);
                 ChatBinds.EnsureConventions(loaded);
                 return loaded;
             }
@@ -37,6 +38,7 @@ public static class InputLayoutStore {
         EnsurePauseOrBackText(defaults);
         EnsureMouseBrowseButtons(defaults);
         EnsureBookmarkRecall(defaults);
+        EnsureMarqueeBinds(defaults);
         ChatBinds.EnsureConventions(defaults);
         var writePath = WriteTarget(contentHintRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(writePath)!);
@@ -120,6 +122,50 @@ public static class InputLayoutStore {
         }
 
         existing.Contexts.RemoveAll(context => context == InputContext.Gameplay);
+    }
+
+    /// <summary>
+    ///     LMB-drag boxes; MMB-drag lassos. Layouts that still have the previous
+    ///     default pair (lasso on Left, box on Middle) are swapped back.
+    /// </summary>
+    public static void EnsureMarqueeBinds(InputLayout layout) {
+        var leftHoldLasso = PlainMouseHold(layout, InputAction.LassoSelect, "Left");
+        var middleHoldBox = PlainMouseHold(layout, InputAction.BoxSelect, "Middle");
+        var leftHoldBox = PlainMouseHold(layout, InputAction.BoxSelect, "Left");
+        var middleHoldLasso = PlainMouseHold(layout, InputAction.LassoSelect, "Middle");
+        if (leftHoldLasso is not null && middleHoldBox is not null && leftHoldBox is null && middleHoldLasso is null) {
+            leftHoldLasso.Mouse = "Middle";
+            middleHoldBox.Mouse = "Left";
+        }
+
+        if (!layout.Bindings.Any(b => b.Action == InputAction.LassoSelect && !InputChord.IsEmpty(b))) {
+            layout.Bindings.Add(new InputBinding {
+                Action = InputAction.LassoSelect,
+                Mouse = "Middle",
+                Hold = true,
+                Contexts = [InputContext.Gameplay]
+            });
+        }
+
+        if (!layout.Bindings.Any(b => b.Action == InputAction.BoxSelect && !InputChord.IsEmpty(b))) {
+            layout.Bindings.Add(new InputBinding {
+                Action = InputAction.BoxSelect,
+                Mouse = "Left",
+                Hold = true,
+                Contexts = [InputContext.Gameplay]
+            });
+        }
+    }
+
+    private static InputBinding? PlainMouseHold(InputLayout layout, InputAction action, string mouse) {
+        return layout.Bindings.FirstOrDefault(b =>
+            b.Action == action
+            && string.Equals(b.Mouse, mouse, StringComparison.OrdinalIgnoreCase)
+            && b.Hold
+            && !b.Ctrl
+            && !b.Shift
+            && !b.Alt
+            && string.IsNullOrEmpty(b.Key));
     }
 
     /// <summary>F1–F12 jump to a Ctrl+F bookmark. GDD only names the set chord.</summary>

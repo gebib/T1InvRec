@@ -6,6 +6,7 @@ namespace T1InvRec.Data.Input;
 public enum InputAction {
     Select,
     BoxSelect,
+    LassoSelect,
     Command,
     DeployConfirm,
     Pan,

@@ -83,6 +83,7 @@ public sealed class BindingClashTests {
         Assert.Contains(conflicts, b => b.Action == InputAction.Select);
         Assert.Contains(conflicts, b => b.Action == InputAction.BoxSelect);
         Assert.Contains(conflicts, b => b.Action == InputAction.Command);
+        Assert.DoesNotContain(conflicts, b => b.Action == InputAction.LassoSelect);
         Assert.DoesNotContain(conflicts, b => b.Action == InputAction.Pan);
         Assert.DoesNotContain(conflicts, b => b.Action == InputAction.Stop);
     }

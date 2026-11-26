@@ -278,6 +278,7 @@ public sealed class InputLabels {
         ["ui.text_action.redo"] = "Redo",
         ["ui.bind.select"] = "Select",
         ["ui.bind.box_select"] = "Box select",
+        ["ui.bind.lasso_select"] = "Lasso select",
         ["ui.bind.command"] = "Command",
         ["ui.bind.deploy_confirm"] = "Deploy confirm",
         ["ui.bind.pan"] = "Pan camera",

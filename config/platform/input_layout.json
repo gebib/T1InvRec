@@ -138,6 +138,20 @@
       ]
     },
     {
+      "action": "LassoSelect",
+      "key": "",
+      "mouse": "Middle",
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "hold": true,
+      "taps": 1,
+      "slot": 0,
+      "contexts": [
+        "Gameplay"
+      ]
+    },
+    {
       "action": "BoxSelect",
       "key": "",
       "mouse": "Left",

@@ -58,8 +58,8 @@ public sealed class OptionsScreen : UiScreen {
     private readonly UiButton _confirmNo = new();
     private readonly UiFocusList _focus = new();
     private readonly UiHotspot[] _bindSpots = Enumerable.Range(0, 16).Select(_ => new UiHotspot()).ToArray();
-    private readonly UiHotspot[] _mouseSpots = [new(), new(), new()];
-    private readonly UiHotspot[] _legendSpots = Enumerable.Range(0, 4).Select(_ => new UiHotspot()).ToArray();
+    private readonly UiHotspot[] _mouseSpots = [new(), new(), new(), new()];
+    private readonly UiHotspot[] _legendSpots = Enumerable.Range(0, 5).Select(_ => new UiHotspot()).ToArray();
     private readonly UiHotspot _menuListSpot = new();
     private readonly UiScrollBar _bindBar = new();
     public event Action? Closed;
@@ -524,6 +524,7 @@ public sealed class OptionsScreen : UiScreen {
         _mouseSpots[0].Bounds = MouseHit(art, 0.18f, 0.08f, 0.34f, 0.28f);
         _mouseSpots[1].Bounds = MouseHit(art, 0.52f, 0.08f, 0.34f, 0.28f);
         _mouseSpots[2].Bounds = MouseHit(art, 0.40f, 0.04f, 0.20f, 0.16f);
+        _mouseSpots[3].Bounds = MouseHit(art, 0.40f, 0.16f, 0.20f, 0.14f);
     }
 
     private static Rectangle MouseHit(Rectangle art, float x, float y, float w, float h) {
@@ -780,6 +781,7 @@ public sealed class OptionsScreen : UiScreen {
         }
 
         DrawMouseCallout(context, 1, MouseAnchor(art, 0.34f, 0.22f), new Rectangle(MousePanel.X + 12, art.Y + 36, 170, 22), "ui.options.mouse.lmb");
+        DrawMouseCallout(context, 4, MouseAnchor(art, 0.50f, 0.22f), new Rectangle(MousePanel.X + 12, art.Y + 8, 170, 22), "ui.options.mouse.mmb");
         DrawMouseCallout(context, 2, MouseAnchor(art, 0.66f, 0.22f), new Rectangle(art.Right + 8, art.Y + 36, 200, 22), "ui.options.mouse.rmb");
         DrawMouseCallout(context, 3, MouseAnchor(art, 0.50f, 0.12f), new Rectangle(art.Right + 8, art.Y - 4, 200, 22), "ui.options.mouse.wheel");
     }
@@ -799,7 +801,7 @@ public sealed class OptionsScreen : UiScreen {
 
     private static Rectangle MouseArt() {
         const int width = 188;
-        const int height = 350;
+            const int height = 318;
         return new Rectangle(
             MousePanel.X + (MousePanel.Width - width) / 2,
             MousePanel.Bottom - height - 16,
@@ -808,21 +810,23 @@ public sealed class OptionsScreen : UiScreen {
     }
 
     private static Rectangle MouseLegendRow(int index) {
-        return new Rectangle(MousePanel.X + 16, MousePanel.Y + 118 + index * 28, MousePanel.Width - 32, 26);
+        return new Rectangle(MousePanel.X + 16, MousePanel.Y + 118 + index * 24, MousePanel.Width - 32, 22);
     }
 
     private static int MouseLegendPart(int index) {
         return index switch {
-            2 => 2,
-            3 => 3,
+            2 => 4,
+            3 => 2,
+            4 => 3,
             _ => 1
         };
     }
 
     private static int MouseSpotLegend(int spot) {
         return spot switch {
-            1 => 2,
-            2 => 3,
+            1 => 3,
+            2 => 4,
+            3 => 2,
             _ => 0
         };
     }
@@ -876,7 +880,8 @@ public sealed class OptionsScreen : UiScreen {
         return index switch {
             0 => "ui.options.mouse.select",
             1 => "ui.options.mouse.box_select",
-            2 => "ui.options.mouse.pan",
+            2 => "ui.options.mouse.lasso_select",
+            3 => "ui.options.mouse.pan",
             _ => "ui.options.mouse.zoom"
         };
     }
@@ -1162,7 +1167,8 @@ public sealed class OptionsScreen : UiScreen {
         return index switch {
             0 => InputAction.Select,
             1 => InputAction.BoxSelect,
-            2 => InputAction.Pan,
+            2 => InputAction.LassoSelect,
+            3 => InputAction.Pan,
             _ => InputAction.Zoom
         };
     }

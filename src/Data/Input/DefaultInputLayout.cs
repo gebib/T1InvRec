@@ -26,6 +26,7 @@ public static class DefaultInputLayout {
         // 9.1 Mouse
         BindMouse(layout, InputAction.Select, "Left", game);
         BindMouse(layout, InputAction.BoxSelect, "Left", game, hold: true);
+        BindMouse(layout, InputAction.LassoSelect, "Middle", game, hold: true);
         BindMouse(layout, InputAction.Command, "Left", game);
         BindMouse(layout, InputAction.DeployConfirm, "Left", game);
         BindMouse(layout, InputAction.Pan, "Right", game, hold: true);

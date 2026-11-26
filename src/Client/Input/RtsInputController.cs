@@ -22,10 +22,10 @@ namespace T1InvRec.Client.Input;
  * File: src/Client/Input/RtsInputController.cs
  *
  * In-match orders from the GDD §9 action map (DefaultInputLayout / InputMap).
- * LMB select / box / command. With two or more units selected, LMB-drag paints a
- * formation line; units wait until mouse-up. A new stroke while older ghosts still
- * live splits the selection evenly across every remaining line. Ctrl+LMB force-fires
- * the clicked ground until a new order. Ghosts fade out after ten seconds.
+ * LMB select / box / command. Empty (or 1-unit) LMB-drag is the axis-aligned
+ * box; 2+ selected LMB-drag paints a formation line. MMB-drag paints a freehand
+ * lasso (open lime dashes; the loop closes on release). Marquees resolve on
+ * mouse-up, never on click.
  */
 
 /// <summary>In-match RTS input driven by the GDD action map.</summary>
@@ -41,6 +41,13 @@ public sealed class RtsInputController {
     private readonly List<int> _boxHits = [];
     private readonly List<FormationLine.Ghost> _formPaint = [];
     private readonly List<FormationLine.Stamp> _formLiveDots = [];
+    private bool _lassoDrawing;
+    private bool _lassoStroke;
+    private Point? _lassoOrigin;
+    private readonly List<FormationLine.Point> _lassoWorld = [];
+    private readonly List<FormationLine.Ghost> _lassoPaint = [];
+    private int _lassoTipX;
+    private int _lassoTipY;
     private readonly HashSet<long> _formCells = [];
     private readonly List<int> _formSquad = [];
     private readonly Dictionary<int, FormStroke?> _formHome = [];
@@ -77,6 +84,7 @@ public sealed class RtsInputController {
     public int HoveredId { get; private set; } = -1;
     public bool PlacingBuilding => PlaceDefId is not null;
     public IReadOnlyList<FormationLine.Ghost> FormationGhosts => _formPaint;
+    public IReadOnlyList<FormationLine.Ghost> LassoGhosts => _lassoPaint;
 
     public event Action<IReadOnlyList<string>>? UnitSelectedBark;
     public event Action<IReadOnlyList<string>>? MoveBark;
@@ -309,8 +317,23 @@ public sealed class RtsInputController {
                 }
             }
 
-            if (evt.Action == InputAction.BoxSelect && evt.Kind == InputEventKind.Held && _boxStart is { } start) {
-                if (Math.Abs(mouse.X - start.X) >= 8 || Math.Abs(mouse.Y - start.Y) >= 8) {
+            if (evt.Action == InputAction.LassoSelect && evt.Kind == InputEventKind.Held
+                && !_formDrawing && _boxStart is null
+                && PlaceDefId is null && !RepairMode && !SellMode && !overHud) {
+                _lassoOrigin ??= new Point(mouse.X, mouse.Y);
+                _lassoDrawing = true;
+                if (_lassoOrigin is { } lassoAt
+                    && (Math.Abs(mouse.X - lassoAt.X) >= 8 || Math.Abs(mouse.Y - lassoAt.Y) >= 8)) {
+                    _lassoStroke = true;
+                }
+            }
+
+            if (evt.Action == InputAction.BoxSelect && evt.Kind == InputEventKind.Held
+                && !_formDrawing && !_lassoDrawing
+                && PlaceDefId is null && !RepairMode && !SellMode && !overHud) {
+                _boxStart ??= new Point(mouse.X, mouse.Y);
+                if (_boxStart is { } start
+                    && (Math.Abs(mouse.X - start.X) >= 8 || Math.Abs(mouse.Y - start.Y) >= 8)) {
                     _boxDrag = true;
                 }
             }
@@ -323,13 +346,17 @@ public sealed class RtsInputController {
             Cursor = RtsCursorKind.Pan;
         } else {
             _panOrigin = null;
-            if (_boxDrag && PlaceDefId is null && !RepairMode && !SellMode && !_formStroke) {
+            if (_boxDrag && PlaceDefId is null && !RepairMode && !SellMode && !_formStroke && !_lassoStroke) {
                 Cursor = RtsCursorKind.Box;
             }
         }
 
         if (_formStroke) {
             Cursor = RtsCursorKind.Move;
+        }
+
+        if (_lassoStroke) {
+            Cursor = RtsCursorKind.Box;
         }
 
         if (_waypointHeld && !waypointNow) {
@@ -360,6 +387,26 @@ public sealed class RtsInputController {
             _clickClosed = true;
         }
 
+        if (_lassoDrawing && mouse.MiddleButton == ButtonState.Pressed) {
+            if (_lassoOrigin is { } lassoFrom
+                && !_lassoStroke
+                && (Math.Abs(mouse.X - lassoFrom.X) >= 8 || Math.Abs(mouse.Y - lassoFrom.Y) >= 8)) {
+                _lassoStroke = true;
+            }
+
+            if (_lassoStroke) {
+                SampleLasso(camera, mouse, worldVw, viewportHeight);
+                RefreshLassoPaint();
+            }
+        } else if (_lassoDrawing && mouse.MiddleButton != ButtonState.Pressed) {
+            CommitLasso(data, snapshot, camera, mouse, worldVw, viewportHeight, Friendly);
+        }
+
+        if (_boxStart is not null && mouse.LeftButton != ButtonState.Pressed && !_clickClosed && !_formDrawing) {
+            FinishLeftClick(sim, data, snapshot, camera, bus, localPlayer, dest, hoverEnemy, hoverOwn, overHud, overMinimap, mouse, worldVw, viewportHeight, Friendly);
+            _clickClosed = true;
+        }
+
         AgeFormationGhosts(snapshot);
 
         if (_followId is { } follow && snapshot.Units.Any(u => u.Id.Value == follow)) {
@@ -379,6 +426,7 @@ public sealed class RtsInputController {
         _formOrigin = null;
         _formWorld.Clear();
         RefreshFormationPaint();
+        CancelLassoStroke();
         _rmbWasDown = false;
         _rmbOrigin = null;
         _rmbDragged = false;
@@ -441,6 +489,56 @@ public sealed class RtsInputController {
         _formOrigin = null;
         _formWorld.Clear();
         RefreshFormationPaint();
+    }
+
+    private bool SampleLasso(IsometricCamera camera, MouseState mouse, int worldVw, int vh) {
+        var world = camera.ScreenToWorld(mouse.X, mouse.Y, worldVw, vh);
+        _lassoTipX = world.WorldX;
+        _lassoTipY = world.WorldY;
+        return FormationLine.TryAppend(_lassoWorld, _lassoTipX, _lassoTipY);
+    }
+
+    private List<FormationLine.Point> LiveLasso() {
+        return FormationLine.Paint(_lassoWorld, _lassoTipX, _lassoTipY);
+    }
+
+    private void CancelLassoStroke() {
+        _lassoDrawing = false;
+        _lassoStroke = false;
+        _lassoOrigin = null;
+        _lassoWorld.Clear();
+        _lassoPaint.Clear();
+    }
+
+    private void CommitLasso(
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        IsometricCamera camera,
+        MouseState mouse,
+        int worldVw,
+        int vh,
+        Func<int, bool> friendly) {
+        SampleLasso(camera, mouse, worldVw, vh);
+        var stroke = _lassoStroke;
+        var raw = stroke ? LiveLasso() : null;
+        CancelLassoStroke();
+        if (raw is not null && LassoSelect.CanSelect(raw)) {
+            Selected.Clear();
+            CollectLasso(data, snapshot, LassoSelect.Closed(raw), friendly);
+            if (Selected.Count > 0) {
+                BarkSelection(snapshot, UnitSelectedBark);
+            }
+        }
+    }
+
+    private void RefreshLassoPaint() {
+        _lassoPaint.Clear();
+        if (!_lassoStroke || _lassoWorld.Count == 0) {
+            return;
+        }
+
+        // Open stroke only — the closing chord is applied on release, not while dragging.
+        _lassoPaint.Add(new FormationLine.Ghost(LiveLasso(), 1f, []));
     }
 
     private void CommitFormation(
@@ -760,7 +858,7 @@ public sealed class RtsInputController {
             case InputAction.Select:
             case InputAction.Command:
             case InputAction.DeployConfirm:
-                if (!_formDrawing) {
+                if (!_formDrawing && !_lassoDrawing) {
                     BeginLeft(sim, data, snapshot, camera, bus, localPlayer, dest, overHud, overMinimap, mouse);
                 }
 
@@ -1033,6 +1131,7 @@ public sealed class RtsInputController {
         }
 
         _boxStart = new Point(mouse.X, mouse.Y);
+        _boxDrag = false;
     }
 
     private void FinishLeftClick(
@@ -1066,33 +1165,35 @@ public sealed class RtsInputController {
             }
         }
 
-        if (_lmbConsumed) {
+        if (_boxStart is not null) {
+            if (mouse.LeftButton == ButtonState.Pressed) {
+                return;
+            }
+
+            var drag = _boxDrag;
+            var start = _boxStart.Value;
             _boxStart = null;
             _boxDrag = false;
+            if (drag) {
+                if (!overHud) {
+                    Selected.Clear();
+                    CollectBox(data, snapshot, camera, Normalize(start, new Point(mouse.X, mouse.Y)), worldVw, vh, friendly);
+                    if (Selected.Count > 0) {
+                        BarkSelection(snapshot, UnitSelectedBark);
+                    }
+                }
+
+                return;
+            }
+        }
+
+        if (_lmbConsumed) {
             return;
         }
 
         if (overHud) {
-            _boxStart = null;
-            _boxDrag = false;
             return;
         }
-
-        if (_boxDrag && _boxStart is { } start) {
-            Selected.Clear();
-            var rect = Normalize(start, new Point(mouse.X, mouse.Y));
-            CollectBox(data, snapshot, camera, rect, worldVw, vh, friendly);
-            if (Selected.Count > 0) {
-                BarkSelection(snapshot, UnitSelectedBark);
-            }
-
-            _boxStart = null;
-            _boxDrag = false;
-            return;
-        }
-
-        _boxStart = null;
-        _boxDrag = false;
 
         if (hoverOwn >= 0) {
             Selected.Clear();
@@ -1173,6 +1274,40 @@ public sealed class RtsInputController {
                 BuildingFootprint.WorldY(building.TileY, building.FootprintH),
                 worldVw, vh);
             if (rect.Intersects(SpriteHitCache.DestRect(pos, origin, source.Width, source.Height, camera.ViewScale))) {
+                Selected.Add(building.Id.Value);
+            }
+        }
+    }
+
+    private void CollectLasso(
+        DefinitionRegistry data,
+        SimSnapshot snapshot,
+        List<FormationLine.Point> poly,
+        Func<int, bool> friendly) {
+        _ = data;
+        LassoSelect.Bounds(poly, out var minX, out var minY, out var maxX, out var maxY);
+        var pad = WorldMetrics.UnitsPerTile;
+        SelectionScan.CollectWorldAabb(
+            snapshot.Units, snapshot.Spatial, minX - pad, minY - pad, maxX + pad, maxY + pad, friendly, _boxHits);
+        for (var i = 0; i < _boxHits.Count; i++) {
+            var unit = snapshot.Units[_boxHits[i]];
+            if (!friendly(unit.PlayerId)) {
+                continue;
+            }
+
+            if (LassoSelect.Contains(poly, unit.X, unit.Y)) {
+                Selected.Add(unit.Id.Value);
+            }
+        }
+
+        foreach (var building in snapshot.Buildings) {
+            if (!friendly(building.PlayerId)) {
+                continue;
+            }
+
+            var x = BuildingFootprint.WorldX(building.TileX, building.FootprintW);
+            var y = BuildingFootprint.WorldY(building.TileY, building.FootprintH);
+            if (LassoSelect.Contains(poly, x, y)) {
                 Selected.Add(building.Id.Value);
             }
         }

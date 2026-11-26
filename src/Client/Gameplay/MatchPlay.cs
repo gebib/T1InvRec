@@ -323,7 +323,9 @@ public sealed partial class MatchPlay : IDisposable {
         _world.Draw(
             _device, _batch, _loop.Sim.Map, _data, snapshot, _camera,
             _textures, _pixel, _playerColors, _input.Selected, FriendlyPlayers(), worldVw, vh, _fog, _localPlayer, ShowTileGrid, _input.HoveredId, PanUnbound, ShowCollisionBox,
-            afterGround: batch => DrawFormationLine(batch, worldVw, vh));
+            afterGround: batch => {
+                DrawFormationLine(batch, worldVw, vh);
+            });
         DrawBatch.Begin(_batch);
         DrawTacticalMarks(snapshot, worldVw, vh);
         var box = _input.CurrentBox(DeviceInput.Mouse().X, DeviceInput.Mouse().Y);
@@ -333,6 +335,8 @@ public sealed partial class MatchPlay : IDisposable {
             _batch.Draw(_pixel, new Rectangle(r.X, r.Y, 1, r.Height), Color.Lime);
             _batch.Draw(_pixel, new Rectangle(r.Right, r.Y, 1, r.Height), Color.Lime);
         }
+
+        DrawLassoLine(worldVw, vh);
 
         var placeOk = DrawPlacementTiles(worldVw, vh);
         _batch.End();
@@ -1371,6 +1375,62 @@ public sealed partial class MatchPlay : IDisposable {
                     0f);
             }
         }
+    }
+
+    private void DrawLassoLine(int worldVw, int vh) {
+        if (_batch is null || _pixel is null) {
+            return;
+        }
+
+        foreach (var stroke in _input.LassoGhosts) {
+            if (stroke.Points.Count < 2 || stroke.Alpha <= 0f) {
+                continue;
+            }
+
+            var ink = (byte)Math.Clamp((int)(255 * stroke.Alpha), 0, 255);
+            var color = new Color((byte)Color.Lime.R, (byte)Color.Lime.G, (byte)Color.Lime.B, ink);
+            var phase = 0f;
+            for (var i = 1; i < stroke.Points.Count; i++) {
+                var a = stroke.Points[i - 1];
+                var b = stroke.Points[i];
+                phase = DrawDashedSegment(
+                    _camera.WorldToView(a.X, a.Y, worldVw, vh),
+                    _camera.WorldToView(b.X, b.Y, worldVw, vh),
+                    color,
+                    phase);
+            }
+        }
+    }
+
+    /// <summary>Tight lime dashes (same 1px stroke as the box). Phase carries across vertices.</summary>
+    private float DrawDashedSegment(Vector2 a, Vector2 b, Color color, float phase) {
+        const float dash = 5f;
+        const float gap = 2f;
+        const float period = dash + gap;
+        var d = b - a;
+        var len = d.Length();
+        if (len < 0.5f) {
+            return phase;
+        }
+
+        var dir = d / len;
+        var t = 0f;
+        while (t < len) {
+            var on = phase < dash;
+            var remain = on ? dash - phase : period - phase;
+            var step = Math.Min(remain, len - t);
+            if (on && step > 0.4f) {
+                DrawFatLine(_batch!, a + dir * t, a + dir * (t + step), 1f, color);
+            }
+
+            t += step;
+            phase += step;
+            if (phase >= period) {
+                phase -= period;
+            }
+        }
+
+        return phase;
     }
 
     private void DrawFatLine(Vector2 a, Vector2 b, float width, Color color) {

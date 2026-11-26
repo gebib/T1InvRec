@@ -216,7 +216,7 @@ export const TABLE_DEBUG: InfoTable = tbl("Studio profiler — minimum command s
 ]);
 
 export const TABLE_INPUT: InfoTable = tbl("GDD default binds that must exist as action ids", ["Cluster", "Examples"], [
-  ["Mouse", "LMB select; empty drag = box; 2+ selected LMB-drag = formation paint (§12.5); click = command; Ctrl+LMB = force-fire ground; RMB pan (hold+drag speed); wheel zoom"],
+  ["Mouse", "LMB select; empty / 1-unit drag = box (select on release); MMB drag = lasso (1px lime tight dashes like the box; close chord on release only); 2+ selected LMB-drag = formation paint (§12.5); click = command; Ctrl+LMB = force-fire ground; RMB pan (hold+drag speed); wheel zoom"],
   ["Camera", "Arrows pan, H home base, F follow, Space action, Ctrl+F1–F12 bookmarks"],
   ["Selection", "T / TT type, Y veterancy, P / PP all, N/M next-prev, Ctrl+1–9 groups"],
   ["Orders", "S stop, G guard, Z waypoints, X scatter, D deploy, attack-move / force / crush"],

@@ -33,6 +33,10 @@ public sealed class InputLayoutTests {
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.ControlGroupAssign && b.Ctrl && b.Slot == 1);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.CameraBookmark && b.Ctrl && b.Slot == 12);
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Ally && b.Key == "A");
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Left" && b.Hold);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Middle" && b.Hold);
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Left");
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Middle");
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Beacon && b.Key == "B");
         Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.Beacon && b.Mouse == "Middle");
     }
@@ -62,6 +66,7 @@ public sealed class InputLayoutTests {
         Assert.Contains(InputAction.Chat, actions);
         Assert.Contains(InputAction.Select, actions);
         Assert.Contains(InputAction.BoxSelect, actions);
+        Assert.Contains(InputAction.LassoSelect, actions);
         Assert.Contains(InputAction.Pan, actions);
         Assert.Contains(InputAction.Command, actions);
         Assert.Contains(InputAction.AttackMove, actions);
@@ -121,6 +126,44 @@ public sealed class InputLayoutTests {
     }
 
     [Fact]
+    public void EnsureMarqueeBinds_AddsLassoMiddleWhenOnlyBoxLeft() {
+        var layout = new InputLayout();
+        layout.Bindings.Add(new InputBinding {
+            Action = InputAction.BoxSelect,
+            Mouse = "Left",
+            Hold = true,
+            Contexts = [InputContext.Gameplay]
+        });
+        InputLayoutStore.EnsureMarqueeBinds(layout);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Left" && b.Hold);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Middle" && b.Hold);
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Left");
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Middle");
+    }
+
+    [Fact]
+    public void EnsureMarqueeBinds_SwapsPreviousLassoLeftDefault() {
+        var layout = new InputLayout();
+        layout.Bindings.Add(new InputBinding {
+            Action = InputAction.LassoSelect,
+            Mouse = "Left",
+            Hold = true,
+            Contexts = [InputContext.Gameplay]
+        });
+        layout.Bindings.Add(new InputBinding {
+            Action = InputAction.BoxSelect,
+            Mouse = "Middle",
+            Hold = true,
+            Contexts = [InputContext.Gameplay]
+        });
+        InputLayoutStore.EnsureMarqueeBinds(layout);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Left" && b.Hold);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Middle" && b.Hold);
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Left");
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Middle");
+    }
+
+    [Fact]
     public void CommittedJson_LoadsAndCoversEveryAction() {
         var root = FindRepoRoot();
         var layout = InputLayoutStore.LoadOrCreate(root);
@@ -131,6 +174,10 @@ public sealed class InputLayoutTests {
 
         Assert.Contains(layout.Bindings, b => b.Action == InputAction.Beacon && b.Key == "B");
         Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.Beacon && b.Mouse == "Middle");
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Left" && b.Hold);
+        Assert.Contains(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Middle" && b.Hold);
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.LassoSelect && b.Mouse == "Left");
+        Assert.DoesNotContain(layout.Bindings, b => b.Action == InputAction.BoxSelect && b.Mouse == "Middle");
     }
 
     [Fact]

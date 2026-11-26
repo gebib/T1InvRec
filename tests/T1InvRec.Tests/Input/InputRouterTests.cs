@@ -182,8 +182,20 @@ public sealed class InputRouterTests {
         Assert.Contains(down, e => e.Action == InputAction.Select && e.Kind == InputEventKind.Pressed);
         Assert.Contains(down, e => e.Action == InputAction.Command && e.Kind == InputEventKind.Pressed);
         Assert.Contains(down, e => e.Action == InputAction.BoxSelect && e.Kind == InputEventKind.Held);
+        Assert.DoesNotContain(down, e => e.Action == InputAction.LassoSelect);
         var up = matcher.Poll(stack, [], false, false, false, [], TimeSpan.FromMilliseconds(32));
         Assert.Contains(up, e => e.Kind == InputEventKind.Released && e.Action is InputAction.Select or InputAction.Command);
+    }
+
+    [Fact]
+    public void MiddleHold_OnGameplay_EmitsLassoSelect() {
+        var matcher = new InputMatcher(DefaultInputLayout.Create());
+        var stack = new InputContextStack();
+        stack.SetBase(InputContext.Gameplay);
+        matcher.Poll(stack, [], false, false, false, [], TimeSpan.Zero);
+        var down = matcher.Poll(stack, [], false, false, false, ["Middle"], TimeSpan.FromMilliseconds(16));
+        Assert.Contains(down, e => e.Action == InputAction.LassoSelect && e.Kind == InputEventKind.Held);
+        Assert.DoesNotContain(down, e => e.Action == InputAction.BoxSelect);
     }
 
     [Fact]
